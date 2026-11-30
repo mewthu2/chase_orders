@@ -50,7 +50,7 @@ module Navigation
       ]),
 
       area('ecommerce', [
-        group('log03', 'Log03', 'fas fa-mail-bulk', 'Envios da loja online: da criação ao rastreio (etapas 1 a 4).', aka: 'Correios B2C', children: [
+        group('log03', 'Envios Log03', 'fas fa-mail-bulk', 'Envios da loja online pelo Correios: da criação ao rastreio (etapas 1 a 4).', aka: 'Correios B2C', children: [
           sub('Visão geral'),
           link('log03-funil', 'Funil de Pedidos', 'fas fa-stream', 'Quantos pedidos estão em cada etapa e quais travaram.',
                path: ->(v) { v.correios_pipeline_dashboard_index_path }, perm: 'dashboard_correios', active: page('dashboard', 'correios_pipeline')),
@@ -86,7 +86,7 @@ module Navigation
       ]),
 
       area('logistica', [
-        group('log02', 'Log02', 'fas fa-truck', 'Envios do atacado: da aprovação ao rastreio (etapas 1 a 4).', aka: 'Correios B2B', children: [
+        group('log02', 'Envios Log02', 'fas fa-truck', 'Envios do atacado pelo Correios: da aprovação ao rastreio (etapas 1 a 4).', aka: 'Correios B2B', children: [
           sub('Visão geral'),
           link('log02-acomp', 'Acompanhamento', 'fas fa-route', 'Em que etapa está cada pedido do atacado.',
                path: ->(v) { v.order_correios_tracking_b2b_dashboard_index_path }, perm: 'dashboard_correios_b2b', active: page('dashboard', 'order_correios_tracking_b2b')),
@@ -109,10 +109,9 @@ module Navigation
           link('log02-api', 'API Correios', 'fas fa-cogs', 'Consulte estoque e rastreio direto no Correios (conta do atacado).',
                path: ->(v) { v.api_correios_b2b_dashboard_index_path }, perm: 'dashboard_correios_b2b', active: page('dashboard', 'api_correios_b2b'))
         ]),
-        group('planejador', 'Planejador', 'fas fa-clipboard-list', 'Transforma uma planilha de produtos em nota de transferência no Tiny.', children: [
-          link('plan-novo', 'Novo Pedido', 'fas fa-plus-circle', 'Suba o CSV (Name, SKU, Ordered) e transmita ao Tiny.',
-               path: ->(v) { v.new_planner_order_path }, perm: 'planner_orders', act: 'C', active: page('planner_orders', 'new', 'create', 'show', 'edit', 'update'))
-        ]),
+        # Planejador era um grupo com um item só: virou link direto (mesma tela, mesmo id da ajuda).
+        link('plan-novo', 'Planejador', 'fas fa-clipboard-list', 'Suba o CSV (Name, SKU, Ordered) e transforme em nota de transferência no Tiny.',
+             path: ->(v) { v.new_planner_order_path }, perm: 'planner_orders', act: 'C', active: page('planner_orders', 'new', 'create', 'show', 'edit', 'update')),
         link('log-abastecimento', 'Abastecimento Lojas', 'fas fa-dolly', 'Reponha as lojas com o estoque do Log02.',
              path: ->(v) { v.stock_transfers_path }, perm: 'store_supply', active: kind('stock_transfer')),
         link('log-transf-b2c', 'Transferências B2B ⇄ B2C', 'fas fa-random', 'Transfira peças entre o estoque de atacado e a loja online, nos dois sentidos.',
@@ -121,7 +120,7 @@ module Navigation
              path: ->(v) { v.stock_entries_path }, perm: 'stock_entries', active: ctrl('stock_entries')),
         link('log-colocacao', 'Colocação de Estoque', 'fas fa-boxes-stacked', 'Divida a nota de entrada entre o Log02 e o Log03 (CSV) e gere as notas de remessa.',
              path: ->(v) { v.stock_placements_path }, perm: 'stock_placements', active: ctrl('stock_placements', 'stock_placement_configs')),
-        link('log-notas', 'Notas Fiscais', 'fas fa-file-invoice', 'Notas do abastecimento e das transferências, mês a mês, com o ZIP dos XML.',
+        link('log-notas', 'Notas da Logística', 'fas fa-file-invoice', 'Notas do abastecimento e das transferências, mês a mês, com o ZIP dos XML.',
              path: ->(v) { v.logistics_fiscal_notes_path }, perm: %w[store_supply b2b_transfers], active: note_list('logistica'))
       ]),
 
@@ -137,7 +136,7 @@ module Navigation
       ]),
 
       area('financeiro', [
-        link('fin-notas', 'Notas Fiscais', 'fas fa-file-invoice-dollar', 'Notas do atacado mês a mês, com o status do pedido, a baixa das parcelas do boleto e o ZIP dos XML.',
+        link('fin-notas', 'Notas do Atacado', 'fas fa-file-invoice-dollar', 'Notas do atacado mês a mês, com o status do pedido, a baixa das parcelas do boleto e o ZIP dos XML.',
              path: ->(v) { v.wholesale_fiscal_notes_path }, perm: 'finance_orders',
              active: ->(v) { note_list('atacado').call(v) || v.controller_path == 'finance/orders' }),
         link('fin-comissoes', 'Comissões', 'fas fa-percent', 'Comissão do mês dos vendedores (quem digitou o pedido) e dos consultores (quem recomendou).',
@@ -181,7 +180,7 @@ module Navigation
                path: ->(v) { v.transfer_locations_path }, perm: 'transfer_locations', active: ctrl('transfer_locations'))
         ]),
         group('fiscal', 'Fiscal e cadastros', 'fas fa-receipt', 'Notas fiscais, empresas emissoras e transportadoras.', children: [
-          link('adm-notas', 'Notas Fiscais', 'fas fa-file-invoice', 'Emita e transmita a NF-e direto na SEFAZ.',
+          link('adm-notas', 'Emissão de NF-e', 'fas fa-file-invoice', 'Todas as NF-e do Honey: emita, transmita à SEFAZ e consulte.',
                path: ->(v) { v.fiscal_notes_path }, perm: 'fiscal_notes', active: ctrl('fiscal_notes')),
           link('fiscal-produtos', 'Dados fiscais dos produtos', 'fas fa-receipt', 'NCM, CEST, origem e unidade usados na nota.',
                path: ->(v) { v.fiscal_products_path }, perm: 'fiscal_notes', active: ctrl('fiscal_products')),

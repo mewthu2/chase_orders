@@ -193,7 +193,8 @@ module HoneyUiHelper
 
   # Pessoa com avatar: a foto, quando houver, senão as iniciais numa bolinha colorida.
   def hc_person(name, photo: nil)
-    return content_tag(:span, '—', class: 'pg-dash') if name.blank?
+    # "—" chega de várias telas como "sem pessoa": vira traço, não um avatar com um traço dentro.
+    return content_tag(:span, '—', class: 'pg-dash') if name.blank? || name.to_s.strip == '—'
 
     initials = name.to_s.split.values_at(0, -1).compact.uniq.map { |p| p[0] }.join.upcase
     color = PERSON_COLORS[name.to_s.sum % PERSON_COLORS.size]

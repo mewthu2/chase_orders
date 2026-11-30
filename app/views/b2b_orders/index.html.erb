@@ -4,7 +4,7 @@
 <% supply = kind == 'stock_transfer' %>
 <% statuses = b2b_order_statuses %>
 <% if kind == 'b2c_transfer'
-     statuses['aberto'] = ['Aberto', 'gray', 'B2B → B2C: esperando a aprovação em Log02 › Pedidos p/ Aprovar. B2C → B2B: esperando as duas notas.']
+     statuses['aberto'] = ['Aberto', 'gray', 'B2B → B2C: esperando a aprovação em Envios Log02 › Pedidos p/ Aprovar. B2C → B2B: esperando as duas notas.']
      statuses['faturado'] = ['Faturado', 'yellow', 'B2B → B2C: XML enviado ao Correios, esperando o rastreio. B2C → B2B: as duas notas de produção autorizadas.']
      statuses['enviado'] = ['Concluída', 'green', 'B2B → B2C: saiu para a filial B2C ou foi concluída à mão pelo Concluir da lista.']
    end %>
@@ -12,7 +12,7 @@
                           unit: %w[pedidos pedido], list: 'Lista de pedidos de atacado', list_icon: 'fas fa-file-invoice-dollar', new_label: 'Novo pedido',
                           meta: 'Vendas para lojistas, do mais novo para o mais antigo. Use as abas para ver uma situação de cada vez.',
                           empty: ['Nenhum pedido de atacado ainda', 'Cadastre a primeira venda para um lojista. Ela fica como Aberto até ser aprovada no Log02.'],
-                          banner: ['Tudo pelo Honey', 'O pedido salvo reserva o estoque do Log02 e espera a aprovação em Log02 › Pedidos p/ Aprovar. Depois o Honey cria no Correios, emite a NF-e, manda o XML e acompanha o rastreio.'] },
+                          banner: ['Tudo pelo Honey', 'O pedido salvo reserva o estoque do Log02 e espera a aprovação em Envios Log02 › Pedidos p/ Aprovar. Depois o Honey cria no Correios, emite a NF-e, manda o XML e acompanha o rastreio.'] },
               'stock_transfer' => { title: 'Abastecimento Lojas', subtitle: 'Reposição das lojas com o estoque do Log02.', icon: 'fas fa-dolly', perm: :store_supply,
                                     unit: %w[abastecimentos abastecimento], list: 'Lista de abastecimentos', list_icon: 'fas fa-dolly', new_label: 'Novo abastecimento',
                                     meta: 'Embaixo de cada loja aparece quem recebe a mercadoria. Com mão própria, só essa pessoa pode receber; por SEDEX normal, qualquer pessoa no endereço; com transportadora, aparece o nome dela.',
@@ -167,11 +167,25 @@
   <% if !sale && screen_can?(perm, :edit) %>
     <%= link_to send("#{kind}_settings_path"), class: 'btn btn-secondary' do %><i class="fas fa-sliders-h"></i>Configurações<% end %>
   <% end %>
-  <% if sale && screen_can?(:b2b_orders, :edit) %>
-    <%= link_to edit_b2b_setting_path, class: 'btn btn-secondary' do %><i class="fas fa-sliders-h"></i>Configuração do atacado<% end %>
-  <% end %>
-  <% if sale && screen_can?(:clients, :create) %>
-    <%= link_to new_client_path, class: 'btn btn-secondary' do %><i class="fas fa-address-book"></i>Cadastrar novo cliente<% end %>
+  <%# Configuração e cadastro de cliente ficam no menu Mais: no celular o topo cabe numa linha só. %>
+  <% more_settings = sale && screen_can?(:b2b_orders, :edit) %>
+  <% more_client = sale && screen_can?(:clients, :create) %>
+  <% if more_settings || more_client %>
+    <details class="order-more">
+      <summary class="btn btn-secondary"><i class="fas fa-ellipsis"></i>Mais<i class="fas fa-chevron-down order-more__caret"></i></summary>
+      <div class="order-more__menu" role="menu">
+        <% if more_client %>
+          <%= link_to new_client_path, class: 'order-more__item', role: 'menuitem' do %>
+            <i class="fas fa-address-book"></i><span>Cadastrar novo cliente<small>Lojista ou empresa que compra no atacado</small></span>
+          <% end %>
+        <% end %>
+        <% if more_settings %>
+          <%= link_to edit_b2b_setting_path, class: 'order-more__item', role: 'menuitem' do %>
+            <i class="fas fa-sliders-h"></i><span>Configuração do atacado<small>Regras e padrões dos pedidos</small></span>
+          <% end %>
+        <% end %>
+      </div>
+    </details>
   <% end %>
 <% end %>
 
