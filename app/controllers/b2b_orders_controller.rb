@@ -20,6 +20,7 @@ class B2bOrdersController < ApplicationController
   def index
     @scope = B2bOrder.where(kind: order_kind).includes(:client, :transfer_location, :carrier, :b2b_order_items, :user, :consultant).recent
     @order_ids_with_active_note = FiscalNote.active_statuses.where(b2b_order_id: B2bOrder.where(kind: order_kind).select(:id)).pluck(:b2b_order_id).to_set
+    @order_ids_with_canceled_note = FiscalNote.cancelada.where(b2b_order_id: B2bOrder.where(kind: order_kind).select(:id)).pluck(:b2b_order_id).to_set
     @filter_locations = TransferLocation.order(:name) if order_kind == 'stock_transfer'
     @latest_notes = latest_notes_by_order if %w[sale b2c_transfer].include?(order_kind)
     @latest_remessas = FiscalNote.latest_by_order(B2bOrder.where(kind: order_kind).select(:id), role: 'remessa') if order_kind == 'b2c_transfer'
@@ -323,6 +324,8 @@ class B2bOrdersController < ApplicationController
     if order.tiny_reference_id.present? && !order.tiny_order?
       number = order.tiny_reference_number.presence || order.tiny_reference_id
       "Este abastecimento já virou nota fiscal no Tiny (nº #{number}) e não pode ser excluído."
+    elsif order.correios_blocked? && !FiscalNote.active_for?(order)
+      'Este pedido já foi criado no Correios: só pode ser excluído depois que a nota fiscal dele for cancelada.'
     else
       'Este pedido tem uma nota fiscal ativa e não pode ser excluído.'
     end
@@ -345,7 +348,8 @@ class B2bOrdersController < ApplicationController
   def order_deletable?(order)
     return order.deletable? unless @order_ids_with_active_note
 
-    (order.tiny_reference_id.blank? || order.tiny_order?) && !@order_ids_with_active_note.include?(order.id)
+    order.deletable?(active_note: @order_ids_with_active_note.include?(order.id),
+                     canceled_note: @order_ids_with_canceled_note.include?(order.id))
   end
 
   def route_key(kind)
