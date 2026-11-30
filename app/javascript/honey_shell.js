@@ -57,28 +57,21 @@ function initSidebar () {
   const nav = $('#sbNav')
   if (!nav) return
 
-  // Ao entrar no Honey todas as áreas vêm recolhidas (a da tela atual abre).
-  // As que a pessoa abrir ficam abertas só durante esta sessão do navegador.
-  const session = {
-    get () { try { return JSON.parse(sessionStorage.getItem('honey:openAreas') || '[]') } catch { return [] } },
-    set (v) { try { sessionStorage.setItem('honey:openAreas', JSON.stringify(v)) } catch { /* modo privado */ } }
+  // Sanfona: só uma área aberta por vez. Ao entrar numa tela, abre a área dela (o servidor já
+  // manda assim) e as outras ficam fechadas — o menu sempre mostra onde a pessoa está.
+  const setArea = (section, open) => {
+    section.classList.toggle('is-closed', !open)
+    $('.sb-section-title', section).setAttribute('aria-expanded', String(open))
   }
-  const openAreas = new Set(session.get())
-  $$('.sb-section', nav).forEach((section) => {
-    if (openAreas.has(section.dataset.area)) {
-      section.classList.remove('is-closed')
-      $('.sb-section-title', section).setAttribute('aria-expanded', 'true')
-    }
-  })
   nav.addEventListener('click', (e) => {
     const title = e.target.closest('.sb-section-title')
     if (title) {
       if (collapsed()) return
       const section = title.closest('.sb-section')
-      const closed = section.classList.toggle('is-closed')
-      title.setAttribute('aria-expanded', String(!closed))
-      closed ? openAreas.delete(section.dataset.area) : openAreas.add(section.dataset.area)
-      session.set(Array.from(openAreas))
+      const open = section.classList.contains('is-closed')
+      if (open) $$('.sb-section', nav).forEach((other) => { if (other !== section) setArea(other, false) })
+      setArea(section, open)
+      if (open) setTimeout(() => title.scrollIntoView({ block: 'nearest', behavior: motionOn() ? 'smooth' : 'auto' }), 60)
       return
     }
     const groupBtn = e.target.closest('.sb-group-btn')
@@ -472,21 +465,27 @@ document.addEventListener('click', (e) => {
   const act = e.target.closest('[data-act]')
   if (act) { e.preventDefault(); runAct(act.dataset.act) }
 })
+// Menus "Mais" (<details class="order-more">): fecham ao clicar fora ou no Esc, em qualquer tela.
+document.addEventListener('click', (e) => {
+  $$('details.order-more[open]').forEach((menu) => { if (!menu.contains(e.target)) menu.open = false })
+})
+
 document.addEventListener('keydown', (e) => {
   const typing = e.target.closest('input, textarea, select, [contenteditable="true"]')
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); return }
-  if (e.key === 'Escape') { closeLayers(); closeTour(); hideFlyout(); body.classList.remove('sidebar-open'); return }
+  if (e.key === 'Escape') { $$('details.order-more[open]').forEach((menu) => { menu.open = false }); closeLayers(); closeTour(); hideFlyout(); body.classList.remove('sidebar-open'); return }
   if (e.key === '?' && !typing && !layers().children.length) { e.preventDefault(); openHelp() }
 })
 
-// Números dos indicadores sobem do zero até o valor (o HTML já traz o valor final).
+// Números dos indicadores sobem do zero até o valor (o HTML já traz o valor final). Rápido (0,55 s)
+// para ninguém ler um número no meio do caminho.
 function countUp (el) {
   const to = Number(el.dataset.count)
   if (!motionOn() || !to) return
   const fmt = (n) => n.toLocaleString('pt-BR')
   const t0 = performance.now()
   const step = (t) => {
-    const p = Math.min(1, (t - t0) / 900)
+    const p = Math.min(1, (t - t0) / 550)
     el.textContent = fmt(Math.round(to * (1 - Math.pow(1 - p, 3))))
     if (p < 1) requestAnimationFrame(step)
   }

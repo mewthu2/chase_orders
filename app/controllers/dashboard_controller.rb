@@ -1045,7 +1045,7 @@ class DashboardController < ApplicationController
                                       .order(created_at: :desc)
                                       .pluck(:tiny_order_id, :params)
                                       .each_with_object({}) do |(order_id, params), h|
-                                        h[order_id.to_s] ||= params[/:nome\s*=>\s*"([^"]*)"/, 1]
+                                        h[order_id.to_s] ||= Attempt.new(params:).customer_name
                                       end
 
     @tracking_summary.each do |order_id, data|
@@ -1194,7 +1194,7 @@ class DashboardController < ApplicationController
                                       .order(created_at: :desc)
                                       .pluck(:tiny_order_id, :params)
                                       .each_with_object({}) do |(order_id, params), h|
-                                        h[order_id.to_s] ||= params[/:nome\s*=>\s*"([^"]*)"/, 1]
+                                        h[order_id.to_s] ||= Attempt.new(params:).customer_name
                                       end
 
     @tracking_summary.each do |order_id, data|

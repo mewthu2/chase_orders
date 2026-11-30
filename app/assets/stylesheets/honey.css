@@ -2861,4 +2861,7 @@ tr:hover .correios-flag { animation: correiosWave .7s ease-in-out; }
 .order-more__item.is-danger i { color: var(--red); }
 .order-more__item.is-danger:hover { background: var(--red-bg); color: var(--red); }
 .order-more__divider { height: 1px; margin: 5px 4px; background: var(--border); }
+/* Dentro do cabeçalho da tela: sem a cor de link do painel nem o "»" que o .page-header põe antes do <small>. */
+body.honey a.order-more__item { color: var(--text); }
+.page-header .order-more__item small::before { content: none; }
 @media (max-width: 720px) { .order-actions__sep { display: none; } .order-more__menu { right: auto; left: 0; } }

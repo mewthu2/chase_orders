@@ -37,6 +37,17 @@
   <% end %>
 <% end %>
 
+<%# Quem tem base no mês mas está sem percentual (ou sem cadastro) fica com comissão zero: avisa no topo. %>
+<% no_pct = @result.rows.select { |r| r.base.to_f.positive? && (r.pending || r.percent.nil?) } %>
+<% if no_pct.any? %>
+  <div class="callout pg-banner is-warn"><i class="fas fa-triangle-exclamation"></i><div>
+    <strong><%= no_pct.size == 1 ? '1 pessoa está' : "#{no_pct.size} pessoas estão" %> com comissão zero por falta de percentual ou cadastro.</strong>
+    <%= no_pct.first(4).map(&:name).to_sentence(two_words_connector: ' e ', last_word_connector: ' e ') %><%= '…' if no_pct.size > 4 %>.
+    <% if no_pct.any?(&:pending) && screen_can?(:consultants, :view) %><%= link_to 'Cadastrar em Consultores', finance_consultants_path %><% end %>
+    <% if no_pct.any? { |r| !r.pending } && can_edit %><%= ' · ' if no_pct.any?(&:pending) && screen_can?(:consultants, :view) %><a href="#fin-rates">Definir percentuais</a><% end %>
+  </div></div>
+<% end %>
+
 <div class="pg-blocks fin">
   <%= hc_pg_kpis(table) %>
   <%= hc_pg_table(table, title: 'Comissões do mês', icon: 'fas fa-percent',
@@ -45,7 +56,7 @@
         link: ->(r) { person_finance_commissions_path(key: r[:id], mes: mes) },
         detail: { title: ->(r) { r[:nome] } }) %>
 
-  <section class="table-card pg-card fin-rates">
+  <section class="table-card pg-card fin-rates" id="fin-rates">
     <div class="table-toolbar">
       <div>
         <h3><i class="fas fa-sliders" style="margin-right: 8px; color: var(--text-3)"></i>Percentuais de comissão</h3>
