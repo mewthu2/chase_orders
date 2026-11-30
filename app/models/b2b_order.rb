@@ -139,11 +139,19 @@ class B2bOrder < ApplicationRecord
   # Pedido sem nota fiscal ativa pode ser excluído. Se já está no Tiny como pedido, a exclusão cancela o
   # pedido lá antes (a API do Tiny não exclui pedido); o abastecimento antigo, que virou nota fiscal no
   # Tiny, não pode ser excluído por aqui.
-  # Pedido do Honey só sai antes de virar pedido no Correios; os antigos do Tiny seguem a regra de antes.
-  def deletable?
-    return false if honey_flow? && correios_order_id.present?
+  # Pedido do Honey que já virou pedido no Correios só sai se a nota dele foi cancelada; os antigos do Tiny
+  # seguem a regra de antes. A lista passa os dois sinais já calculados para não consultar pedido a pedido.
+  def deletable?(active_note: FiscalNote.active_for?(self), canceled_note: nil)
+    return false if active_note
+    return false unless tiny_reference_id.blank? || tiny_order?
+    return true unless correios_blocked?
 
-    (tiny_reference_id.blank? || tiny_order?) && !FiscalNote.active_for?(self)
+    canceled_note.nil? ? fiscal_notes.cancelada.exists? : canceled_note
+  end
+
+  # Já virou pedido no Correios (fluxo do Honey): sem nota cancelada, não pode ser excluído.
+  def correios_blocked?
+    honey_flow? && correios_order_id.present?
   end
 
   def honey_flow?
