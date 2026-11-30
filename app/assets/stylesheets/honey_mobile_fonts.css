@@ -1,0 +1,1081 @@
+/* ARQUIVO GERADO por `bin/rails honey:mobile_fonts` (lib/tasks/honey_mobile.rake). Não editar à mão.
+   Repete as declarações de fonte de admin, honey, whatsapp_support com tamanhos maiores no celular
+   (até 720px): 13px vira 15px, 12px vira 14px, 11px vira 13px; de 16px para cima não muda. */
+@media (max-width: 720px) {
+  /* admin */
+  body { font-size: var(--bs-body-font-size); }
+  h1, .h1 { font-size: calc(1.375rem + 1.5vw); }
+  h2, .h2 { font-size: calc(1.325rem + 0.9vw); }
+  h3, .h3 { font-size: calc(1.3rem + 0.6vw); }
+  h4, .h4 { font-size: calc(1.275rem + 0.3vw); }
+  h5, .h5 { font-size: 1.25rem; }
+  h6, .h6 { font-size: 1rem; }
+  small, .small { font-size: 0.875em; }
+  sub,
+sup { font-size: 0.75em; }
+  pre,
+code,
+kbd,
+samp { font-size: 1em; }
+  pre { font-size: 0.875em; }
+  pre code { font-size: inherit; }
+  code { font-size: 0.875em; }
+  kbd { font-size: 0.875em; }
+  kbd kbd { font-size: 1em; }
+  input,
+button,
+select,
+optgroup,
+textarea { font-size: inherit; }
+  legend { font-size: calc(1.275rem + 0.3vw); }
+  ::-webkit-file-upload-button { font: inherit; }
+  ::file-selector-button { font: inherit; }
+  .lead { font-size: 1.25rem; }
+  .display-1 { font-size: calc(1.625rem + 4.5vw); }
+  .display-2 { font-size: calc(1.575rem + 3.9vw); }
+  .display-3 { font-size: calc(1.525rem + 3.3vw); }
+  .display-4 { font-size: calc(1.475rem + 2.7vw); }
+  .display-5 { font-size: calc(1.425rem + 2.1vw); }
+  .display-6 { font-size: calc(1.375rem + 1.5vw); }
+  .initialism { font-size: 0.875em; }
+  .blockquote { font-size: 1.25rem; }
+  .blockquote-footer { font-size: 0.875em; }
+  .figure-caption { font-size: 0.875em; }
+  .col-form-label { font-size: inherit; }
+  .col-form-label-lg { font-size: 1.25rem; }
+  .col-form-label-sm { font-size: 0.875rem; }
+  .form-text { font-size: 0.875em; }
+  .form-control { font-size: 1rem; }
+  .form-control-sm { font-size: 0.875rem; }
+  .form-control-lg { font-size: 1.25rem; }
+  .form-select { font-size: 1rem; }
+  .form-select-sm { font-size: 0.875rem; }
+  .form-select-lg { font-size: 1.25rem; }
+  .input-group-text { font-size: 1rem; }
+  .input-group-lg > .form-control,
+.input-group-lg > .form-select,
+.input-group-lg > .input-group-text,
+.input-group-lg > .btn { font-size: 1.25rem; }
+  .input-group-sm > .form-control,
+.input-group-sm > .form-select,
+.input-group-sm > .input-group-text,
+.input-group-sm > .btn { font-size: 0.875rem; }
+  .valid-feedback { font-size: 0.875em; }
+  .valid-tooltip { font-size: 0.875rem; }
+  .invalid-feedback { font-size: 0.875em; }
+  .invalid-tooltip { font-size: 0.875rem; }
+  .btn { font-size: var(--bs-btn-font-size); }
+  .dropdown-menu { font-size: var(--bs-dropdown-font-size); }
+  .dropdown-header { font-size: 0.875rem; }
+  .nav-link { font-size: var(--bs-nav-link-font-size); }
+  .navbar-brand { font-size: var(--bs-navbar-brand-font-size); }
+  .navbar-toggler { font-size: var(--bs-navbar-toggler-font-size); }
+  .accordion-button { font-size: 1rem; }
+  .breadcrumb { font-size: var(--bs-breadcrumb-font-size); }
+  .page-link { font-size: var(--bs-pagination-font-size); }
+  .badge { font-size: var(--bs-badge-font-size); }
+  .progress,
+.progress-stacked { font-size: var(--bs-progress-font-size); }
+  .toast { font-size: var(--bs-toast-font-size); }
+  .tooltip { font-size: var(--bs-tooltip-font-size); }
+  .popover { font-size: var(--bs-popover-font-size); }
+  .popover-header { font-size: var(--bs-popover-header-font-size); }
+  .fs-1 { font-size: calc(1.375rem + 1.5vw) !important; }
+  .fs-2 { font-size: calc(1.325rem + 0.9vw) !important; }
+  .fs-3 { font-size: calc(1.3rem + 0.6vw) !important; }
+  .fs-4 { font-size: calc(1.275rem + 0.3vw) !important; }
+  .fs-5 { font-size: 1.25rem !important; }
+  .fs-6 { font-size: 1rem !important; }
+  .dataTables_wrapper .dataTables_processing { font-size: 1.2em; }
+  * { font-size: 15px; }
+  body { font-size: 15px; }
+  .font-11 { font-size: 13px !important; }
+  .font-12 { font-size: 14px !important; }
+  .font-13 { font-size: 15px !important; }
+  .font-14 { font-size: 16px !important; }
+  .font-16 { font-size: 16px !important; }
+  .font-18 { font-size: 18px !important; }
+  .font-20 { font-size: 20px !important; }
+  .font-24 { font-size: 24px !important; }
+  .font-36 { font-size: 36px !important; }
+  .font-inherit { font-size: inherit !important; }
+  .col-form-label { font-size: 16px; }
+  label { font-size: 16px; }
+  label.required:after { font-size: 16.5px; }
+  label.required-time:after { font-size: 11px; }
+  .badge-label { font-size: 100%; }
+  .panel-buttons .btn-lg { font-size: 15px; }
+  .actions-tab .btn-lg,
+.card-footer .btn-lg { font-size: 15px; }
+  .modal-header > button > span { font-size: 20px; }
+  h4.modal-title { font-size: 18px; }
+  .form-control { font-size: 16px; }
+  .btn { font-size: 15px; }
+  .btn-sem-fundo { font-size: 20px; }
+  .table > tbody > tr > td .btn-normal .caret { font-size: 18px; }
+  .page-header h4 { font-size: 18px; }
+  .page-header small:before { font-size: 18px; }
+  .checklist ul > li:before { font-size: 16px; }
+  .checklist ul > li > h4 { font: inherit; }
+  .grupo-familiar-icone .fa-stack-2x { font-size: 48px; }
+  .grupo-familiar-icone .fa-stack-1x { font-size: 30px; }
+  #btn_tela_cheia { font-size: 17px; }
+  .btn-tela { font-size: 17px; }
+  .chosen-container { font-size: 15px; }
+  .chosen-container-single .chosen-single span { font-size: 16px; }
+  .chosen-container-single .chosen-single abbr { font-size: 3px; }
+  .chosen-container-single .chosen-search input[type=text] { font-size: 1em; }
+  .chosen-container-multi .chosen-choices li.search-field input[type=text] { font-size: 100%; }
+  .chosen-container-multi .chosen-choices li.search-choice .search-choice-close { font-size: 3px; }
+  .fa-1x { font-size: 1em; }
+  .fa-2x { font-size: 2em; }
+  .fa-3x { font-size: 3em; }
+  .fa-4x { font-size: 4em; }
+  .fa-5x { font-size: 5em; }
+  .fa-6x { font-size: 6em; }
+  .fa-7x { font-size: 7em; }
+  .fa-8x { font-size: 8em; }
+  .fa-9x { font-size: 9em; }
+  .fa-10x { font-size: 10em; }
+  .fa-2xs { font-size: 0.625em; }
+  .fa-xs { font-size: 0.75em; }
+  .fa-sm { font-size: 0.875em; }
+  .fa-lg { font-size: 1.25em; }
+  .fa-xl { font-size: 1.5em; }
+  .fa-2xl { font-size: 2em; }
+  .fa-stack-2x { font-size: 2em; }
+  .card-header h6 { font-size: 1rem; }
+  .form-text { font-size: 0.75rem; }
+  .badge { font-size: 0.75rem; }
+  .table th { font-size: 0.875rem; }
+  .btn-sm { font-size: 0.75rem; }
+  .form-control-sm { font-size: 0.875rem; }
+  .fs-6 { font-size: 0.875rem !important; }
+  pre { font-size: 0.9rem; }
+  .invalid-feedback { font-size: 0.875em; }
+  .btn-lg { font-size: 1.1rem; }
+  @media (max-width: 768px) {
+    .table-responsive { font-size: 0.875rem; }
+  }
+  .form-label { font-size: 0.9rem; }
+  .loading-text p { font-size: 0.9rem; }
+  .page-title { font-size: 1.4rem; }
+  .page-subtitle { font-size: 0.8rem; }
+  .total-badge { font-size: 0.82rem; }
+  .btn-export { font-size: 0.84rem; }
+  .filter-label { font-size: 0.72rem; }
+  .search-input { font-size: 0.88rem; }
+  .btn-primary-sm { font-size: 0.84rem; }
+  .btn-clear { font-size: 0.84rem; }
+  .btn-period { font-size: 0.8rem; }
+  .date-label { font-size: 0.8rem; }
+  .date-input { font-size: 0.84rem; }
+  .btn-remove-date { font-size: 0.82rem; }
+  .date-range-badge { font-size: 0.78rem; }
+  .btn-location { font-size: 0.8rem; }
+  .location-active-badge { font-size: 0.78rem; }
+  .table-card-title { font-size: 1rem; }
+  .filter-tag { font-size: 0.76rem; }
+  .orders-table thead th,
+.clients-table thead th { font-size: 0.72rem; }
+  .order-id { font-size: 0.9rem; }
+  .text-main { font-size: 0.88rem; }
+  .text-muted-custom { font-size: 0.85rem; }
+  .location-badge { font-size: 0.76rem; }
+  .customer-avatar { font-size: 0.72rem; }
+  .currency-badge { font-size: 0.76rem; }
+  .btn-view-customer { font-size: 0.8rem; }
+  .empty-state p { font-size: 0.88rem; }
+  .pagination-info { font-size: 0.82rem; }
+  .page-btn { font-size: 0.82rem; }
+  .modal-avatar { font-size: 0.88rem; }
+  .modal-title { font-size: 1.1rem; }
+  .modal-subtitle { font-size: 0.8rem; }
+  .modal-tab { font-size: 0.85rem; }
+  .orders-count-badge { font-size: 0.72rem; }
+  .info-section-title { font-size: 0.72rem; }
+  .info-key { font-size: 0.8rem; }
+  .info-val { font-size: 0.84rem; }
+  .info-val--mono { font-size: 0.78rem; }
+  .order-block-id { font-size: 0.9rem; }
+  .order-meta-info { font-size: 0.76rem; }
+  .order-block-total { font-size: 0.88rem; }
+  .item-img-placeholder { font-size: 1.3rem; }
+  .order-item-name { font-size: 0.84rem; }
+  .item-canceled-badge { font-size: 0.68rem; }
+  .item-meta-tag { font-size: 0.72rem; }
+  .qty-value { font-size: 0.95rem; }
+  .qty-unit { font-size: 0.7rem; }
+  .order-item-total { font-size: 0.88rem; }
+  .b2b-order-type-badge { font-size: 0.7rem; }
+  .b2b-order-type-badge i { font-size: 0.72rem; }
+  .order-type-filter-label { font-size: 0.72rem; }
+  .order-type-chip { font-size: 0.78rem; }
+  .order-type-chip-count { font-size: 0.7rem; }
+  .alert-heading { font-size: 0.95rem; }
+  .alert li { font-size: 0.9rem; }
+  @media (max-width: 768px) {
+    .alert-icon i { font-size: 1.1rem !important; }
+    .alert-heading { font-size: 0.9rem; }
+    .alert li { font-size: 0.85rem; }
+  }
+  .pos-search-icon { font-size: 16.5px; }
+  .pos-search-input { font-size: 0.95rem; }
+  .pos-product-sku { font-size: 0.85rem; }
+  .pos-product-name { font-size: 0.82rem; }
+  .pos-product-price { font-size: 0.95rem; }
+  .pos-product-option { font-size: 0.7rem; }
+  .pos-add-btn { font-size: 0.78rem; }
+  .pos-stock-badge { font-size: 0.72rem; }
+  .pos-stock-qty { font-size: 0.78rem; }
+  .pos-cart-sku { font-size: 0.78rem; }
+  .pos-cart-name { font-size: 0.75rem; }
+  .pos-qty-btn { font-size: 0.65rem; }
+  .pos-qty-num { font-size: 0.78rem; }
+  .pos-item-total { font-size: 0.82rem; }
+  .pos-item-unit { font-size: 0.68rem; }
+  .pos-remove-btn { font-size: 0.7rem; }
+  .pos-summary-row { font-size: 0.85rem; }
+  .pos-total-row { font-size: 1rem; }
+  .pos-total-row span:last-child { font-size: 1.05rem; }
+  .pos-checkout-btn { font-size: 0.95rem; }
+  .pos-empty-icon { font-size: 2.5rem; }
+  .pos-empty-title { font-size: 0.95rem; }
+  .pos-empty-sub { font-size: 0.8rem; }
+  .pos-modal-card-header { font-size: 0.85rem; }
+  .pos-input { font-size: 0.85rem; }
+  .pos-input-icon { font-size: 15px; }
+  .pos-label { font-size: 0.78rem; }
+  .pos-btn { font-size: 0.85rem; }
+  .pos-link-btn { font-size: 0.8rem; }
+  .pos-icon-btn { font-size: 14px; }
+  .payment-parcel-number { font-size: 0.72rem; }
+  .pos-alert { font-size: 0.8rem; }
+  .sync-running-title { font-size: 0.95rem; }
+  .sync-timer-badge { font-size: 0.82rem; }
+  .sync-running-type { font-size: 0.9rem; }
+  .sync-running-meta { font-size: 0.82rem; }
+  .sync-running-caption { font-size: 0.78rem; }
+  .sync-alert-icon { font-size: 1.3rem; }
+  .sync-alert-text { font-size: 0.85rem; }
+  .sync-subpanel-title { font-size: 0.85rem; }
+  .stat-value { font-size: 1.5rem; }
+  .stat-label { font-size: 0.78rem; }
+  .hour-checkbox-content { font-size: 0.85rem; }
+  .kpi-tile-icon { font-size: 1.1rem; }
+  .kpi-tile-name { font-size: 0.82rem; }
+  .kpi-tile-value { font-size: 1.15rem; }
+  .kpi-tile-meta { font-size: 0.74rem; }
+  .detail-label { font-size: 0.72rem; }
+  .detail-value { font-size: 0.88rem; }
+  .stat-value { font-size: 1.5rem; }
+  .stat-label { font-size: 0.78rem; }
+  .inline-alert { font-size: 0.88rem; }
+  .help-icon { font-size: 1.1rem; }
+  .user-avatar { font-size: 1rem; }
+  .user-avatar--large > .fa-user { font-size: 3.5rem; }
+  .profile-photo-help { font-size: 0.85rem; }
+  .profile-photo-error { font-size: 0.85rem; }
+  .profile-pill,
+.status-pill,
+.admin-crown-pill,
+.location-chip { font-size: 0.76rem; }
+  .location-chip { font-size: 0.72rem; }
+  .form-hint-box { font-size: 0.85rem; }
+  .location-icon { font-size: 0.9rem; }
+  .location-name { font-size: 0.88rem; }
+  .location-key { font-size: 0.74rem; }
+  .shopify-id { font-size: 0.74rem; }
+  .check-indicator { font-size: 0.65rem; }
+  body.attempts.verify_attempts .badge { font-size: 0.75rem; }
+  .avatar-circle { font-size: 16px; }
+  body.order_pdvs .gh-card-title i { font-size: 0.8rem; }
+  body.order_pdvs.edit .gh-card-title { font-size: 0.875rem; }
+  body.order_pdvs.edit .gh-input, body.order_pdvs.edit .gh-select { font-size: 0.875rem; }
+  body.order_pdvs.edit .gh-label { font-size: 0.75rem; }
+  body.order_pdvs.edit .gh-btn { font-size: 0.875rem; }
+  body.order_pdvs.edit .gh-btn-sm { font-size: 0.78rem; }
+  body.order_pdvs.edit .gh-btn-lg { font-size: 0.95rem; }
+  body.order_pdvs.edit .gh-badge { font-size: 0.72rem; }
+  body.order_pdvs.edit .product-sku-sm { font-size: 0.8rem; }
+  body.order_pdvs.edit .product-name-sm { font-size: 0.75rem; }
+  body.order_pdvs.edit .product-price-sm { font-size: 0.85rem; }
+  body.order_pdvs.edit .payment-parcel-number { font-size: 0.72rem; }
+  body.order_pdvs.edit .info-label { font-size: 0.72rem; }
+  body.order_pdvs.edit .info-value { font-size: 0.875rem; }
+  body.order_pdvs.edit .gh-alert { font-size: 0.875rem; }
+  body.order_pdvs.edit .gh-toast { font-size: 0.875rem; }
+  body.order_pdvs.index .stat-card .stat-value { font-size: 1.75rem; }
+  body.order_pdvs.index .stat-card .stat-label { font-size: 0.75rem; }
+  body.order_pdvs.index .gh-table th { font-size: 0.72rem; }
+  body.order_pdvs.index .gh-table td { font-size: 0.875rem; }
+  body.order_pdvs.index .gh-badge { font-size: 0.72rem; }
+  body.order_pdvs.index .gh-input, body.order_pdvs.index .gh-select { font-size: 0.875rem; }
+  body.order_pdvs.index .gh-btn { font-size: 0.875rem; }
+  body.order_pdvs.index .gh-btn-sm { font-size: 0.78rem; }
+  body.order_pdvs.index .gh-empty i { font-size: 2.5rem; }
+  body.order_pdvs.index .gh-flash { font-size: 0.875rem; }
+  body.order_pdvs.show .gh-card-title { font-size: 0.875rem; }
+  body.order_pdvs.show .gh-btn { font-size: 0.8125rem; }
+  body.order_pdvs.show .gh-btn-sm { font-size: 0.75rem; }
+  body.order_pdvs.show .gh-badge { font-size: 0.72rem; }
+  body.order_pdvs.show .info-row { font-size: 0.8125rem; }
+  body.order_pdvs.show .stat-card .stat-value { font-size: 1.15rem; }
+  body.order_pdvs.show .stat-card .stat-label { font-size: 0.72rem; }
+  body.order_pdvs.show .gh-callout { font-size: 0.8125rem; }
+  body.order_pdvs.show .total-row { font-size: 0.8125rem; }
+  body.order_pdvs.show .total-row.final { font-size: 1rem; }
+  body.order_pdvs.show .parcel-row { font-size: 0.8rem; }
+  .btn-back { font-size: 0.84rem; }
+  .form-error-box { font-size: 0.88rem; }
+  .form-section-title { font-size: 0.95rem; }
+  .field-label { font-size: 0.78rem; }
+  .field-input { font-size: 0.88rem; }
+  .field-error { font-size: 0.78rem; }
+  .btn-submit { font-size: 0.88rem; }
+  .btn-cancel { font-size: 0.88rem; }
+  .flash-msg { font-size: 0.88rem; }
+  .cnpj-badge { font-size: 0.85rem; }
+  .action-btn { font-size: 0.8rem; }
+  body.logs.index pre { font-size: 0.85rem; }
+  .login-view .login-tip { font-size: 15.5px; }
+  .login-view .password-rules li { font-size: 15px; }
+  .login-view .login-code-input { font-size: 26px; }
+  .login-view .login-link-button { font: inherit; }
+  .breadcrumb-list { font-size: 0.78rem; }
+  .summary-icon { font-size: 1.1rem; }
+  .summary-value { font-size: 1.55rem; }
+  .summary-value--sm { font-size: 1rem; }
+  .summary-label { font-size: 0.74rem; }
+  .btn-sort { font-size: 0.82rem; }
+  .coupon-code-badge { font-size: 0.84rem; }
+  .count-pill { font-size: 0.8rem; }
+  .share-main { font-size: 0.84rem; }
+  .share-sub { font-size: 0.68rem; }
+  .dist-bar-label { font-size: 0.68rem; }
+  .rank-medal { font-size: 0.74rem; }
+  .rank-num { font-size: 0.76rem; }
+  .status-tab { font-size: 0.85rem; }
+  .send-to-tiny-invoice { font-size: 0.85rem; }
+  .order-summary #summaryTotal { font-size: 1.1rem; }
+  .installment-chip { font-size: 0.82rem; }
+  .installment-chip strong { font-size: 0.95rem; }
+  .ticket-status { font-size: 0.75rem; }
+  .ticket-stat .stat-value { font-size: 1.75rem; }
+  .ticket-stat__label { font-size: 0.78rem; }
+  .ticket-your-turn { font-size: 0.7rem; }
+  .ticket-empty i { font-size: 2rem; }
+  .ticket-resp-info { font-size: 0.9rem; }
+  .ticket-msg__role { font-size: 0.72rem; }
+  .ticket-msg__time { font-size: 0.78rem; }
+  .ticket-event { font-size: 0.85rem; }
+  .ticket-side__card dt { font-size: 0.78rem; }
+  .ticket-person__role { font-size: 0.72rem; }
+  .ticket-attachments__file { font-size: 0.85rem; }
+  .ticket-dropzone__label kbd { font-size: 0.75rem; }
+  .ticket-dropzone__item { font-size: 0.7rem; }
+  .ticket-dropzone__item i { font-size: 2rem; }
+  .ticket-dropzone__remove { font-size: 16px; }
+  .ticket-lightbox__close { font-size: 2rem; }
+  .approval-card-icon { font-size: 1.25rem; }
+  .mine-toggle { font-size: 0.85rem; }
+  .itc .pg-flow-step .n i { font-size: 14px; }
+  .itc-lead .fa-crown { font-size: 13px; }
+  .itc-count { font-size: 14px; }
+  .itc-person .itc-who small { font-size: 13px; }
+  .itc-person .person { font-size: 15px; }
+  .itc-admin { font-size: 13px; }
+  .itc-tick { font-size: 16px; }
+  .itc-empty { font-size: 15px; }
+  .itc-co { font-size: 15.5px; }
+  .itc-co-sub { font-size: 13.5px; }
+  .itc-savebar-msg { font-size: 14.5px; }
+  .reservation-freshness { font-size: 0.85rem; }
+  .reservation-freshness__badge { font-size: 0.75rem; }
+  .stock-breakdown__alert { font-size: 0.75rem; }
+  .stock-enforcement-notice { font-size: 0.85rem; }
+  .reservation-kpi strong { font-size: 1.6rem; }
+  .reservation-ref { font-size: 0.8rem; }
+  .reservation-ref i { font-size: 0.75rem; }
+  .catalog-card__kind { font-size: 0.72rem; }
+  .catalog-card__title { font-size: 1.15rem; }
+  .catalog-card__meta { font-size: 0.82rem; }
+  .catalog-new-badge, .nav-count-badge { font-size: 0.72rem; }
+  .catalog-status { font-size: 0.72rem; }
+  .catalog-size-chip { font-size: 0.75rem; }
+  .catalog-order-status { font-size: 0.75rem; }
+  .catalog-order-item { font-size: 0.82rem; }
+  .catalog-qty span { font-size: 0.75rem; }
+  .env-card__name { font-size: 0.9rem; }
+  .env-card__meta { font-size: 0.75rem; }
+  .env-switch__label { font-size: 0.8rem; }
+  .nfe-hero__title { font-size: 1.35rem; }
+  .nfe-hero__sub { font-size: 0.85rem; }
+  .nfe-hero__total { font-size: 1.6rem; }
+  .nfe-flag { font-size: 0.85rem; }
+  .sefaz-result__icon { font-size: 1.1rem; }
+  .sefaz-result__code { font-size: 0.8rem; }
+  /* honey */
+  :where(.sidebar, .topbar, #layers, .flash-messages-container, .login-view, .impersonation-banner) * { font-size: inherit; }
+  .sidebar, .topbar, #layers, .flash-messages-container, .login-view, .impersonation-banner { font-size: 16px; }
+  :where(.sidebar, .topbar, #layers, .flash-messages-container, .login-view) :where(button) { font: inherit; }
+  .btn { font-size: 15.5px; }
+  .btn i { font-size: 15px; }
+  .btn-sm { font-size: 14.5px; }
+  .btn-lg { font-size: 16.25px; }
+  kbd, .kbd { font: 600 13px/1 var(--font); }
+  .hc-chip { font-size: 14px; }
+  .login-view .login-brand h2 { font-size: clamp(28px, 3.1vw, 44px); }
+  .login-view .login-brand p.lead { font-size: 16.75px; }
+  .login-view .brand-points li { font-size: 16px; }
+  .login-view .brand-points li i { font-size: 15px; }
+  .login-view .float-card { font-size: 15px; }
+  .login-view .float-card .ic { font-size: 14px; }
+  .login-view .float-card small { font-size: 13.5px; }
+  .login-view .login-brand .legal { font-size: 14.5px; }
+  .login-view .login-badge { font-size: 18px; }
+  .login-view .login-title { font-size: 24px; }
+  .login-view .login-subtitle { font-size: 16px; }
+  .login-view .login-message { font-size: 15.5px; }
+  .login-view .form-label { font-size: 15px; }
+  .login-view .input-group-text { font-size: 16px; }
+  .login-view .form-control { font-size: 16.25px; }
+  .login-view .password-toggle { font-size: 14px; }
+  .login-view .field-error { font-size: 14.5px; }
+  .login-view .login-hint { font-size: 14.5px; }
+  .login-view .form-check { font-size: 15.5px; }
+  .login-view .login-recovery { font-size: 15.5px; }
+  .login-view .btn-login { font-size: 16.5px; }
+  .login-view .login-footer { font-size: 14.5px; }
+  .login-view .success-burst { font-size: 22px; }
+  .sb-mark { font: 800 16px/1 var(--font); }
+  .sb-search span { font-size: 15px; }
+  .sb-area-ic { font-size: 14.5px; }
+  .sb-area-ic.lg { font-size: 16px; }
+  .sb-area-name { font-size: 13.5px; }
+  .sb-area-desc { font-size: 13.5px; }
+  .sb-area-chev { font-size: 12px; }
+  .sb-link, .sb-group-btn { font-size: 15.5px; }
+  .sb-ic { font-size: 16px; }
+  .sb-desc { font-size: 13.5px; }
+  .sb-chev { font-size: 12px; }
+  .sb-badge { font-size: 13px; }
+  .sb-children .sb-link { font-size: 15px; }
+  .sb-children .sb-link .sb-ic { font-size: 14.5px; }
+  .sb-sub { font-size: 12.5px; }
+  .sb-step { font-size: 12.5px; }
+  .sb-toggle-row { font-size: 15px; }
+  .sb-toggle-row .sb-txt small { font-size: 13.5px; }
+  .sb-version { font-size: 13px; }
+  .flyout h4 { font-size: 14px; }
+  .crumbs { font-size: 15px; }
+  .crumbs .sep { font-size: 12px; }
+  .top-search { font-size: 15px; }
+  .help-btn { font-size: 15px; }
+  .font-scale-btn { font-size: 15px; }
+  .font-scale-btn sup { font-size: 11px; }
+  .font-scale-btn--up { font-size: 16.5px; }
+  .font-scale-value { font-size: 14px; }
+  .user-name { font-size: 15px; }
+  .user-role { font-size: 13.5px; }
+  .user-menu .avatar { font-size: 14px; }
+  .user-menu .avatar.sm { font-size: 12px; }
+  .menu-item { font-size: 15.5px; }
+  .impersonation-banner { font-size: 15px; }
+  .page-icon { font-size: 19px; }
+  .page-eyebrow { font-size: 13.5px; }
+  .page-title { font-size: 26px; }
+  .page-subtitle { font-size: 16px; }
+  .scope-tab { font-size: 15px; }
+  .scope-tab .count { font-size: 13px; }
+  .ticket-stat__label { font-size: 14px; }
+  .stat-ic { font-size: 16px; }
+  .stat-value { font-size: 34px; }
+  .stat-help { font-size: 14.5px; }
+  .filters-head h3 { font-size: 15px; }
+  .field-label { font-size: 14px; }
+  .info-dot { font-size: 11px; }
+  .select-wrap::after { font: 900 14px/1 'Font Awesome 6 Free'; }
+  .field-input { font-size: 15.5px; }
+  .field-hint { font-size: 14px; }
+  .active-filters { font-size: 14.5px; }
+  .filter-chip { font-size: 14px; }
+  .filter-chip button { font-size: 12px; }
+  .legend .lg { font-size: 14px; }
+  .table-toolbar h3 { font-size: 16.5px; }
+  .table-toolbar .meta { font-size: 14.5px; }
+  .orders-table { font-size: 15.5px; }
+  .orders-table thead th { font-size: 13.5px; }
+  .orders-table .num { font-size: 14.5px; }
+  .title-cell .cell-sub i { font-size: 12px; }
+  .ticket-your-turn { font-size: 13px; }
+  .cell-sub { font-size: 14px; }
+  .ticket-status { font-size: 14px; }
+  .due b { font-size: 15px; }
+  .due small { font-size: 14px; }
+  .table-footer { font-size: 14.5px; }
+  .page-link { font-size: 14.5px; }
+  .ticket-empty h3 { font-size: 19px; }
+  .empty-tip { font-size: 15px; }
+  .callout { font-size: 15.5px; }
+  .hc-panel h3 { font-size: 15px; }
+  .purpose { font-size: 16px; }
+  .action-pill { font-size: 14.5px; }
+  .action-pill i { font-size: 13px; }
+  .status-list li { font-size: 15px; }
+  .term-list li { font-size: 15px; }
+  .redesign-note { font-size: 15px; }
+  .flow-step b { font-size: 15px; }
+  .flow-step small { font-size: 14px; }
+  .flow-step.is-done .n::after { font: 900 14px 'Font Awesome 6 Free'; }
+  #layers .palette-input i { font-size: 16px; }
+  #layers .palette-input input { font-size: 16px; }
+  #layers .pal-group { font-size: 13px; }
+  #layers .pal-item .pi { font-size: 16px; }
+  #layers .pal-item .pt b { font-size: 16px; }
+  #layers .pal-item .pt small { font-size: 14.5px; }
+  #layers .pal-item .path { font-size: 13.5px; }
+  #layers .palette-foot { font-size: 14px; }
+  #layers .drawer-head .page-icon { font-size: 16px; }
+  #layers .drawer-head h2 { font-size: 17px; }
+  #layers .drawer-head p { font-size: 15px; }
+  #layers .help-sec h4 { font-size: 14px; }
+  #layers .steps li::before { font-size: 14px; }
+  #layers .def { font-size: 15px; }
+  #layers .support-card { font-size: 15px; }
+  #layers .support-card i { font-size: 22px; }
+  #layers .resp-info { font-size: 15px; }
+  #layers .upload { font-size: 15px; }
+  #layers .map-head h2 { font-size: 22px; }
+  #layers .map-head .search input { font-size: 16px; }
+  #layers .map-sec-t { font-size: 15px; }
+  #layers .map-sec-t small { font-size: 14px; }
+  #layers .map-group > b { font-size: 16px; }
+  #layers .map-group > small { font-size: 14.5px; }
+  #layers .map-item i.mi { font-size: 14px; }
+  #layers .map-item b { font-size: 15px; }
+  #layers .map-item small { font-size: 14px; }
+  #layers .map-item .lock { font-size: 13px; }
+  #layers .tour-card .tag { font-size: 13px; }
+  #layers .tour-card h4 { font-size: 16px; }
+  #layers .tour-card p { font-size: 15.5px; }
+  #layers .tour-center .big-ic { font-size: 26px; }
+  #layers .tour-center h3 { font-size: 21px; }
+  .flash-messages-container .toast .t-ic { font-size: 16px; }
+  .flash-messages-container .toast b { font-size: 16px; }
+  .flash-messages-container .toast span { font-size: 15px; }
+  .hc-tip { font-size: 14.5px; }
+  @media (max-width: 720px) {
+    .page-title { font-size: 22px; }
+    .page-icon { font-size: 16px; }
+    .stat-value { font-size: 28px; }
+  }
+  .sb-aka { font-size: 12px; }
+  .sb-review { font-size: 11.5px; }
+  .sb-badge.is-new { font-size: 11.5px; }
+  .review-note { font-size: 15.5px; }
+  .review-note b { font-size: 13.5px; }
+  .aka-note { font-size: 15px; }
+  .acc-who { font-size: 15px; }
+  .area-chip { font-size: 14px; }
+  .area-chip i { font-size: 13px; }
+  .act-chip { font-size: 14.5px; }
+  .act-chip i { font-size: 13px; }
+  .loc-line { font-size: 15px; }
+  .loc-chip { font-size: 14px; }
+  .access-panel .hint { font-size: 14.5px; }
+  .am-n { font-size: 16px; }
+  .am-step b { font-size: 16.25px; }
+  .am-step small { font-size: 14px; }
+  .am-arrow { font-size: 13px; }
+  .am-note { font-size: 14.5px; }
+  .pp-ic { font-size: 15px; }
+  .pp-t b { font-size: 15.5px; }
+  .pp-t small { font-size: 13.5px; }
+  .save-bar > span { font-size: 15.5px; }
+  .ph-eyebrow { font-size: 13px; }
+  .perm-head h2 { font-size: 22px; }
+  .ph-stats b { font-size: 22px; }
+  .ph-stats small { font-size: 12.5px; }
+  .hc-panel.perm-step > h3 { font-size: 16px; }
+  .hc-panel.perm-step > h3 small { font-size: 14.5px; }
+  .step-n { font-size: 15px; }
+  .at-name { font-size: 16px; }
+  .at-meta { font-size: 14px; }
+  .loc-opt { font-size: 15px; }
+  .lo-box { font-size: 12px; }
+  .loc-note { font-size: 14.5px; }
+  .perm-matrix { font-size: 15px; }
+  .perm-matrix thead th { font-size: 12.5px; }
+  .pm-act i { font-size: 15px; }
+  .pm-label { font-size: 15.5px; }
+  .pm-tag { font-size: 12px; }
+  .pm-name code { font: 500 12.5px/1.5 var(--mono); }
+  .pm-cell { font-size: 14px; }
+  .pm-na { font-size: 16px; }
+  .pm-adminonly { font-size: 14px; }
+  .pm-area .sb-area-ic { font-size: 13.5px; }
+  .pm-area b { font-size: 14.5px; }
+  .pm-area-n { font-size: 14px; }
+  .pm-chev { font-size: 12px; }
+  .pm-legend { font-size: 14px; }
+  .pm-legend code { font: 500 12.5px/1.5 var(--mono); }
+  .pv-sum { font-size: 15px; }
+  .pv-title { font-size: 13.5px; }
+  .pv-title .sb-area-ic { font-size: 12px; }
+  .pv-n { font-size: 13px; }
+  .pv-item { font-size: 15px; }
+  .pv-item i { font-size: 14px; }
+  .pv-item small { font-size: 13px; }
+  body.honey .content { font-size: 15px; }
+  .crumbs .fa-house { font-size: 14px; }
+  .topbar .user-chev { font-size: 12px; }
+  .user-menu .menu-pop .head b { font-size: 16px; }
+  .user-menu .menu-pop .head small { font-size: 14px; }
+  .impersonation-label { font-size: 13px; }
+  .impersonation-input { font-size: 15.5px; }
+  .impersonation-banner .impersonation-back { font-size: 14.5px; }
+  #layers .loc-line .loc-chip { font-size: 14px; }
+  #layers .hint { font-size: 14.5px; }
+  #layers .map-head .page-icon { font-size: 16px; }
+  .flash-messages-container .toast, .flash-messages-container .toast:not(.show) { font-size: 15px; }
+  .flash-messages-container .toast .t-body ul { font-size: 15px; }
+  body.honey .page-title { font-size: 26px; }
+  body.honey .page-title > i:first-child { font-size: 18px; }
+  body.honey .page-subtitle { font-size: 16px; }
+  body.honey .total-badge { font-size: 14.5px; }
+  .btn-export, .btn-submit, .btn-primary-sm { font-size: 15.5px; }
+  .btn-primary-sm { font-size: 14.5px; }
+  .btn-cancel, .btn-clear { font-size: 15.5px; }
+  body.honey .table > thead th { font-size: 13.5px; }
+  body.honey .modal-title { font-size: 16px; }
+  body.honey .modal-title > i:first-child, body.honey .modal-title .m-ic { font-size: 16px; }
+  body.honey .hc-dropzone-hint { font-size: 15px; }
+  body.honey .hc-dropzone-hint i { font-size: 18px; }
+  body.honey .modal pre, body.honey .modal textarea.font-monospace, body.honey .modal .hc-code pre { font-size: 14px !important; }
+  body.honey .modal h6.text-info, body.honey .modal h6.text-danger, body.honey .modal .hc-modal-label { font-size: 13px; }
+  body.honey .modal .table th { font-size: 14.5px; }
+  body.honey .modal .table td { font-size: 15px; }
+  .pg-p { font-size: 15.5px; }
+  .login-view .form-check-label { font-size: 15.5px; }
+  .hc-footer { font-size: 15px; }
+  .hc-footer-col h4 { font-size: 13px; }
+  .hc-footer-col > a, .hc-footer-col > button { font: inherit; font-size: 15px; }
+  .hc-footer kbd { font: 600 12.5px/1 var(--font); }
+  .hc-footer-card b { font-size: 15px; }
+  .hc-footer-card small { font-size: 13.5px; }
+  .hc-footer-card .go { font-size: 13px; }
+  .hc-footer-card.is-whatsapp > i:first-child { font-size: 16px; }
+  .hc-footer-session .avatar { font-size: 14px; }
+  .hc-footer-session b { font-size: 15px; }
+  .hc-footer-session small { font-size: 13.5px; }
+  .hc-footer-bottom { font-size: 14px; }
+  .pg-p { font-size: 15.5px; }
+  .pg-aka { font-size: 12.5px; }
+  .pg-aka i { font-size: 11px; }
+  .callout.is-wip > i { font-size: 18px; }
+  .sb-badge.is-wip { font-size: 11.5px; }
+  .pg-flow-h { font-size: 14px; }
+  .pg-flow-h span { font-size: 14px; }
+  .pg-flow-step .n { font-size: 14.5px; }
+  .pg-flow-step b { font-size: 15px; }
+  .pg-flow-step small { font-size: 13.5px; }
+  .stat-value.is-text { font-size: 26px; }
+  .pg-search::before { font: 900 14px/1 'Font Awesome 6 Free'; }
+  .filter-chip.is-loc i { font-size: 13px; }
+  .pg-th { font: inherit; }
+  .pg-th i { font-size: 12px; }
+  .pg-cb:checked::after { font: 900 12px/1 'Font Awesome 6 Free'; }
+  .pg-bulk { font-size: 14.5px; }
+  .pg-bulk b { font-size: 16px; }
+  .pg-cal-btn { font-size: 16px; }
+  .dr-chip { font: 500 14px/1 var(--font); }
+  .dr-arrow { font-size: 14px; }
+  .dr-wd { font-size: 12.5px; }
+  .dr-day { font: 500 14.5px/1 var(--font); }
+  .dr-summary { font-size: 15px; }
+  .dr-summary .fa-arrow-right { font-size: 12px; }
+  .dr-count { font-size: 13.5px; }
+  .fnl-sum i { font-size: 13px; }
+  .pg-mono { font-size: 14.5px; }
+  .pg-copy { font-size: 13px; }
+  .pg-loc { font-size: 14px; }
+  .pg-money { font-size: 14.5px; }
+  .pg-unit { font-size: 13.5px; }
+  .pg-tag { font-size: 13.5px; }
+  .pg-pn { font: 700 13px/1 var(--mono); }
+  .pg-ext { font-size: 15px; }
+  .pg-ext i { font-size: 12px; }
+  .pg-mini { font-size: 14.5px; }
+  .pg-sec-h h3 { font-size: 15px; }
+  .pg-sec-h span { font-size: 14.5px; }
+  .pg-kv dt { font-size: 13.5px; }
+  .pg-kv dd { font-size: 16px; }
+  .pg-list .li-ic { font-size: 15px; }
+  .pg-list b { font-size: 15.5px; }
+  .pg-list small { font-size: 14.5px; }
+  .pg-howto li { font-size: 15px; }
+  .pg-howto li .n { font-size: 14px; }
+  .pg-bar-l b { font-size: 15.5px; }
+  .pg-bar-l small { font-size: 13.5px; }
+  .pg-bar-l em { font-size: 14px; }
+  .pg-bar-v { font-size: 15px; }
+  .pg-fn-bar b { font-size: 22px; }
+  .pg-fn-bar span { font-size: 15px; }
+  .pg-fn-step small { font-size: 14px; }
+  .pg-fn-gap { font-size: 13.5px; }
+  .pg-fn-gap i { font-size: 12px; }
+  .pg-col .v { font-size: 13.5px; }
+  .pg-col .l { font-size: 13px; }
+  .pg-cardi h4 { font-size: 16.5px; }
+  .pg-cardi header p { font-size: 14.5px; }
+  .pg-cardi .ci-ic { font-size: 16px; }
+  .ci-meta { font-size: 15px; }
+  .ci-meta i { font-size: 14px; }
+  .ci-prog small { font-size: 14px; }
+  .pg-tl .dot { font-size: 14px; }
+  .pg-tl b { font-size: 15.5px; }
+  .pg-tl p { font-size: 15px; }
+  .pg-tl small { font-size: 13.5px; }
+  .pg-run h3 { font-size: 16.5px; }
+  .pg-run p { font-size: 15px; }
+  .pg-run-m small { font-size: 13px; }
+  .pg-run-m b { font-size: 15.5px; }
+  .pg-run-sw span { font-size: 15px; }
+  .pg-ro { font-size: 14.5px; }
+  .pg-lk-ex { font-size: 14px; }
+  .pg-answer.is-idle { font-size: 15px; }
+  .pg-answer-h { font-size: 16.25px; }
+  .pg-steps-l { font-size: 15px; }
+  .pg-fsec { font-size: 13.5px; }
+  .pg-fnote { font-size: 14.5px; }
+  .pg-static { font-size: 16px; }
+  .pg-money-in span { font-size: 15px; }
+  .pg-radio b { font-size: 15px; }
+  .pg-radio small { font-size: 13.5px; }
+  .pg-locopt { font-size: 15px; }
+  .pg-filec > i:first-child { font-size: 22px; }
+  .pg-filec b { font-size: 15.5px; }
+  .pg-filec small { font-size: 14px; }
+  .pg-opt b { font-size: 15px; }
+  .pg-opt small { font-size: 13.5px; }
+  .pg-opt.is-none { font-size: 14.5px; }
+  .pg-line .nm { font-size: 15px; }
+  .pg-lines-empty { font-size: 15px; }
+  .pg-pickedc b { font-size: 15.5px; }
+  .pg-pickedc small { font-size: 14px; }
+  .pg-d-st { font-size: 15px; }
+  .od-head-num small { font-size: 13px; }
+  .od-head-num b { font-size: 16.5px; }
+  .od-head-hint { font-size: 14.5px; }
+  .od-toggle b { font-size: 15px; }
+  .od-toggle small { font-size: 13.5px; }
+  .od-address-head { font-size: 15px; }
+  .od-cep-status { font-size: 13.5px; }
+  .hb-err { font-size: 14.5px; }
+  .it-fiscal-history { font-size: 15px; }
+  .rr-intro { font-size: 14.5px; }
+  .rr-recipient summary { font-size: 15px; }
+  .pg-route > i { font-size: 13px; }
+  .person .avatar { font-size: 12px; }
+  .filter-chip .chip-x { font-size: 12px; }
+  body.honey .ticket-filters .field-label { font-size: 14px; }
+  body.honey a.action-btn, body.honey .td-actions .action-btn { font-size: 15.5px; }
+  body.honey .orders-table .title-cell a.text-main { font-size: 15.5px; }
+  .hc-modal .m-ic { font-size: 18px; }
+  .hc-modal h3 { font-size: 18px; }
+  .pg-d-st { font-size: 15px; }
+  body.honey .pg-tbl .address-hold-actions .btn { font-size: 14px; }
+  .mp-ava { font-size: 30px; }
+  .mp-cam { font-size: 15px; }
+  .mp-pend { font-size: 13.5px; }
+  .mp-meter small { font-size: 14px; }
+  .mp-who b { font-size: 16.5px; }
+  .mp-who small { font-size: 14.5px; }
+  .mp-sec h4 { font-size: 13px; }
+  .mp-area-h { font-size: 14.5px; }
+  .mp-area-h small { font-size: 13.5px; }
+  .mp-row { font-size: 14.5px; }
+  .mp-acts i { font-size: 12.5px; }
+  .mp-admin { font-size: 14.5px; }
+  .mp-photo-err { font-size: 14.5px; }
+  .mp-match { font-size: 14px; }
+  body.honey .resp-info { font-size: 15px; }
+  body.honey .field-label { font-size: 14.5px; }
+  body.honey .avatar { font-size: 14px; }
+  body.honey .avatar.sm { font-size: 12px; }
+  body.honey .panel h3 { font-size: 15px; }
+  body.honey .pg-sec-h h3 { font-size: 15px; }
+  body.honey .pg-tl p { font-size: 15px; }
+  body.honey .pg-run h3 { font-size: 16.5px; }
+  body.honey .pg-run p { font-size: 15px; }
+  body.honey .wa-empty h3 { font-size: 19px; }
+  body.honey .wa-side-h h3 { font-size: 15px; }
+  body.honey .transfer-note__route small { font-size: 12px; }
+  .icms-exc__badge { font-size: 15px; }
+  .icms-exc__title { font-size: 16px; }
+  .icms-exc__summary { font-size: 15px; }
+  .uf-chip span { font-size: 14px; }
+  .icms-exc-add { font-size: 15px; }
+  .nature-pick-group h6 { font-size: 13.5px; }
+  .nature-pick-body strong { font-size: 16px; }
+  .nature-pick-body small { font-size: 14px; }
+  .nature-pick-tag { font-size: 12.5px; }
+  body.honey .nf-cancel-row { font-size: 14px; }
+  body.honey .nf-cce__count { font-size: 14px; }
+  body.honey .nf-cce__seq { font-size: 15px; }
+  body.honey .nf-cce__meta { font-size: 14px; }
+  body.honey .nf-cce__badge { font-size: 13px; }
+  body.honey .nf-cce__files { font-size: 14.5px; }
+  body.honey .nf-cce__rules { font-size: 15px; }
+  body.honey .it-fiscal-card__meta { font-size: 14.5px; }
+  body.honey .it-slot__env { font-size: 14px; }
+  body.honey .it-slot__head small { font-size: 13.5px; }
+  body.honey .it-slot__status { font-size: 16px; }
+  body.honey .it-slot__facts dt { font-size: 12.5px; }
+  body.honey .it-slot__facts dd { font-size: 15px; }
+  body.honey .it-slot__key { font-size: 13.5px !important; }
+  body.honey .it-slot__msg { font-size: 14.5px; }
+  body.honey .it-slot__empty { font-size: 15px; }
+  body.honey .it-slot__link { font-size: 15px; }
+  body.honey .it-slot__delete { font-size: 14.5px; }
+  body.honey .it-slot__locked { font-size: 14px; }
+  body.honey .nf-prod-lock__btn { font-size: 15px; }
+  body.honey .nf-prod-lock__msg { font-size: 14.5px; }
+  body.honey .nf-prod-lock__hint { font-size: 14.5px; }
+  body.honey .nf-prod-lock__link { font-size: 15px; }
+  body.honey .it-pill { font-size: 14px; }
+  body.honey .it-pill small { font-size: 12px; }
+  .item-search__count { font-size: 14px; }
+  .order-dock button { font: inherit; }
+  .order-dock__label { font-size: 13px; }
+  .order-dock__value { font-size: 16px; }
+  .srp-level { font-size: 13px; }
+  .correios-flag { font-size: 10.5px; }
+  .home-hello { font-size: 16.5px; }
+  .home-title { font-size: clamp(26px, 4vw, 40px); }
+  .home-search > i { font-size: 18px; }
+  .home-search input { font-size: 18px; }
+  .home-search kbd, .home-hint kbd { font-size: 13px; }
+  .home-hint { font-size: 14.5px; }
+  .home-group h2 { font-size: 16.5px; }
+  .home-group h2 small { font-size: 14.5px; }
+  .home-tile-t b { font-size: 16px; }
+  .home-tile-t small { font-size: 14px; }
+  .home-empty i { font-size: 30px; }
+  .fin-date { font-size: 14.5px; }
+  .fin-pending-name span { font-size: 14px; }
+  .fin-rates-group h4 { font-size: 15.5px; }
+  .fin-rate > span:first-child { font-size: 15px; }
+  .pg-cols-head span { font-size: 14px; }
+  .pg-cols-item label { font-size: 15px; }
+  .pg-cols-grip { font-size: 14px; }
+  .pg-cols-lock { font-size: 13px; }
+  .pg-cols-move .action-btn { font-size: 12px; }
+  .fin-chip { font: 600 14px/1 var(--font-mono, monospace); }
+  .fin-chip .fa-check { font-size: 11px; }
+  .fin-pmodal dl { font-size: 15.5px; }
+  .fin-terms-help { font-size: 15px; }
+  .fin-terms-count b { font-size: 22px; }
+  .fin-terms-count span { font-size: 13px; }
+  .fin-terms-field { font-size: 14.5px; }
+  .fin-terms-preview li b { font: 700 16.5px/1.2 var(--font-mono, monospace); }
+  .fin-terms-preview li b::after { font: 500 13px var(--font, sans-serif); }
+  .fin-terms-preview li span { font-size: 14.5px; }
+  .fin-terms-preview li .fa-check { font-size: 13px; }
+  .fin-terms-error { font-size: 15px; }
+  .fin-pmodal .fin-pm-terms { font-size: 15px; }
+  .rpt-range { font-size: 15.5px; }
+  .rpt-kpis .stat-value.is-text { font-size: 24px; }
+  .rpt-delta { font-size: 13.5px; }
+  .rpt-delta i { font-size: 12px; }
+  .rpt-head h3 { font-size: 16.5px; }
+  .rpt-head span { font-size: 14px; }
+  .rpt-svg .rpt-tick { font-size: 13px; }
+  .rpt-row-top { font-size: 15px; }
+  .rpt-sub { font-size: 13.5px; }
+  .rpt-empty { font-size: 15px; }
+  .rpt-table { font-size: 14.5px; }
+  .se-facts span { font-size: 13.5px; }
+  .se-facts b { font-size: 16px; }
+  .sp-head h3 { font-size: 17px; }
+  .sp-head p { font-size: 15px; }
+  .sp-side h4 { font-size: 16.5px; }
+  .sp-side header span { font-size: 14px; }
+  .sp-csv > i { font-size: 18px; }
+  .sp-csv span { font-size: 14px; }
+  .sp-wait { font-size: 15px; }
+  .sp-note span { font-size: 14px; }
+  .sp-note small { font-size: 14px; }
+  .sp-hint { font-size: 14px; }
+  .sp-check h4 { font-size: 16.5px; }
+  .sp-table { font-size: 15px; }
+  .sp-cfg-sub { font-size: 15px; }
+  .sp-ack { font-size: 14.5px; }
+  .sp-acked { font-size: 14.5px; }
+  .se-drop-ic { font-size: 22px; }
+  .se-drop-txt b { font-size: 16.75px; }
+  .se-drop-txt span { font-size: 15px; }
+  .se-loading-card b { font-size: 16px; }
+  .se-loading-card span { font-size: 14.5px; }
+  .se-loading-ring { font-size: 22px; }
+  .hr-hint { font-size: 14.5px; }
+  .hr-load-sum span { font-size: 13.5px; }
+  .hr-load-sum b { font-size: 20px; }
+  .hr-load-sum small { font-size: 13.5px; }
+  .hr-week-head span { font-size: 13px; }
+  .hr-day { font-size: 15.5px; }
+  .hr-day-total { font-size: 14.5px; }
+  .hr-link-body h3, .hr-sched-card h3 { font-size: 16px; }
+  .hr-link-body p { font-size: 15px; }
+  .hr-sched-load b { font-size: 26px; }
+  .hr-sched-load span { font-size: 14.5px; }
+  .hr-sched li { font-size: 15px; }
+  .hr-photo { font-size: 14px; }
+  .hr-mark-txt b { font-size: 15px; }
+  .hr-mark-txt small { font-size: 12.5px; }
+  .hr-week-alerts ul { font-size: 15.5px; }
+  .hr-gallery-group h3 { font-size: 16.5px; }
+  .hr-shot-none i { font-size: 26px; }
+  .hr-shot-time { font-size: 22px; }
+  .hr-shot-kind { font-size: 14.5px; }
+  .hr-shot-name { font-size: 15.5px; }
+  .hr-shot-body small { font-size: 13.5px; }
+  .rp-toggle { font-size: 15px; }
+  .rpt-abc-card b.big { font-size: 34px; }
+  .rpt-abc-card p { font-size: 14.5px; }
+  .rpt-outlet b { font-size: 15.5px; }
+  .rpt-outlet span { font-size: 14px; }
+  .rpt-outlet em { font-size: 14px; }
+  .order-more__caret { font-size: 12px; }
+  .order-more__item { font-size: 15.5px; }
+  .order-more__item small { font-size: 13.5px; }
+  /* whatsapp_support */
+  .wa-server { font-size: 0.82rem; }
+  .wa-steps strong { font-size: 0.95rem; }
+  .wa-steps p { font-size: 0.84rem; }
+  .wa-step-num { font-size: 0.85rem; }
+  .wa-add-number label,
+.wa-add-number legend { font-size: 0.8rem; }
+  .wa-member-list label,
+.wa-number-card fieldset label { font-size: 0.82rem; }
+  .wa-section-title { font-size: 1rem; }
+  .wa-card-head h3 { font-size: 1.05rem; }
+  .wa-number-card .wa-state { font-size: 0.76rem; }
+  .wa-number-card > small { font-size: 0.78rem; }
+  .wa-number-card details summary { font-size: 0.85rem; }
+  .wa-connections-page .wa-provider-info { font-size: 0.85rem; }
+  .wa-app .btn-sm { font-size: 0.8rem; }
+  #wa-inbox .wa-icon-btn { font-size: 1.05rem; }
+  #wa-inbox .wa-pill,
+#wa-inbox .wa-more,
+#wa-inbox .wa-older { font-size: 0.82rem; }
+  #wa-inbox .wa-pill i { font-size: 0.8em; }
+  #wa-inbox .wa-side-head h2 { font-size: 1.4rem; }
+  #wa-inbox .wa-search-box > i { font-size: 0.85rem; }
+  #wa-inbox #wa-number { font-size: 0.82rem; }
+  #wa-inbox .wa-chip,
+#wa-inbox .wa-chip-select { font-size: 0.85rem; }
+  #wa-inbox .wa-thread strong { font-size: 1rem; }
+  #wa-inbox .wa-thread small { font-size: 0.86rem; }
+  #wa-inbox .wa-thread time { font-size: 0.75rem; }
+  #wa-inbox .wa-thread-number { font-size: 0.7rem; }
+  #wa-inbox .wa-badge { font-size: 0.72rem; }
+  #wa-inbox .wa-threads > .wa-empty { font-size: 0.88rem; }
+  #wa-inbox .wa-avatar { font-size: 1.05rem; }
+  #wa-inbox .wa-chat-header .wa-avatar { font-size: 0.92rem; }
+  #wa-inbox .wa-avatar-lg { font-size: 2.6rem; }
+  #wa-inbox .wa-chat-title strong { font-size: 1rem; }
+  #wa-inbox .wa-chat-title small { font-size: 0.78rem; }
+  #wa-inbox .wa-actions .form-select { font-size: 0.82rem; }
+  #wa-inbox .wa-message[data-day]::before { font-size: 0.75rem; }
+  #wa-inbox .wa-bubble { font-size: 0.93rem; }
+  #wa-inbox .wa-author { font-size: 0.78rem; }
+  #wa-inbox .wa-meta { font-size: 0.69rem; }
+  #wa-inbox .wa-tick { font-size: 0.78rem; }
+  #wa-inbox .wa-bubble a { font-size: 0.85rem; }
+  #wa-inbox .wa-doc-card > i { font-size: 1.8rem; }
+  #wa-inbox .wa-doc-card > span { font-size: 0.88rem; }
+  #wa-inbox .wa-doc-card > small { font-size: 0.75rem; }
+  #wa-inbox .wa-bubble a::before { font-size: 0.8em; }
+  #wa-inbox .wa-send-warning { font-size: 0.8rem; }
+  #wa-inbox .wa-bubble .btn { font-size: 0.76rem; }
+  #wa-inbox .wa-compose textarea { font-size: 0.95rem; }
+  #wa-inbox .wa-compose .wa-icon-btn { font-size: 1.2rem; }
+  #wa-inbox .wa-send { font-size: 1rem; }
+  #wa-inbox .wa-compose > small { font-size: 0.7rem; }
+  #wa-inbox .wa-file-chip { font-size: 0.82rem; }
+  #wa-inbox .wa-file-chip .wa-icon-btn { font-size: 0.85rem; }
+  #wa-inbox .wa-empty-art { font-size: 4.2rem; }
+  #wa-inbox .wa-empty h2 { font-size: 1.9rem; }
+  #wa-inbox .wa-empty p { font-size: 0.88rem; }
+  #wa-inbox .wa-empty small { font-size: 0.78rem; }
+  #wa-inbox .wa-contact-head h2 { font-size: 1rem; }
+  #wa-inbox .wa-contact-card p { font-size: 1.05rem; }
+  #wa-inbox .wa-contact-section label { font-size: 0.82rem; }
+  #wa-inbox .wa-contact-section small { font-size: 0.75rem; }
+  #wa-inbox dialog h2 { font-size: 1.2rem; }
+  #wa-inbox dialog label { font-size: 0.82rem; }
+  #wa-inbox .wa-stage { font-size: 0.66rem; }
+  #wa-inbox .wa-human-flag,
+#wa-inbox .wa-draft-flag { font-size: 0.66rem; }
+  #wa-inbox .wa-chip-human i { font-size: 0.8em; }
+  #wa-inbox .wa-agent-head { font-size: 0.78rem; }
+  #wa-inbox .wa-agent-bot { font-size: 0.7rem; }
+  #wa-inbox .wa-agent-text { font-size: 0.88rem; }
+  #wa-inbox .wa-agent.is-idle .wa-agent-text { font-size: 0.8rem; }
+  #wa-inbox .wa-agent .wa-pill { font-size: 0.78rem; }
+  #wa-inbox .wa-agent-send { font-size: 0.78rem; }
+  .wa-auto-step p { font-size: 0.84rem; }
+  .wa-auto-number-head h2 { font-size: 1.1rem; }
+  .wa-auto-card-body small { font-size: 0.78rem; }
+  .wa-auto-state { font-size: 0.72rem; }
+  .wa-auto-gaps { font-size: 0.72rem; }
+  .wa-auto-check { font-size: 0.84rem; }
+  .wa-auto-section h2 { font-size: 1.02rem; }
+  .wa-auto-count { font-size: 0.75rem; }
+  .wa-auto-hint { font-size: 0.84rem; }
+  .wa-auto-label { font-size: 0.74rem; }
+  .wa-auto-minutes span { font-size: 15px; }
+  .wa-auto-hint { font-size: 14px; }
+  .wa-auto-mode strong { font-size: 0.9rem; }
+  .wa-auto-mode small { font-size: 0.78rem; }
+  .wa-auto-rule-n { font-size: 0.78rem; }
+  .wa-auto-rule-text { font-size: 0.86rem; }
+  .wa-auto-off { font-size: 0.7rem; }
+  .wa-auto-link, .wa-auto-link-danger { font-size: 0.8rem; }
+  .wa-auto-add h3 { font-size: 0.92rem; }
+  .wa-auto-gap-q { font-size: 0.9rem; }
+  .wa-auto-gap small { font-size: 0.76rem; }
+  .wa-auto-allgood { font-size: 0.86rem; }
+  .wa-auto-allgood i { font-size: 1.4rem; }
+  .wa-sim-msg { font-size: 0.86rem; }
+  .wa-sim-msg small { font-size: 0.7rem; }
+  .wa-auto :is(p, small, label, .wa-auto-rule-text, .wa-auto-hint, .wa-auto-gap-q) :is(b, a, strong, code) { font-size: inherit; }
+  #wa-inbox .wa-number-name { font-size: 0.9rem; }
+  #wa-inbox .wa-number-tab small { font-size: 0.72rem; }
+  #wa-inbox .wa-number-count { font-size: 0.72rem; }
+  #wa-inbox .wa-number-none { font-size: 0.85rem; }
+  #wa-inbox .wa-thread-finish { font-size: 0.85rem; }
+  #wa-inbox .wa-number-agent { font-size: 0.66rem; }
+  #wa-inbox .wa-number-agent, #wa-inbox .wa-number-agent * { font-size: 13px; }
+  #wa-inbox .wa-agent-typing em { font-size: 0.8rem; }
+  #wa-inbox .wa-agent-warn { font-size: 0.8rem; }
+  .wa-auto-cap header small { font-size: 14px; }
+  .wa-sim-msg.is-tool { font-size: 0.85rem; }
+  #wa-inbox .wa-msg-toggle { font-size: 0.72rem; }
+  #wa-inbox .wa-msg-item { font-size: 0.88rem; }
+  #wa-inbox .wa-msg-editor textarea { font: inherit; }
+  #wa-inbox .wa-msg-editor-hint { font-size: 0.7rem; }
+  #wa-inbox .wa-deleted i { font-size: 0.8rem; }
+  #wa-inbox .wa-chip-group i { font-size: 0.8em; }
+  #wa-inbox .wa-avatar.is-group i { font-size: 0.95em; }
+  /* estilos inline das telas */
+  body.honey [style*="font-size:6px"], body.honey [style*="font-size: 6px"] { font-size: 8px !important; }
+  body.honey [style*="font-size:11px"], body.honey [style*="font-size: 11px"] { font-size: 13px !important; }
+  body.honey [style*="font-size:12px"], body.honey [style*="font-size: 12px"] { font-size: 14px !important; }
+  body.honey [style*="font-size:13px"], body.honey [style*="font-size: 13px"] { font-size: 15px !important; }
+  body.honey [style*="font-size:13.5px"], body.honey [style*="font-size: 13.5px"] { font-size: 15.5px !important; }
+  body.honey [style*="font-size:14px"], body.honey [style*="font-size: 14px"] { font-size: 16px !important; }
+  body.honey [style*="font-size:15px"], body.honey [style*="font-size: 15px"] { font-size: 16.5px !important; }
+}
