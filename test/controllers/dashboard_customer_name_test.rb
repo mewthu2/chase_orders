@@ -60,4 +60,26 @@ class DashboardCustomerNameTest < ActionDispatch::IntegrationTest
     get send_xml_b2b_dashboard_index_path(order_type: 'invalido')
     assert_select 'tbody tr', count: 3
   end
+
+  test 'order_correios_tracking searches by name, e-mail and CPF, not only the order id' do
+    Attempt.create!(kinds: :create_correios_order, status: :success, tiny_order_id: 4100, order_correios_id: 4105,
+                    params: { invoice: '4100', nome: 'Maria Conceição', email: 'maria@chase.com', cpf_cnpj: '12345678901' }.inspect)
+    Attempt.create!(kinds: :create_correios_order, status: :success, tiny_order_id: 4200, order_correios_id: 4205,
+                    params: { invoice: '4200', nome: 'Joana Lima', email: 'joana@chase.com', cpf_cnpj: '98765432100' }.inspect)
+
+    { 'maria@chase' => 'Maria Conceição', 'joana lima' => 'Joana Lima', '123.456.789-01' => 'Maria Conceição', '4200' => 'Joana Lima' }.each do |q, name|
+      get order_correios_tracking_dashboard_index_path(q:)
+
+      assert_response :success
+      assert_select '.customer-name-cell', text: /#{name}/
+      assert_select '.customer-name-cell', count: 1
+    end
+  end
+
+  test 'order_correios_tracking_b2b has a search box for the Honey orders' do
+    get order_correios_tracking_b2b_dashboard_index_path(honey_q: 'ninguem')
+
+    assert_response :success
+    assert_select 'input[name=honey_q]'
+  end
 end
