@@ -11,7 +11,7 @@ class StockPlacementsController < ApplicationController
   before_action :set_note, only: %i[transmit discard_note note_xml note_danfe]
 
   def index
-    @entries = StockEntry.includes(:company, :items, placements: :fiscal_notes).recent.to_a
+    @entries = StockEntry.includes(:company, :items, :placements).recent.to_a
   end
 
   def show

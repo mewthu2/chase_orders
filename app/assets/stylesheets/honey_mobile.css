@@ -1,0 +1,125 @@
+/*
+ * Painel Honey no CELULAR (até 720px). No computador nada daqui vale.
+ *
+ * 1) honey_mobile_fonts.css (gerado por `bin/rails honey:mobile_fonts`) repete todas as
+ *    declarações de fonte das folhas do painel com tamanhos maiores (13px → 15px...).
+ * 2) Abaixo, os ajustes feitos à mão: campos com 16px (o iPhone não dá zoom ao tocar),
+ *    alvos de toque maiores, respiro das telas, janelas e tabelas.
+ *
+ *= require honey_mobile_fonts
+ *= require_self
+ */
+
+@media (max-width: 720px) {
+  /* ---------- Base ---------- */
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body.honey { line-height: 1.5; overflow-x: hidden; }
+  body.honey .content { padding: 16px 12px 48px; }
+  body.honey .main { min-width: 0; }
+  body.honey .content img, body.honey .content video { max-width: 100%; height: auto; }
+
+  /* ---------- Topo ---------- */
+  body.honey .topbar { padding: 0 10px; gap: 6px; }
+  body.honey .crumbs { font-size: 14px; }
+  body.honey .crumbs .current { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  body.honey .top-search, body.honey .help-btn, body.honey .mobile-sidebar-toggle { min-width: 40px; height: 40px; }
+
+  /* ---------- Menu lateral: itens mais altos para o dedo ---------- */
+  body.honey .sb-link { min-height: 46px; }
+  body.honey .sb-children .sb-link { min-height: 42px; }
+  body.honey .menu-item { padding: 12px 12px; }
+
+  /* ---------- Cabeçalho das telas ---------- */
+  body.honey .page-header { gap: 12px; margin-bottom: 16px; }
+  body.honey .page-title { font-size: 23px; line-height: 1.2; overflow-wrap: anywhere; }
+  body.honey .page-subtitle, body.honey .page-header p { font-size: 15px; line-height: 1.45; }
+  body.honey .header-actions { flex-wrap: wrap; gap: 8px; }
+
+  /* ---------- Botões e ações: alvo de toque de 40px+ ---------- */
+  body.honey .btn { --h: 44px; padding: 0 16px; }
+  body.honey .btn-sm { --h: 38px; padding: 0 12px; }
+  body.honey .btn-lg { --h: 50px; }
+  body.honey .btn i { font-size: 15px; }
+  body.honey .action-btn { width: 40px; height: 40px; font-size: 15px; }
+  body.honey .page-link { min-width: 40px; height: 40px; }
+  body.honey .scope-tab { height: 40px; }
+  body.honey .filter-chip { height: 32px; }
+  body.honey .filter-chip button, body.honey .filter-chip .chip-x { width: 24px; height: 24px; }
+
+  /* ---------- Campos: 16px evita o zoom automático do iPhone ao tocar ---------- */
+  body.honey input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+  body.honey select, body.honey textarea,
+  body.honey .field-input, body.honey .form-control, body.honey .form-select,
+  body.honey .search-input, body.honey .date-input,
+  body.honey .chosen-container, body.honey .chosen-container input { font-size: 16px !important; }
+  body.honey .field-input, body.honey .form-select,
+  body.honey .select-wrap .field-input, body.honey .pg-search .field-input { height: 46px; }
+  body.honey input.form-control:not([type="file"]) { min-height: 46px; }
+  body.honey textarea.field-input, body.honey textarea.form-control { height: auto; min-height: 96px; }
+  body.honey .field-label, body.honey .form-label, body.honey label { font-size: 14.5px; }
+  body.honey .form-check-input { width: 1.25em; height: 1.25em; }
+  body.honey .form-check { min-height: 32px; display: flex; align-items: center; gap: 8px; }
+  body.honey .form-check .form-check-input { margin-top: 0; flex: none; }
+
+  /* Campos fixos em px que estouram a tela ficam com a largura do celular */
+  body.honey .fin-link-form .field-input, body.honey .rpt-period .field-input,
+  body.honey .rpt-period .pg-month .select-wrap, body.honey .hr-day-pick .field-input { min-width: 0; width: 100%; }
+  body.honey .fin-date .field-input { height: 44px; }
+
+  /* ---------- Tabelas ---------- */
+  body.honey .orders-table tbody td { padding: 12px; }
+  body.honey .orders-table thead th, body.honey .table > thead th { font-size: 12.5px; }
+  body.honey .table-responsive { -webkit-overflow-scrolling: touch; }
+  body.honey .table > :not(caption) > * > * { padding: .7rem .6rem; }
+  body.honey .table-toolbar { padding: 12px; }
+  body.honey .table-footer { flex-wrap: wrap; justify-content: center; padding: 12px; }
+  body.honey .cell-sub { font-size: 14px; line-height: 1.4; }
+
+  /* ---------- Listas padrão (.pg-tbl): cada linha vira um cartão ----------
+     Cada célula mostra o nome da coluna (data-label) à esquerda e o valor à direita; a 1ª coluna
+     (pedido, nome...) é o título do cartão e as ações ficam embaixo (regras em honey.css). */
+  body.honey .table-responsive:has(> .pg-tbl) { overflow: visible; }
+  body.honey .pg-tbl, body.honey .pg-tbl > tbody { display: block; width: 100%; }
+  body.honey .pg-tbl > thead { display: none; }
+  body.honey .pg-tbl > tbody > tr { display: block; position: relative; padding: 14px 14px 12px; border-bottom: 1px solid var(--border); }
+  body.honey .pg-tbl > tbody > tr:last-child { border-bottom: 0; }
+  body.honey .pg-tbl > tbody > tr > td { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; padding: 6px 0; border: 0; text-align: right; }
+  body.honey .pg-tbl > tbody > tr > td::before { content: attr(data-label); flex: 0 0 auto; max-width: 42%; padding-top: 1px; text-align: left; font-size: 13.5px; font-weight: 600; color: var(--text-3); }
+  body.honey .pg-tbl > tbody > tr > td[data-label=""]::before,
+  body.honey .pg-tbl > tbody > tr > td:not([data-label])::before,
+  body.honey .pg-tbl > tbody > tr > td:first-child::before,
+  body.honey .pg-tbl > tbody > tr > td.pg-chk + td::before { display: none; }
+  body.honey .pg-tbl > tbody > tr > td:first-child::before { content: none; }
+  body.honey .pg-tbl > tbody > tr > td:first-child, body.honey .pg-tbl > tbody > tr > td.pg-chk + td { display: block; padding: 0 0 8px; font-size: 16px; }
+  body.honey .pg-tbl > tbody > tr > td.pg-chk + td > .td-val { align-items: flex-start; text-align: left; }
+  body.honey .pg-tbl > tbody > tr > td.title-cell { min-width: 0; max-width: none; }
+  body.honey .pg-tbl > tbody > tr > td[colspan] { display: block; text-align: center; }
+  /* Caixa de seleção no canto do cartão */
+  body.honey .pg-tbl > tbody > tr > td.pg-chk { position: absolute; top: 12px; right: 12px; width: auto; padding: 0 !important; }
+  body.honey .pg-tbl > tbody > tr:has(> td.pg-chk) > td.pg-chk + td { padding-right: 40px; }
+  body.honey .pg-tbl .pg-cb { width: 22px; height: 22px; }
+  body.honey .pg-tbl > tbody > tr > td:first-child::after { display: none; }
+  body.honey .pg-tbl > tbody > tr > td.td-actions { justify-content: flex-end; }
+  body.honey .pg-tbl > tbody > tr > td.td-actions .action-btn { background: rgba(255,255,255,.04); border-color: var(--border); }
+
+  /* ---------- Cartões e painéis ---------- */
+  body.honey .stat-value { font-size: 23px; line-height: 1.15; overflow-wrap: anywhere; }
+  body.honey .callout { padding: 12px 14px; font-size: 15px; }
+
+  /* ---------- Janelas (modais): quase a tela toda, botões cheios ---------- */
+  body.honey .modal-dialog { margin: 10px auto; max-width: calc(100vw - 20px); }
+  body.honey .modal-dialog-scrollable { height: calc(100% - 20px); }
+  body.honey .modal-header, body.honey .modal-body, body.honey .modal-footer { padding-left: 16px; padding-right: 16px; }
+  body.honey .modal-title { font-size: 18px; line-height: 1.3; }
+  body.honey .modal-footer { flex-wrap: wrap; gap: 8px; }
+  body.honey .modal-footer > .btn { flex: 1 1 auto; margin: 0; }
+  body.honey .btn-close { width: 1.4em; height: 1.4em; }
+
+  /* ---------- Avisos e dicas ---------- */
+  body.honey .flash-messages-container .toast, body.honey .flash-messages-container .alert { font-size: 15px; }
+  body.honey .hc-tip { max-width: calc(100vw - 24px); font-size: 14px; }
+
+  /* ---------- Menus suspensos do Bootstrap ---------- */
+  body.honey .dropdown-menu { font-size: 15px; }
+  body.honey .dropdown-item { padding: 10px 16px; }
+}

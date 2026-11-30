@@ -74,10 +74,16 @@ class FiscalNoteListsController < ApplicationController
   # escolhido (produção quando não há ambiente na URL).
   def scope
     out = FiscalNote.joins(:b2b_order).where(b2b_orders: { kind: B2bOrder.kinds.values_at(*list[:kinds]) })
-                    .includes(:company, :nature, b2b_order: [:client, :transfer_location, { payments: :paid_by }]).recent
+                    .includes(:company, :xml_attachment, b2b_order: order_preloads).recent
     out = out.where(environment: params[:amb] == 'homologacao' ? :homologacao : :producao) unless params[:amb] == 'todos'
     range = month_range
     range ? out.where('COALESCE(fiscal_notes.issued_at, fiscal_notes.created_at) BETWEEN ? AND ?', range.begin, range.end) : out
+  end
+
+  # As parcelas só aparecem na lista do Atacado (Financeiro); a da Logística não as carrega.
+  def order_preloads
+    base = %i[client transfer_location user consultant]
+    list_key == 'atacado' ? base + [{ payments: :paid_by }] : base
   end
 
   # O mês do filtro ou o intervalo de dias escolhido no calendário.

@@ -11,7 +11,8 @@ class AttemptsController < ApplicationController
   protect_from_forgery except: :verify_attempts
 
   def index
-    @attempts_scope = Attempt.order(created_at: :desc)
+    # A lista não mostra o XML da nota nem a requisição: sem essas colunas grandes cada linha pesa pouco.
+    @attempts_scope = Attempt.select(Attempt.column_names - %w[xml_nota requisition]).order(created_at: :desc)
     @attempts_scope = @attempts_scope.where(kinds: Attempt::B2B_KINDS) if params[:channel] == 'b2b'
     @attempts_scope = @attempts_scope.where(kinds: Attempt::B2C_KINDS) if params[:channel] == 'b2c'
   end
