@@ -4,10 +4,10 @@
 # do filtro atual ou só das selecionadas.
 class FiscalNoteListsController < ApplicationController
   LISTS = {
-    'atacado' => { screens: [:finance_orders], kinds: %w[sale], title: 'Notas Fiscais',
+    'atacado' => { screens: [:finance_orders], kinds: %w[sale], title: 'Notas do Atacado',
                    subtitle: 'NF-e dos pedidos de atacado, mês a mês, com o status do pedido e a baixa das parcelas do boleto.',
                    icon: 'fas fa-file-invoice-dollar' },
-    'logistica' => { screens: %i[store_supply b2b_transfers], kinds: %w[stock_transfer b2c_transfer], title: 'Notas Fiscais da Logística',
+    'logistica' => { screens: %i[store_supply b2b_transfers], kinds: %w[stock_transfer b2c_transfer], title: 'Notas da Logística',
                      subtitle: 'NF-e do abastecimento das lojas e das transferências B2B ⇄ B2C, mês a mês.', icon: 'fas fa-truck-fast' }
   }.freeze
   ZIP_STATUSES = %w[autorizada cancelada].freeze

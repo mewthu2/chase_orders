@@ -1,4 +1,4 @@
-<% content_for :title, "Notas Fiscais" %>
+<% content_for :title, "Emissão de NF-e" %>
 <% statuses = { 'rascunho' => ['Gerada, falta emitir', 'yellow', 'Gerada e assinada para conferir (DANFE e XML). Só vai à SEFAZ quando alguém clicar em Emitir na SEFAZ.'],
                 'assinada' => ['Assinada', 'blue', 'Arquivo pronto e assinado com o certificado. Falta enviar à SEFAZ.'],
                 'autorizada' => ['Autorizada', 'green', 'A SEFAZ aceitou a nota e ela vale.'],
@@ -62,7 +62,7 @@
      ]) %>
 <% step = ->(n, color, title, text) { content_tag(:div, content_tag(:span, n, class: 'am-n') + content_tag(:div, content_tag(:b, title) + content_tag(:small, text)), class: 'am-step', style: "--c: #{color}; --i: #{n - 1}") } %>
 
-<%= hc_page_header 'Notas Fiscais', 'NF-e geradas pelo Honey, assinadas e transmitidas à SEFAZ.', icon: 'fas fa-file-invoice' do %>
+<%= hc_page_header 'Emissão de NF-e', 'NF-e geradas pelo Honey, assinadas e transmitidas à SEFAZ.', icon: 'fas fa-file-invoice' do %>
   <%= link_to fiscal_products_path, class: 'btn btn-secondary' do %><i class="fas fa-receipt"></i>Dados fiscais dos produtos<% end %>
   <% if screen_can?(:fiscal_notes, :create) %>
     <%= link_to shopify_fiscal_notes_path, class: 'btn btn-export' do %><i class="fas fa-file-signature"></i>Nota de pedido Shopify<% end %>

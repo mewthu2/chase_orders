@@ -4,7 +4,7 @@
 <% map = ->(o) {
      c = o.customer
      codes = Array(o.discount_codes).compact_blank.map { |code| code.to_s.upcase }
-     { id: o.id, record: o, num: o.shopify_order_id.presence || o.id, cliente: c&.full_name.presence || c&.email || '—', email: c&.email.presence || '—',
+     { id: o.id, record: o, num: o.shopify_order_id.presence || o.id, cliente: c&.full_name.presence || c&.email.presence || '—', email: c&.email.presence || '—',
        fone: c&.phone.presence || c&.default_address_phone.presence || '—', loc: [[o.location&.name, o.location_id]].reject { |n, _| n.blank? },
        cupom: codes.first, cupons: codes.join(', ').presence || '—', pecas: o.order_items.sum { |i| i.quantity.to_i },
        desc: o.current_total_discounts.to_f, total: o.current_total_price.to_f, dt: o.shopify_creation_date || o.created_at, criado: o.created_at,

@@ -7,7 +7,7 @@
    "title": "Todos os chamados"
   },
   "fin-notas": {
-   "title": "Notas Fiscais (Financeiro)",
+   "title": "Notas do Atacado",
    "subtitle": "NF-e dos pedidos de atacado, mês a mês, com o recebimento",
    "purpose": "Ver as notas dos pedidos de atacado de um mês com o status do pedido e o recebimento (PIX/cartão pagos na criação, boleto parcela a parcela), dar baixa nas parcelas, somar o valor e baixar o XML num ZIP para a contabilidade.",
    "when": "Quando um boleto for pago, para ver o que está a receber e o que venceu, e no fechamento do mês.",
@@ -239,7 +239,7 @@
    ]
   },
   "adm-notas": {
-   "title": "Notas Fiscais",
+   "title": "Emissão de NF-e",
    "subtitle": "NF-e emitidas pelo Honey direto na SEFAZ",
    "purpose": "Emitir, transmitir à SEFAZ e consultar as notas fiscais eletrônicas (NF-e) dos pedidos de atacado e da loja online.",
    "when": "Quando um pedido precisar de nota emitida pelo Honey.",
@@ -1339,7 +1339,7 @@
    ]
   },
   "log-notas": {
-   "title": "Notas Fiscais da Logística",
+   "title": "Notas da Logística",
    "subtitle": "NF-e do abastecimento e das transferências, mês a mês",
    "purpose": "Ver as notas do abastecimento das lojas e das transferências B2B ⇄ B2C (com as notas de remessa) de um mês, somar o valor e baixar o XML num ZIP.",
    "when": "No fechamento do mês ou quando a contabilidade pedir os XML.",
