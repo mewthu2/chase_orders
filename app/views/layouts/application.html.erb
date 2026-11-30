@@ -37,6 +37,8 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
 
     <%= yield :styles %>
+    <%# Letras e toques maiores no celular; por último para valer sobre as folhas das telas. %>
+    <%= stylesheet_link_tag 'honey_mobile', media: '(max-width: 720px)' %>
   </head>
 
   <%# Barra lateral recolhida e modo guiado ficam num cookie para a página já abrir do jeito escolhido. %>

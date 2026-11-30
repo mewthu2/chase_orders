@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_25_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_26_190000) do
   create_table "active_storage_attachments", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -89,6 +89,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_25_200000) do
     t.boolean "is_transportadora", default: false
     t.bigint "b2b_order_id"
     t.index ["b2b_order_id"], name: "index_attempts_on_b2b_order_id"
+    t.index ["created_at"], name: "index_attempts_on_created_at"
     t.index ["kinds", "status", "created_at"], name: "index_attempts_on_kinds_and_status_and_created_at"
     t.index ["kinds", "status", "order_correios_id"], name: "index_attempts_on_kinds_status_order_correios_id"
     t.index ["kinds"], name: "index_attempts_on_kinds"

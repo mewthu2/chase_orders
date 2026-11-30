@@ -4,7 +4,7 @@ class StockEntriesController < ApplicationController
   guard_screen :stock_entries, actions: { xml: :export }
 
   def index
-    @entries = StockEntry.includes(:company, :items, placements: :fiscal_notes).recent.to_a
+    @entries = StockEntry.includes(:company, :items, :placements).recent.to_a
   end
 
   def show

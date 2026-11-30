@@ -35,7 +35,8 @@ module Finance
     def orders = B2bOrder.sale.where.not(status: :cancelado).includes(:user, :consultant, :client, :b2b_order_items, :payments)
 
     def typist_rows(rates)
-      orders.where(created_at: range).group_by(&:user).filter_map do |user, list|
+      # Quem digitou só precisa do usuário e dos itens (total do pedido): sem consultor e parcelas.
+      orders.except(:includes).preload(:user, :client, :b2b_order_items).where(created_at: range).group_by(&:user).filter_map do |user, list|
         next unless user
 
         entries = list.map { |o| Entry.new(order: o, payment: nil, date: o.created_at.to_date, base: o.grand_total) }

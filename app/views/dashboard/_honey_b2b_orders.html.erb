@@ -8,7 +8,7 @@
 <% kind_labels = { 'sale' => 'Atacado', 'stock_transfer' => 'Abastecimento', 'b2c_transfer' => 'Transferência B2B → B2C' } %>
 <%# Filtro Tipo: B2B (atacado e abastecimento) ou B2C (transferência para o estoque do e-commerce), ou um tipo só. %>
 <% kind_group = { 'sale' => 'b2b', 'stock_transfer' => 'b2b', 'b2c_transfer' => 'b2c' } %>
-<% orders = B2bOrder.honey_flow.includes(:client, :transfer_location, :b2b_order_items).where('b2b_orders.created_at > ?', 6.months.ago).to_a
+<% orders = B2bOrder.honey_flow.includes(:client, :transfer_location).where('b2b_orders.created_at > ?', 6.months.ago).to_a
                     .select { |o| stages.include?(o.log_stage) } %>
 <% last_attempts = Attempt.where(b2b_order_id: orders.map(&:id), kinds: Attempt::HONEY_KINDS).order(:id).group_by(&:b2b_order_id).transform_values(&:last) %>
 <% notes = FiscalNote.latest_by_order(orders.map(&:id)) %>
