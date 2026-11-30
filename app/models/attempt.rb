@@ -61,10 +61,17 @@ class Attempt < ApplicationRecord
 
   # Nome do cliente guardado na criação do pedido no Correios (params é o Hash#inspect dos dados
   # enviados; o destinatário da requisição pode ter sido trocado, como na transferência B2C).
-  CUSTOMER_NAME_PATTERN = /(?::nome=>|\bnome: )("(?:[^"\\]|\\.)*")/
+  def customer_name = param_value(:nome)
 
-  def customer_name
-    quoted = params.to_s[CUSTOMER_NAME_PATTERN, 1]
+  # Dados do destinatário guardados no params, para a busca do Acompanhamento.
+  def customer_info
+    { nome: customer_name, email: param_value(:email), documento: param_value(:cpf_cnpj), fone: param_value(:fone),
+      cidade: [param_value(:cidade), param_value(:uf)].compact.join('/').presence, ecommerce: param_value(:numero_ecommerce) }
+  end
+
+  # Um campo de texto do params (Hash#inspect antigo `:chave=>"x"` ou novo `chave: "x"`).
+  def param_value(key)
+    quoted = params.to_s[/(?::#{key}=>|\b#{key}: )("(?:[^"\\]|\\.)*")/, 1]
     return if quoted.blank?
 
     quoted[1..-2].gsub(/\\([\\"#])/, '\\1').strip.presence

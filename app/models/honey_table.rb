@@ -238,8 +238,11 @@ class HoneyTable
     tokens = self.class.norm(value).split
     search_cols = (filter[:cols] || default_visible_cols.map { |c| c[:k] }).filter_map { |k| col(k) }
     rows.select do |r|
-      hay = self.class.norm(search_cols.map { |c| cell_text(c, r[c[:k]]) }.join(' '))
-      tokens.all? { |t| hay.include?(t) }
+      texts = search_cols.map { |c| cell_text(c, r[c[:k]]) }
+      hay = self.class.norm(texts.join(' '))
+      # CPF, CNPJ, telefone e CEP acham com ou sem pontuação (só os números de cada campo).
+      digits = texts.map { |t| t.to_s.gsub(/\D/, '') }.join(' ')
+      tokens.all? { |t| hay.include?(t) || ((d = t.gsub(/\D/, '')).length >= 4 && d.length >= t.length - 4 && digits.include?(d)) }
     end
   end
 

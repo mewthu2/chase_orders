@@ -19,4 +19,10 @@ class AttemptCustomerNameTest < ActiveSupport::TestCase
     assert_nil Attempt.new.customer_name
     assert_nil Attempt.new(params: { nome: '' }.inspect).customer_name
   end
+
+  test 'customer_info brings the contact fields used by the search' do
+    params = { nome: 'Ana', email: 'ana@x.com', cpf_cnpj: '12345678901', fone: '(31) 99999-1234', cidade: 'BH', uf: 'MG', numero_ecommerce: '#1050', itens: [{ nome: 'Item' }] }.inspect
+    info = Attempt.new(params:).customer_info
+    assert_equal({ nome: 'Ana', email: 'ana@x.com', documento: '12345678901', fone: '(31) 99999-1234', cidade: 'BH/MG', ecommerce: '#1050' }, info)
+  end
 end
