@@ -20,6 +20,8 @@
        last = last_attempts[o.id]
        failed = last && !last.success? && attempt_stage[last.kinds] == o.log_stage
        { id: o.id, record: o, n: "##{o.id}", pn: b2b_pn_cell(o, notes[o.id], remessa: remessas[o.id]), tipo: kind_labels[o.kind], grupo: [kind_group[o.kind], o.kind], destino: HoneyB2bLog.destination_name(o).presence || '—',
+         email: o.client&.email.presence, documento: o.client&.cnpj_formatted.presence, fone: o.client&.phone.presence,
+         cidade: o.client&.city.presence, contato: (o.client && o.client.business_name.present? ? o.client.responsible_name : nil),
          dt: o.created_at, total: o.total.to_f, st: o.log_stage, correios: b2b_correios_number(o.correios_order_id), rastreio: o.tracking_code.presence || (o.log_stage == 'carrier' ? 'Transportadora' : '—'),
          ultima: last ? "#{last.success? ? 'OK' : 'Falhou'}: #{(last.error.presence || last.message.presence || '—').to_s.truncate(160)}" : '—',
          erro: (if failed
@@ -35,6 +37,11 @@
        { k: :n, label: 'Número', t: :mono, main: true, hide: true },
        { k: :tipo, label: 'Tipo', hide: true },
        { k: :destino, label: 'Destino', cls: 'customer-name-cell' },
+       { k: :contato, label: 'Responsável', hide: true },
+       { k: :email, label: 'E-mail', hide: true },
+       { k: :documento, label: 'CPF/CNPJ', t: :mono, hide: true },
+       { k: :fone, label: 'Telefone', hide: true },
+       { k: :cidade, label: 'Cidade', hide: true },
        { k: :correios, label: 'Nº no Correios', t: :html, hide: !show_correios },
        { k: :dt, label: 'Criado', t: :dt, sort: true },
        { k: :total, label: 'Total', t: :money },
@@ -44,6 +51,8 @@
        { k: :ultima, label: 'Última tentativa', hide: true }
      ],
      filters: [
+       { id: :q, type: :search, label: 'Buscar', ph: 'Pedido, cliente, e-mail, CNPJ, rastreio…', cols: %i[pn n destino contato email documento fone cidade correios rastreio],
+         tip: 'Procura pelo número do pedido, nota fiscal, cliente ou loja, responsável, e-mail, CPF/CNPJ, telefone, cidade, número no Correios ou rastreio.' },
        { id: :tipo, type: :select, label: 'Tipo de pedido', col: :grupo, all: 'B2B e B2C',
          options: [['b2b', 'B2B (atacado e abastecimento)'], ['sale', 'B2B · só atacado'], ['stock_transfer', 'B2B · só abastecimento'], ['b2c', 'B2C (transferência B2B → B2C)']],
          tip: 'B2B: pedidos de atacado e abastecimento das lojas. B2C: transferências do estoque B2B para o e-commerce.' }

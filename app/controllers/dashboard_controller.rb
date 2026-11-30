@@ -1040,16 +1040,19 @@ class DashboardController < ApplicationController
 
     # O nome do cliente vem do "params" gravado quando o pedido foi criado no
     # Correios (CreateCorreiosLogOrdersJob#create_one_log_order).
-    client_names_by_tiny_id = Attempt.where(kinds: :create_correios_order, status: :success, tiny_order_id: @tracking_summary.keys)
-                                      .where.not(params: [nil, ''])
-                                      .order(created_at: :desc)
-                                      .pluck(:tiny_order_id, :params)
-                                      .each_with_object({}) do |(order_id, params), h|
-                                        h[order_id.to_s] ||= Attempt.new(params:).customer_name
-                                      end
+    # Junto vêm e-mail, CPF/CNPJ, telefone e cidade, para a busca da tela.
+    clients_by_tiny_id = Attempt.where(kinds: :create_correios_order, status: :success, tiny_order_id: @tracking_summary.keys)
+                                .where.not(params: [nil, ''])
+                                .order(created_at: :desc)
+                                .pluck(:tiny_order_id, :params)
+                                .each_with_object({}) do |(order_id, params), h|
+                                  h[order_id.to_s] ||= Attempt.new(params:).customer_info
+                                end
 
     @tracking_summary.each do |order_id, data|
-      data[:client_name] = client_names_by_tiny_id[order_id]
+      info = clients_by_tiny_id[order_id] || {}
+      data[:client_name] = info[:nome]
+      data[:client_info] = info
     end
   end
 

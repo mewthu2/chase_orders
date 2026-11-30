@@ -12,13 +12,21 @@
      etapa = data.find { |k, v| v == true && stages.key?(k.to_s) }&.first.to_s
      at = stages[etapa] || 1
      step = ->(n) { at > n ? 'ok' : (at == n ? 'wait' : 'next') }
-     { id: order_id, tiny: order_id, cliente: data[:client_name].presence || '—', passos: [at, 4], etapa: etapa, nota: step.call(2), xml: step.call(3), rastreio: step.call(4),
+     info = data[:client_info] || {}
+     doc = info[:documento]
+     { id: order_id, tiny: order_id, cliente: data[:client_name].presence || '—', email: info[:email], documento: Client.new(registration: doc).cnpj_formatted.presence,
+       fone: info[:fone], cidade: info[:cidade], ecommerce: info[:ecommerce], passos: [at, 4], etapa: etapa, nota: step.call(2), xml: step.call(3), rastreio: step.call(4),
        tipo: (order_types && order_types[order_id].present? ? b2b_order_type_badge(order_types[order_id]).to_s.html_safe : nil) }
    end %>
 <% table = HoneyTable.new(params, rows: rows, unit: 'pedidos', unit1: 'pedido', page_size: 10,
      cols: [
        { k: :tiny, label: 'Pedido (Tiny)', t: :mono, main: true, copy: true },
        { k: :cliente, label: 'Cliente', cls: 'customer-name-cell' },
+       { k: :email, label: 'E-mail', hide: true },
+       { k: :documento, label: 'CPF/CNPJ', t: :mono, hide: true },
+       { k: :fone, label: 'Telefone', hide: true },
+       { k: :cidade, label: 'Cidade', hide: true },
+       { k: :ecommerce, label: 'Pedido na loja', t: :mono, hide: true },
        (order_types ? { k: :tipo, label: 'Tipo', t: :html, nodetail: true } : nil),
        { k: :passos, label: 'Andamento', t: :steps, nodetail: true },
        { k: :etapa, label: 'Status atual', t: :status, map: statuses },
@@ -27,7 +35,8 @@
        { k: :rastreio, label: 'Rastreamento', t: :status, map: step_map }
      ].compact,
      filters: [
-       { id: :order_id, type: :search, label: 'ID do pedido', ph: 'Ex.: 911321120', server: true, tip: 'O ID do pedido no Tiny.' },
+       { id: :q, type: :search, label: 'Buscar', ph: 'Pedido, nome, e-mail, CPF, telefone…', cols: %i[tiny cliente email documento fone cidade ecommerce],
+         tip: 'Procura pelo ID do pedido no Tiny, número na loja, nome do cliente, e-mail, CPF/CNPJ, telefone ou cidade.' },
        { id: :status, type: :select, label: 'Status', options: statuses.map { |k, v| [k, v[0]] }, all: 'Todos', server: true, tip: 'Em que etapa o pedido está esperando agora.' },
        (transport ? { id: :transportadora, type: :select, label: 'Envio', options: [['correios', 'Correios'], ['outra', 'Outra transportadora']], all: 'Todos os envios', server: true } : nil),
        { id: :period, type: :select, label: 'Período', options: [['today', 'Hoje'], ['7', 'Últimos 7 dias'], ['30', 'Últimos 30 dias'], ['90', 'Últimos 90 dias']], all: 'Todo o período', server: true }
