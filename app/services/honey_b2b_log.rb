@@ -127,6 +127,21 @@ class HoneyB2bLog
   end
   private_class_method :add_carrier
 
+  # Texto que a equipe entende para a falha de uma tentativa. O "error" do Correios costuma ser só o HTTP
+  # ("Erro 400 - Bad Request") e o motivo real vem em "message"; falta de estoque vira o que fazer.
+  def self.problem_text(attempt)
+    error = attempt.error.to_s.strip
+    message = attempt.message.to_s.strip
+    missing = Correios::StuckOrders.extract_missing_stock_product_codes(message) if message.include?(Correios::StuckOrders::STOCK_ERROR_MESSAGE)
+    if missing.present?
+      return "Sem estoque no Log02 (armazém do atacado): #{missing.join(', ')}. " \
+             'Transfira para o Log02 ou tire do pedido; o sistema tenta de novo sozinho.'
+    end
+
+    text = error.match?(/\AErro \d{3}\b/) && message.present? ? "#{message} (#{error})" : (error.presence || message)
+    text.presence || 'Falhou sem mensagem'
+  end
+
   def self.create_in_correios(order) = new(order).create_in_correios
   def self.send_xml(order) = new(order).send_xml
   def self.fetch_tracking(order) = new(order).fetch_tracking
