@@ -23,10 +23,10 @@
          email: o.client&.email.presence, documento: o.client&.cnpj_formatted.presence, fone: o.client&.phone.presence,
          cidade: o.client&.city.presence, contato: (o.client && o.client.business_name.present? ? o.client.responsible_name : nil),
          dt: o.created_at, total: o.total.to_f, st: o.log_stage, correios: b2b_correios_number(o.correios_order_id), rastreio: o.tracking_code.presence || (o.log_stage == 'carrier' ? 'Transportadora' : '—'),
-         ultima: last ? "#{last.success? ? 'OK' : 'Falhou'}: #{(last.error.presence || last.message.presence || '—').to_s.truncate(160)}" : '—',
+         ultima: last ? "#{last.success? ? 'OK' : 'Falhou'}: #{(last.success? ? (last.error.presence || last.message.presence || '—') : HoneyB2bLog.problem_text(last)).to_s.truncate(200)}" : '—',
          erro: (if failed
                   content_tag(:span, safe_join([content_tag(:i, '', class: 'fas fa-triangle-exclamation'),
-                                                content_tag(:span, (last.error.presence || last.message.presence || 'Falhou sem mensagem').to_s.truncate(140))]),
+                                                content_tag(:span, HoneyB2bLog.problem_text(last).to_s.truncate(220))]),
                               class: 'hb-err', data: { tip: "Última tentativa: #{l(last.created_at, format: '%d/%m %H:%M')}" })
                 else
                   content_tag(:span, '—', class: 'pg-dash')
