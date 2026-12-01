@@ -463,7 +463,7 @@ class DashboardController < ApplicationController
     elsif attempt.success?
       redirect_to back, notice: "Pedido ##{order.id}: #{B2bOrder::LOG_STAGES.dig(order.reload.log_stage, 0)}."
     else
-      redirect_to back, alert: "Pedido ##{order.id}: #{(attempt.error.presence || attempt.message.presence || 'não concluiu').to_s.truncate(200)}"
+      redirect_to back, alert: "Pedido ##{order.id}: #{HoneyB2bLog.problem_text(attempt).truncate(250)}"
     end
   end
 
