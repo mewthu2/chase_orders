@@ -106,12 +106,15 @@ module Correios::Orders
     end
 
     if request.code == 400
+      # 400 com corpo vazio: os Correios não dizem o motivo (quase sempre CEP inexistente). O motivo
+      # descoberto vai para "message", que é o que as telas mostram; CEP errado vira erro de dado.
+      diagnosis = CepDiagnosis.call(body[:destinatario]) if request.body.to_s.strip.empty?
       safe_update(
         attempt,
         error: 'Erro 400 - Bad Request',
         status_code: request.code,
-        message: request.body,
-        status: :fail
+        message: diagnosis&.text || request.body,
+        status: diagnosis&.data_error ? :error : :fail
       )
       return
     end

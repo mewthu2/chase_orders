@@ -154,6 +154,24 @@ class Correios::OrdersTest < ActiveSupport::TestCase
     assert_nil attempt.order_correios_id
   end
 
+  test 'empty 400 from Correios records the CEP problem as a data error' do
+    ENV['CORREIOS_COD_ARMAZEM'] = '1'
+    ENV['CORREIOS_CNPJ_TRANSPORTADORA'] = '123'
+    ENV['CORREIOS_CRIAR_PEDIDO'] = 'https://correios-log.example.com/pedidos'
+    stub_request(:post, 'https://correios-log.example.com/pedidos').to_return(status: 400, body: '')
+    stub_request(:get, 'https://viacep.com.br/ws/08664000/json/').to_return(status: 200, body: { erro: 'true' }.to_json)
+    stub_request(:get, 'https://brasilapi.com.br/api/cep/v2/08664000').to_return(status: 404, body: '{}')
+    stub_request(:get, %r{viacep\.com\.br/ws/SP/Suzano/}).to_return(status: 200, body: '[]')
+
+    attempt = Attempt.create!(kinds: :create_correios_order, tiny_order_id: 919_929_089)
+    Correios::Orders.create_orders(build_params('1'), attempt)
+
+    attempt.reload
+    assert_equal 'error', attempt.status
+    assert_equal 'Erro 400 - Bad Request', attempt.error
+    assert_includes attempt.message, 'CEP 08664-000 não existe nos Correios (Suzano/SP).'
+  end
+
   test 'the next creation run does not turn a "Pedido já Cadastrado" with id 0 into success' do
     Attempt.create!(kinds: :create_correios_order, tiny_order_id: 919_929_089, status: :fail,
                     message: 'Pedido já Cadastrado: Número do pedido: 919929089 (ID do pedido: 0 URI: /efulfillment/v1/pedidos/0 )')
