@@ -1,0 +1,9 @@
+<% fix = alert.ai_fix %>
+<%= link_to Rails.application.routes.url_helpers.ai_radar_path, class: "ai-alert-item#{' is-unread' unless alert.read?}", id: "ai_alert_#{alert.id}" do %>
+  <span class="ai-alert-ic is-<%= fix.status %>"><i class="<%= AiFix::KINDS.dig(fix.kind, 2) || 'fas fa-robot' %>"></i></span>
+  <span class="ai-alert-txt">
+    <b><%= fix.subject %></b>
+    <small><%= fix.summary.to_s.truncate(140) %></small>
+    <em><%= fix.status == 'falhou' ? 'Falhou' : 'Precisa de alguém' %> · <%= I18n.l(alert.created_at, format: '%d/%m %H:%M') %></em>
+  </span>
+<% end %>
