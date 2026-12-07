@@ -44,7 +44,7 @@
 
   <div class="ai-lanes">
     <% areas.each_with_index do |(key, icon, title, help), lane| %>
-      <% list = (by_area[key] || []).sort_by { |c| [%w[precisa falhou aguardando corrigido].index(c.state), -c.since.to_i] } %>
+      <% list = (by_area[key] || []).sort_by { |c| [%w[precisa falhou cliente aguardando corrigido].index(c.state), -c.since.to_i] } %>
       <section class="panel pg-card ai-lane" style="--i: <%= lane %>">
         <header class="ai-lane-head">
           <span class="ai-ic"><i class="fas <%= icon %>"></i></span>
@@ -73,6 +73,7 @@
                 <% elsif c.state == 'aguardando' %>
                   <div class="ai-case-fix is-wait"><i class="fas fa-hourglass-half"></i><span>O agente age neste caso na próxima rodada<%= ' ou em Rodar agora' if on %>.</span></div>
                 <% end %>
+                <% if c.contact %><%= render 'ai_customer_contacts/thread', contact: c.contact %><% end %>
               </article>
             <% end %>
           </div>

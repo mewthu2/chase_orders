@@ -80,6 +80,30 @@
           <small class="ai-hint">Vão no começo de toda análise, antes das regras.</small>
         </div>
       </div>
+      <div class="ai-recipients ai-wa-settings">
+        <div class="ai-recipients-head">
+          <b><i class="fab fa-whatsapp"></i>Chamar o cliente no WhatsApp</b>
+          <small>Quando o agente não consegue corrigir o endereço sozinho, manda esta mensagem pelo WhatsApp do suporte pedindo para o cliente confirmar. Quando ele responde, a IA lê, confere o CEP no ViaCEP, corrige o endereço e agradece. Se a resposta não servir, a conversa fica para o suporte, com aviso.</small>
+        </div>
+        <label class="ai-corrector">
+          <span class="ai-ic"><i class="fab fa-whatsapp"></i></span>
+          <span class="ai-txt"><b>Chamar o cliente quando não conseguir corrigir o endereço</b>
+            <small><% if @wa_default %>Pelo número <%= @wa_default.name %> (<%= @wa_default.phone %>): <%= @wa_default.connected? ? 'conectado' : 'desconectado agora, as mensagens esperam ele conectar' %>.<% else %>Nenhum número de WhatsApp cadastrado.<% end %></small></span>
+          <span class="ai-switch"><%= f.check_box :whatsapp_enabled, disabled: !can_edit %><span class="ai-track"><span class="ai-knob"></span></span></span>
+        </label>
+        <div class="pg-fields ai-fields">
+          <div class="form-group pg-fg">
+            <label class="field-label" for="ai_agent_setting_whatsapp_connection_id">Número que envia</label>
+            <div class="select-wrap"><%= f.select :whatsapp_connection_id, @wa_connections.map { |c| ["#{c.name} (#{c.phone})", c.id] }, { include_blank: 'Padrão: o número do suporte' }, class: 'field-input', disabled: !can_edit %></div>
+            <small class="ai-hint">A mensagem sai como "Agente Honey" e aparece no Atendimento WhatsApp. O agente de atendimento fica pausado nessa conversa.</small>
+          </div>
+          <div class="form-group pg-fg ai-wide">
+            <label class="field-label" for="ai_agent_setting_whatsapp_message">Mensagem</label>
+            <%= f.text_area :whatsapp_message, rows: 7, class: 'field-input', disabled: !can_edit, placeholder: Ai::CustomerContact::DEFAULT_MESSAGE %>
+            <small class="ai-hint">Em branco usa o texto de exemplo. {nome} vira o primeiro nome do cliente, {pedido} o número do pedido no site e {endereco} o endereço que ele digitou.</small>
+          </div>
+        </div>
+      </div>
       <% chosen = Array(@setting.alert_user_ids).map(&:to_i) %>
       <div class="ai-recipients">
         <div class="ai-recipients-head">

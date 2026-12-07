@@ -76,4 +76,40 @@ class Ai::LearningTest < ActiveSupport::TestCase
     assert_not_includes text, 'NÃO DEVE APARECER'
     assert_includes Ai::Knowledge.reference_ncms, '61045300'
   end
+
+  test 'sugestão num NCM que o agente não resolveu: grava nos SKUs sem NCM e vira regra de como resolver' do
+    fix = AiFix.create!(kind: 'ncm', status: 'sem_alteracao', subject: 'TAI-1783', summary: 'A IA não achou NCM seguro.')
+
+    text = Ai::Learning.suggest!(fix, user: @user, note: 'Tailor é calça: 61046300.', values: { ncm: '6104.63.00' })
+
+    assert_equal 'NCM 61046300 gravado em 2 SKU(s) do modelo TAI-1783.', text
+    assert_equal %w[61046300 61046300], [@p.reload.ncm, @m.reload.ncm]
+    assert_equal 'sugerido', fix.reload.feedback
+    team = AiFix.last
+    assert_equal %w[aplicada equipe], [team.status, team.source]
+    rule = AiRule.last
+    assert_equal %w[aprendido ncm], [rule.source, rule.areas]
+    assert_includes rule.body, 'A equipe resolveu assim: NCM 61046300'
+  end
+
+  test 'sugestão de endereço confere o CEP no ViaCEP e grava a correção do pedido' do
+    stub_request(:get, 'https://viacep.com.br/ws/88140000/json/')
+      .to_return(status: 200, body: { cep: '88140-000', localidade: 'Santo Amaro da Imperatriz', uf: 'SC', bairro: '', ibge: '4215703' }.to_json, headers: { 'Content-Type' => 'application/json' })
+    fix = AiFix.create!(kind: 'endereco', status: 'sem_alteracao', subject: 'Pedido Tiny 920963834', summary: 'A IA não corrigiu.')
+
+    text = Ai::Learning.suggest!(fix, user: @user, note: 'CEP é de Santo Amaro: troque a cidade.', values: { cep: '88140-000' })
+
+    correction = AddressCorrection.for('920963834')
+    assert_equal ['88140000', 'Santo Amaro da Imperatriz', 'SC'], [correction.cep, correction.cidade, correction.uf]
+    assert_includes text, 'Endereço do pedido 920963834 corrigido'
+  end
+
+  test 'sugestão exige explicação e caso não resolvido' do
+    fix = AiFix.create!(kind: 'ncm', status: 'sem_alteracao', subject: 'TAI-1783', summary: 'x')
+    assert_raises(ArgumentError) { Ai::Learning.suggest!(fix, user: @user, note: '', values: { ncm: '61046300' }) }
+    done = AiFix.create!(kind: 'ncm', status: 'aplicada', subject: 'TAI-1783', summary: 'x')
+    assert_raises(ArgumentError) { Ai::Learning.suggest!(done, user: @user, note: 'ok', values: { ncm: '61046300' }) }
+    assert_nil @p.reload.ncm
+  end
 end
+

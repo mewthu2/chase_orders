@@ -1,8 +1,8 @@
 # Correções da IA: o que a IA fez sozinha nos pedidos, produtos e notas que não integravam (Ai::Doctor).
 class AiFixesController < ApplicationController
-  guard_screen :fiscal_notes, actions: { run: :execute, feedback: :edit }
+  guard_screen :fiscal_notes, actions: { run: :execute, feedback: :edit, suggest: :edit }
   # Avaliar vira regra aprendida: só admin ensina o agente.
-  before_action :admin_only!, only: :feedback
+  before_action :admin_only!, only: %i[feedback suggest]
 
   def index
     @scope = AiFix.recent
@@ -24,5 +24,15 @@ class AiFixesController < ApplicationController
                 notice: ['Obrigado! O agente aprendeu com essa avaliação.', done].compact.join(' ')
   rescue ArgumentError, ActiveRecord::RecordInvalid => e
     redirect_to ai_fixes_path, alert: e.message
+  end
+
+  # Caso que o agente não resolveu: o admin sugere a correção, que é aplicada agora e vira regra aprendida.
+  def suggest
+    fix = AiFix.find(params[:id])
+    done = Ai::Learning.suggest!(fix, user: current_user, note: params[:note],
+                                 values: params.permit(:ncm, :cep, :cidade, :uf, :bairro).to_h)
+    redirect_to ai_fixes_path(params.permit(:q, :st, :page).to_h), notice: "#{done} O agente aprendeu como resolver casos assim."
+  rescue ArgumentError, ActiveRecord::RecordInvalid => e
+    redirect_to ai_fixes_path(params.permit(:q, :st, :page).to_h), alert: e.message
   end
 end

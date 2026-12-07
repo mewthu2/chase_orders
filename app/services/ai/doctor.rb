@@ -20,6 +20,7 @@ module Ai
 
       fix_missing_ncm! if AiAgentSetting.on?(:ncm)
       AddressFixer.run_pending
+      CustomerContact.sweep!
       rejected_notes.each { |note| FiscalNoteDoctor.call(note) } if AiAgentSetting.on?(:nota_fiscal)
     end
 

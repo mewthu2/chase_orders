@@ -6,11 +6,12 @@ module Ai
   #        precisa (não achou correção segura), falhou (OpenAI fora do ar etc.)
   class Radar
     LOOKBACK = 3.days
-    Case = Struct.new(:area, :ref, :title, :detail, :state, :fix, :since, :link, keyword_init: true)
+    Case = Struct.new(:area, :ref, :title, :detail, :state, :fix, :since, :link, :contact, keyword_init: true)
 
     STATES = {
       'aguardando' => ['Na fila do agente', 'blue', 'fa-hourglass-half'],
       'corrigido' => ['Corrigido, seguindo', 'green', 'fa-circle-check'],
+      'cliente' => ['Esperando o cliente', 'purple', 'fa-comments'],
       'precisa' => ['Precisa de alguém', 'yellow', 'fa-user-gear'],
       'falhou' => ['Falhou', 'red', 'fa-plug-circle-xmark']
     }.freeze
@@ -55,13 +56,18 @@ module Ai
       created = Attempt.where(kinds: AddressFixer::KIND, status: :success, tiny_order_id: ids).pluck(:tiny_order_id).to_set
       fixes = AiFix.where(kind: 'endereco', subject: ids.map { |id| AddressFixer.subject_for(id) }).order(:id).index_by(&:subject)
       corrections = AddressCorrection.where(tiny_order_id: ids.map(&:to_s)).where.not(cep: [nil, '']).index_by(&:tiny_order_id)
+      contacts = AiCustomerContact.where(tiny_order_id: ids.map(&:to_s)).includes(conversation: :contact).index_by(&:tiny_order_id)
       latest.reject { |a| created.include?(a.tiny_order_id) }.map do |attempt|
         fix = fixes[AddressFixer.subject_for(attempt.tiny_order_id)]
         correction = corrections[attempt.tiny_order_id.to_s]
-        state = correction ? 'corrigido' : (FIX_STATE[fix&.status] || 'aguardando')
+        contact = contacts[attempt.tiny_order_id.to_s]
+        state = if correction then 'corrigido'
+                elsif %w[enviado aguardando_numero].include?(contact&.status) then 'cliente'
+                else FIX_STATE[fix&.status] || 'aguardando'
+                end
         Case.new(area: 'endereco', ref: attempt, title: "Pedido do site #{attempt.tiny_order_id}",
                  detail: correction ? "CEP corrigido para #{correction.cep}. O Correios cria o pedido na próxima rodada." : attempt.message.to_s.split(' Corrija').first,
-                 state: state, fix: fix, since: attempt.created_at, link: [:attempts, attempt.tiny_order_id])
+                 state: state, fix: fix, since: attempt.created_at, link: [:attempts, attempt.tiny_order_id], contact: contact)
       end
     end
 

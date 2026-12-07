@@ -20,6 +20,87 @@ module Ai
       end
     end
 
+    # Caso que o agente não resolveu ("Não corrigiu" ou "Falhou"): um admin sugere a correção. Ela é aplicada
+    # agora, fica registrada como correção da equipe e vira regra aprendida para o agente fazer igual da próxima vez.
+    # values: ncm (NCM do produto), cep/cidade/uf/bairro (endereço). Devolve o texto do que foi feito.
+    def suggest!(fix, user:, note:, values: {})
+      raise ArgumentError, 'só dá para sugerir correção num caso que o agente não resolveu' unless %w[sem_alteracao falhou].include?(fix.status)
+
+      note = note.to_s.strip
+      raise ArgumentError, 'explique a correção: é com isso que o agente aprende' if note.blank?
+
+      values = values.to_h.transform_keys(&:to_s).transform_values { |v| v.to_s.strip }.compact_blank
+      AiFix.transaction do
+        done, changes, record = apply_suggestion!(fix, values)
+        fix.update!(feedback: 'sugerido', feedback_note: note, feedback_user_id: user&.id, feedback_at: Time.current)
+        AiFix.create!(kind: fix.kind, status: 'aplicada', subject: fix.subject, source: 'equipe', record: record || fix.record,
+                      summary: "Correção sugerida por #{user&.name || 'alguém da equipe'}: #{done}", reasoning: note,
+                      field_changes: changes)
+        learn_suggestion!(fix, note, done, user)
+        done
+      end
+    end
+
+    def apply_suggestion!(fix, values)
+      case fix.kind
+      when 'ncm'
+        ncm = values['ncm'].to_s.gsub(/\D/, '')
+        raise ArgumentError, 'informe o NCM certo com 8 dígitos' unless ncm.match?(/\A\d{8}\z/)
+
+        products = Product.where('sku = :s OR sku LIKE :like', s: fix.subject, like: "#{Product.sanitize_sql_like(fix.subject)}-%").where(ncm: [nil, '']).to_a
+        raise ArgumentError, "nenhum SKU do modelo #{fix.subject} está sem NCM" if products.empty?
+
+        Product.where(id: products.map(&:id)).update_all(ncm: ncm, updated_at: Time.current)
+        ["NCM #{ncm} gravado em #{products.size} SKU(s) do modelo #{fix.subject}.",
+         products.map { |p| { sku: p.sku, campo: 'ncm', antes: nil, depois: ncm } }, products.first]
+      when 'endereco'
+        suggest_address!(fix, values)
+      else
+        ['Orientação registrada para o agente (nada foi alterado na nota).', [], nil]
+      end
+    end
+
+    def suggest_address!(fix, values)
+      tiny_order_id = fix.subject[/\d{6,}/]
+      raise ArgumentError, 'não achei o número do pedido neste caso' unless tiny_order_id
+
+      fields = values.slice('cep', 'cidade', 'uf', 'bairro')
+      raise ArgumentError, 'informe pelo menos o CEP ou a cidade certa' if fields.slice('cep', 'cidade').empty?
+
+      if fields['cep']
+        fields['cep'] = fields['cep'].gsub(/\D/, '')
+        raise ArgumentError, 'o CEP precisa ter 8 dígitos' unless fields['cep'].size == 8
+
+        found = Nfe::Ibge.lookup(fields['cep'])
+        raise ArgumentError, "o CEP #{fields['cep']} não existe no ViaCEP" unless found
+
+        fields['cidade'] ||= found[:city]
+        fields['uf'] ||= found[:state]
+        fields['bairro'] ||= found[:neighbourhood].presence
+      end
+      fields['uf'] = fields['uf'].upcase if fields['uf']
+      fields.compact_blank!
+
+      correction = AddressCorrection.find_or_initialize_by(tiny_order_id: tiny_order_id)
+      changes = fields.map { |field, value| { campo: field, antes: correction[field].presence, depois: value } }
+      correction.assign_attributes(fields)
+      correction.save!
+      ["Endereço do pedido #{tiny_order_id} corrigido (#{fields.map { |k, v| "#{k}: #{v}" }.join(', ')}). O Correios cria o pedido na próxima rodada.",
+       changes, correction]
+    end
+
+    def learn_suggestion!(fix, note, done, user)
+      label = AiFix::KINDS.dig(fix.kind, 0) || fix.kind
+      body = ["Caso: #{fix.subject}.#{" #{context_for(fix)}" if context_for(fix).present?}",
+              "O agente não conseguiu resolver: #{fix.summary}",
+              ("Motivo que o agente deu: #{fix.reasoning}" if fix.reasoning.present?),
+              "A equipe resolveu assim: #{done}",
+              "Explicação da equipe: #{note}",
+              'Em casos parecidos, faça o mesmo.'].compact
+      AiRule.create!(title: "#{label}: #{fix.subject} (como resolver)", body: body.join("\n"), areas: fix.kind, source: 'aprendido',
+                     ai_fix: fix, user: user, position: 1_000)
+    end
+
     # Alguém editou o NCM do produto: se foi a IA que tinha gravado, aprende com a troca.
     def ncm_changed_by_hand!(product, before:, user: nil)
       return if before.blank? || before == product.ncm || product.ncm.blank?

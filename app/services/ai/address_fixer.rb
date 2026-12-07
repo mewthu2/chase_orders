@@ -24,7 +24,16 @@ module Ai
       pending.each do |attempt|
         pedido = Tiny::Orders.obtain_order(ENV.fetch('TOKEN_TINY3_PRODUCTION'), attempt.tiny_order_id)&.dig(:pedido)
         address = pedido && (pedido[:endereco_entrega].presence || pedido[:cliente])
-        call(attempt, address.slice(:endereco, :numero, :complemento, :bairro, :cep, :cidade, :uf)) if address.present?
+        next if address.blank?
+
+        address = address.slice(:endereco, :numero, :complemento, :bairro, :cep, :cidade, :uf)
+        fix = call(attempt, address)
+        # Não achou correção segura: chama o cliente no WhatsApp do suporte para confirmar o endereço.
+        if fix&.status == 'sem_alteracao'
+          CustomerContact.ask_address!(fix: fix, tiny_order_id: attempt.tiny_order_id, address: address,
+                                       customer: (pedido[:cliente] || {}).slice(:nome, :fone, :celular),
+                                       order_number: pedido[:numero_ecommerce].presence || pedido[:numero])
+        end
       rescue StandardError => e
         Rails.logger.warn("[Ai::AddressFixer] pedido #{attempt.tiny_order_id}: #{e.message}")
       end

@@ -8,6 +8,8 @@ module Whatsapp
     validates :kind, inclusion: { in: %w[text image document audio video unsupported] }
     validates :body, length: { maximum: 10_000 }
     validate { errors.add(:conversation, 'de outro número') if conversation && conversation.connection_id != connection_id }
+    # Cliente respondendo ao pedido de confirmação de endereço do Agente de Completude de Pedidos.
+    after_create_commit -> { Ai::CustomerContact.reply_received(self) }, if: -> { direction == 'incoming' && !historical }
     # Limites do próprio WhatsApp: editar até 15 minutos, apagar para todos até ~2 dias.
     EDIT_WINDOW = 15.minutes
     DELETE_WINDOW = 2.days
