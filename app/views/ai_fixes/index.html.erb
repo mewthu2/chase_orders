@@ -6,7 +6,7 @@
        origem: AiFix::SOURCES[f.source] || f.source.to_s.presence || '—',
        confianca: f.confidence ? "#{(f.confidence.to_f * 100).round}%" : '—',
        motivo: f.reasoning.presence || '—', mudancas: fmt_changes.call(f.field_changes), modelo: f.model.presence || '—',
-       avaliacao: f.feedback || 'sem', obs: f.feedback_note.presence || '—' }
+       avaliacao: f.feedback || (%w[sem_alteracao falhou].include?(f.status) ? 'sugerir' : 'sem'), obs: f.feedback_note.presence || '—' }
    } %>
 <% search = ->(scope, text) { term = "%#{ActiveRecord::Base.sanitize_sql_like(text.strip.downcase)}%"; scope.where('LOWER(ai_fixes.subject) LIKE :q OR LOWER(ai_fixes.summary) LIKE :q', q: term) } %>
 <% table = HoneyQueryTable.new(params, scope: @scope, map: map, search: search, page_size: 20, unit: 'correções', unit1: 'correção', sort: { k: :quando, dir: -1 },
@@ -20,7 +20,7 @@
        { k: :confianca, label: 'Confiança', cls: 'due' },
        { k: :st, label: 'Situação', t: :status, map: AiFix::STATUSES },
        { k: :quando, label: 'Quando', t: :dt, sort: true },
-       { k: :avaliacao, label: 'Avaliação', t: :status, map: AiFix::FEEDBACKS.transform_values { |v| [v[0], v[1], ''] }.merge('sem' => ['Avaliar', 'gray', 'Diga se a IA acertou: ela aprende com isso.']) },
+       { k: :avaliacao, label: 'Avaliação', t: :status, map: AiFix::FEEDBACKS.transform_values { |v| [v[0], v[1], ''] }.merge('sem' => ['Avaliar', 'gray', 'Diga se a IA acertou: ela aprende com isso.'], 'sugerir' => ['Sugerir correção', 'yellow', 'O agente não resolveu: sugira a correção e ele aprende.']) },
        { k: :resumo, label: 'O que a IA fez', hide: true },
        { k: :motivo, label: 'Por quê', hide: true },
        { k: :mudancas, label: 'Antes → depois', hide: true },
@@ -66,6 +66,45 @@
      content_tag(:script, content_tag(:div, '', class: 'backdrop', data: { close: 'drawer' }) + form, type: 'text/html', id: "ai-wrong-#{f.id}")
    } %>
 
+<% suggest_form = ->(r) {
+     f = r[:record]
+     field = ->(name, label, hint, opts = {}) {
+       content_tag(:div, content_tag(:label, label, class: 'field-label') + text_field_tag(name, nil, { class: 'field-input', id: nil }.merge(opts)) +
+                         (hint ? content_tag(:small, hint, class: 'ai-hint') : ''.html_safe), class: 'form-group pg-fg')
+     }
+     inputs = case f.kind
+              when 'ncm'
+                [field.call(:ncm, 'NCM certo', "8 dígitos, ex.: 61046300. Gravado agora nos SKUs do modelo #{f.subject} que estão sem NCM.", maxlength: 10, required: true, inputmode: 'numeric')]
+              when 'endereco'
+                [field.call(:cep, 'CEP certo', 'Confiro no ViaCEP. Cidade, UF e bairro vêm dele se você deixar em branco.', maxlength: 9, inputmode: 'numeric'),
+                 field.call(:cidade, 'Cidade', 'Preencha quando a cidade do pedido está errada (ex.: Santo Amaro da Imperatriz).'),
+                 field.call(:uf, 'UF', nil, maxlength: 2),
+                 field.call(:bairro, 'Bairro', nil)]
+              else
+                [content_tag(:div, content_tag(:i, '', class: 'fas fa-circle-info') + content_tag(:span, 'Na nota o agente só segue orientação: nada é alterado agora. Corrija a nota em Notas fiscais; sua explicação ensina o agente para as próximas.'), class: 'pg-fnote')]
+              end
+     form = form_with(url: suggest_ai_fix_path(f, keep), method: :post, local: true, class: 'drawer', html: { role: 'dialog', 'aria-label': "Sugerir correção: #{f.subject}" }) do
+       content_tag(:div, content_tag(:div, content_tag(:i, '', class: 'fas fa-lightbulb'), class: 'page-icon is-area') +
+                         content_tag(:div, content_tag(:h2, 'Sugerir a correção') + content_tag(:p, f.subject)) +
+                         content_tag(:button, content_tag(:i, '', class: 'fas fa-times'), type: 'button', class: 'icon-btn', data: { close: 'drawer' }, 'aria-label': 'Fechar'), class: 'drawer-head') +
+         content_tag(:div, class: 'drawer-body') do
+           content_tag(:div, class: 'pg-fields') do
+             safe_join([
+               content_tag(:div, content_tag(:i, '', class: 'fas fa-robot') + content_tag(:span, [f.summary, f.reasoning].compact_blank.join(' ')), class: 'pg-fnote'),
+               ((contact = f.kind == 'endereco' && AiCustomerContact.find_by(tiny_order_id: f.subject[/\d{6,}/])) ? render('ai_customer_contacts/thread', contact: contact) : nil),
+               *inputs,
+               content_tag(:div, content_tag(:label, 'Como resolver? Explique para o agente fazer igual da próxima vez', class: 'field-label') +
+                                 text_area_tag(:note, nil, rows: 5, class: 'field-input', required: true, id: nil,
+                                               placeholder: 'Ex.: o CEP 88140-000 é de Santo Amaro da Imperatriz. Quando o CEP for de outra cidade, confie no CEP e troque a cidade.'), class: 'form-group pg-fg')
+             ])
+           end
+         end +
+         content_tag(:div, content_tag(:button, 'Cancelar', type: 'button', class: 'btn btn-ghost', data: { close: 'drawer' }) +
+                           content_tag(:button, safe_join([content_tag(:i, '', class: 'fas fa-lightbulb'), 'Aplicar e ensinar']), type: 'submit', class: 'btn btn-primary'), class: 'drawer-foot')
+     end
+     content_tag(:script, content_tag(:div, '', class: 'backdrop', data: { close: 'drawer' }) + form, type: 'text/html', id: "ai-suggest-#{f.id}")
+   } %>
+
 <%= hc_page_header Ai::Agents::COMPLETUDE.name, 'Correções: o que o agente fez sozinho nos pedidos que não integravam. Avalie para ele aprender.', icon: 'fas fa-robot' do %>
   <% if screen_can?(:fiscal_notes, :execute) %>
     <%= button_to run_ai_fixes_path, method: :post, class: 'btn btn-export', disabled: !@configured || !@enabled,
@@ -92,7 +131,15 @@
         detail: { title: ->(r) { r[:assunto] }, note: 'Tudo que a IA grava fica registrado aqui, com o motivo.' },
         actions: ->(r) {
           f = r[:record]
-          next ''.html_safe unless current_user.admin? && f.status != 'falhou' && f.feedback.nil?
+          next ''.html_safe unless current_user.admin? && f.feedback.nil?
+
+          if %w[sem_alteracao falhou].include?(f.status)
+            next safe_join([
+              content_tag(:button, content_tag(:i, '', class: 'fas fa-lightbulb'), type: 'button', class: 'action-btn',
+                          data: { pg_detail: "ai-suggest-#{f.id}", tip: 'Sugerir correção: aplica agora e ensina o agente' }, 'aria-label': 'Sugerir correção'),
+              suggest_form.call(r)
+            ])
+          end
 
           safe_join([
             hc_row_action('fas fa-thumbs-up', 'Certo: a IA acertou', feedback_ai_fix_path(f, keep.merge(verdict: 'certo')), method: :post),

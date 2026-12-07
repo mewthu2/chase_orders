@@ -159,5 +159,18 @@ class AiAgentScreensTest < ActionDispatch::IntegrationTest
     get stock_corrections_path
     assert_select '.ai-bell'
   end
+
+  test 'caso não resolvido mostra Sugerir correção e o envio aplica' do
+    product = Product.create!(sku: 'LEG-9-P', shopify_product_name: 'Legging')
+    fix = AiFix.create!(kind: 'ncm', status: 'sem_alteracao', subject: 'LEG-9', summary: 'Sem NCM seguro.')
+    sign_in @admin
+
+    get ai_fixes_path(st: 'sem_alteracao')
+    assert_select "script#ai-suggest-#{fix.id}"
+
+    post suggest_ai_fix_path(fix), params: { ncm: '61046300', note: 'Legging é 61046300.' }
+    assert_redirected_to ai_fixes_path
+    assert_equal '61046300', product.reload.ncm
+  end
 end
 

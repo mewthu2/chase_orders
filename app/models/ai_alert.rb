@@ -17,7 +17,7 @@ class AiAlert < ApplicationRecord
   def self.deliver!(fix)
     return [] unless ALERT_STATUSES.include?(fix.status)
 
-    same_case = AiFix.where(kind: fix.kind, subject: fix.subject).where.not(id: fix.id).select(:id)
+    same_case = AiFix.where(kind: fix.kind, subject: fix.subject, source: fix.source).where.not(id: fix.id).select(:id)
     return [] if where(ai_fix_id: same_case).where('created_at > ?', REPEAT_AFTER.ago).exists?
 
     recipients.map do |user|

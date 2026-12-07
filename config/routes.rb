@@ -424,7 +424,10 @@ Rails.application.routes.draw do
   resource :ai_radar, only: [:show]
   resources :ai_rules, only: [:create, :update, :destroy]
   resources :ai_fixes, only: [:index] do
-    member { post :feedback }
+    member do
+      post :feedback
+      post :suggest
+    end
     collection { post :run }
   end
   resources :fiscal_products, only: [:index, :update] do

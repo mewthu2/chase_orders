@@ -1,0 +1,33 @@
+<%# Conversa do agente com o cliente no WhatsApp do suporte, pedindo para confirmar o endereço. %>
+<% messages = contact.thread %>
+<div class="ai-wa" style="--c: <%= hc_tone(contact.tone) %>">
+  <div class="ai-wa-head">
+    <span class="ai-wa-ic"><i class="fab fa-whatsapp"></i></span>
+    <span class="ai-wa-who"><b><%= contact.customer_name.presence || 'Cliente' %></b><small><%= contact.phone || 'sem telefone' %></small></span>
+    <span class="ai-wa-state"><i class="<%= contact.icon %>"></i><%= contact.label %></span>
+  </div>
+  <div class="ai-wa-body">
+    <% if messages.any? %>
+      <% messages.each_with_index do |m, i| %>
+        <div class="ai-wa-msg is-<%= m.direction == 'incoming' ? 'in' : 'out' %>" style="--i: <%= i %>">
+          <p><%= simple_format(h(m.deleted? ? 'Mensagem apagada' : (m.body.presence || "[#{m.preview}]")), {}, wrapper_tag: 'span') %></p>
+          <small>
+            <%= m.direction == 'incoming' ? (contact.first_name || 'Cliente') : (m.by_agent? ? 'Agente Honey' : m.author_name || 'Suporte') %> ·
+            <%= l(m.sent_at, format: '%d/%m %H:%M') %>
+            <% if m.direction == 'outgoing' %><i class="fas <%= { 'queued' => 'fa-clock', 'sending' => 'fa-clock', 'failed' => 'fa-circle-exclamation', 'uncertain' => 'fa-circle-question' }[m.state] || (m.receipt_rank.to_i >= 3 ? 'fa-check-double is-read' : 'fa-check') %>"></i><% end %>
+          </small>
+        </div>
+      <% end %>
+    <% elsif contact.status == 'aguardando_numero' %>
+      <div class="ai-wa-msg is-out is-pending">
+        <p><%= simple_format(h(Ai::CustomerContact.render(AiAgentSetting.current.whatsapp_message.presence || Ai::CustomerContact::DEFAULT_MESSAGE, contact)), {}, wrapper_tag: 'span') %></p>
+        <small><i class="fas fa-plug"></i> Sai quando o WhatsApp do suporte conectar</small>
+      </div>
+    <% else %>
+      <div class="ai-wa-empty"><%= contact.error.presence || 'Sem mensagens.' %></div>
+    <% end %>
+  </div>
+  <% if contact.conversation_id %>
+    <%= link_to whatsapp_conversations_path(c: contact.conversation_id), class: 'ai-wa-open', target: '_blank', rel: 'noopener' do %>Abrir no Atendimento WhatsApp<i class="fas fa-arrow-up-right-from-square"></i><% end %>
+  <% end %>
+</div>
