@@ -1,4 +1,4 @@
-# Regra que o agente de pedidos e logística segue (a base de conhecimento dele). A equipe edita na tela do
+# Regra que o Agente de Completude de Pedidos segue (a base de conhecimento dele). A equipe edita na tela do
 # agente; as "aprendidas" nascem quando alguém marca uma correção da IA como errada e explica o certo.
 class AiRule < ApplicationRecord
   AREAS = {

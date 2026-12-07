@@ -155,6 +155,8 @@ module Navigation
       ]),
 
       area('adm', [
+        link('adm-agentes', 'Agentes', 'fas fa-robot', 'Agentes de IA: no que estão atuando, as regras que seguem e regras novas.',
+             path: ->(v) { v.agents_path }, cond: :admin, active: ctrl('agents', 'ai_agents', 'ai_rules', 'ai_radars', 'ai_fixes')),
         group('acessos', 'Acessos e equipe', 'fas fa-users-cog', 'Quem entra no sistema e o que cada pessoa pode ver e fazer.', children: [
           link('adm-usuarios', 'Gerenciar Usuários', 'fas fa-users-cog', 'Crie e edite quem acessa o painel.',
                path: ->(v) { v.users_path }, perm: 'users_management', active: ->(v) { v.controller_path == 'users' && !(v.action_name.in?(%w[edit update]) && v.params[:id].to_s == v.current_user.id.to_s) }),
@@ -172,10 +174,6 @@ module Navigation
                path: ->(v) { v.reports_wholesale_products_path }, perm: 'report_wholesale_products', active: ctrl('reports/wholesale_products'))
         ]),
         group('adm-logistica', 'Logística', 'fas fa-truck-fast', 'Regras da operação de estoque.', children: [
-          link('ia-agente', 'Agente de pedidos e logística', 'fas fa-robot', 'Só admin: regras, configurações e o que a IA aprendeu.',
-               path: ->(v) { v.ai_agent_path }, cond: :admin, active: ctrl('ai_agents', 'ai_rules')),
-          link('ia-correcoes', 'Correções do agente', 'fas fa-wand-magic-sparkles', 'O que a IA corrigiu sozinha (NCM, CEP, nota rejeitada). Avalie para ela aprender.',
-               path: ->(v) { v.ai_fixes_path }, perm: 'fiscal_notes', active: ctrl('ai_fixes')),
           link('adm-prioridade-reserva', 'Priorização de reserva de estoque', 'fas fa-stairs', 'Defina quem passa na frente quando o estoque é disputado.',
                path: ->(v) { v.stock_reservation_priority_path }, perm: 'stock_reservation_priority', active: ctrl('stock_reservation_priorities')),
           link('config-transf', 'Configurar Transferências', 'fas fa-sliders-h', 'Quem aprova as transferências de estoque.',

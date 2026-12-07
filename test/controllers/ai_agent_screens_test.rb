@@ -18,6 +18,8 @@ class AiAgentScreensTest < ActionDispatch::IntegrationTest
 
     get ai_agent_path
     assert_redirected_to root_path
+    get agents_path
+    assert_redirected_to root_path
     patch ai_agent_path, params: { ai_agent_setting: { enabled: '0' } }
     assert AiAgentSetting.current.enabled
     assert_no_difference -> { AiRule.count } do
@@ -86,4 +88,46 @@ class AiAgentScreensTest < ActionDispatch::IntegrationTest
     assert_equal 'errado', @fix.reload.feedback
     assert_match(/trocou à mão/, AiRule.last.body)
   end
+
+  test 'Agente em ação mostra o pedido parado por NCM, o CEP e a nota rejeitada' do
+    user = User.create!(name: 'Vendedor', email: 'vend_agente@example.com', password: 'password123')
+    order = B2bOrder.new(kind: :sale, user: user, client: Client.create!(responsible_name: 'Fulano', business_name: 'Loja Fit Ltda'),
+                         correios_order_id: 999, status: :preparando_envio)
+    order.b2b_order_items.build(sku: 'TAI-1783-P', name: 'Tailor', quantity: 1, price: 10, discount: 0)
+    order.save!(validate: false)
+    Product.create!(sku: 'TAI-1783-P', shopify_product_name: 'Tailor Ballet')
+    Attempt.create!(kinds: :send_xml_honey, b2b_order_id: order.id, status: :error, error: 'NF-e não autorizada: Dados fiscais ausentes: NCM do SKU TAI-1783-P.')
+    Attempt.create!(kinds: :create_correios_order, tiny_order_id: 920_976_743, status: :error,
+                    message: 'CEP 83540-000 não existe nos Correios (Rio Branco do Sul/PR). Corrija o endereço.')
+    AiFix.create!(kind: 'endereco', status: 'sem_alteracao', subject: 'Pedido Tiny 920976743', summary: 'A IA não corrigiu o endereço.')
+    sign_in @admin
+
+    get ai_radar_path
+
+    assert_response :success
+    assert_select '.ai-case.is-aguardando .ai-case-title', text: /Atacado ##{order.id} · Loja Fit Ltda/
+    assert_select '.ai-case.is-precisa .ai-case-title', text: /Pedido do site 920976743/
+    assert_select '.ai-timeline li', minimum: 2
+  end
+
+  test 'ADM › Agentes lista o Agente de Completude de Pedidos e leva às abas dele' do
+    sign_in @admin
+
+    get root_path
+    assert_select "a[href='#{agents_path}']", text: /Agentes/
+
+    get agents_path
+    assert_response :success
+    assert_select '.ai-agent-card b', text: 'Agente de Completude de Pedidos - Ajustes logísticos e fiscais'
+    assert_select ".ai-agent-card a[href='#{ai_radar_path}']"
+    assert_select ".ai-agent-card a[href='#{ai_agent_path}']"
+
+    [ai_radar_path, ai_agent_path, ai_fixes_path].each do |path|
+      get path
+      assert_response :success
+      assert_select 'h1', text: /Agente de Completude de Pedidos - Ajustes logísticos e fiscais/
+      assert_select ".ai-tab.is-active[href='#{path}']"
+    end
+  end
 end
+
