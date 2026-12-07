@@ -1,0 +1,14 @@
+<%# Abas do agente (Em ação, Regras e configurações, Correções), no topo das três telas. %>
+<% agent = Ai::Agents::COMPLETUDE %>
+<% tabs = [['ai_radars', ai_radar_path, 'fas fa-satellite-dish', 'Em ação'],
+           ['ai_agents', ai_agent_path, 'fas fa-book-open', 'Regras e configurações'],
+           ['ai_fixes', ai_fixes_path, 'fas fa-list-check', 'Correções']] %>
+<% tabs = tabs.reject { |key, *| key == 'ai_agents' } unless current_user.admin? %>
+<nav class="ai-tabs" aria-label="<%= agent.name %>">
+  <% if current_user.admin? %>
+    <%= link_to agents_path, class: 'ai-tabs-back', data: { tip: 'Todos os agentes' } do %><i class="fas fa-arrow-left"></i>Agentes<% end %>
+  <% end %>
+  <% tabs.each do |key, path, icon, label| %>
+    <%= link_to path, class: "ai-tab#{' is-active' if controller_path == key}", 'aria-current': (controller_path == key ? 'page' : nil) do %><i class="<%= icon %>"></i><%= label %><% end %>
+  <% end %>
+</nav>

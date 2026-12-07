@@ -1,4 +1,4 @@
-# Configuração do agente de pedidos e logística (uma linha só). AI_DOCTOR=off no servidor desliga tudo.
+# Configuração do Agente de Completude de Pedidos (uma linha só). AI_DOCTOR=off no servidor desliga tudo.
 class AiAgentSetting < ApplicationRecord
   CORRECTORS = { ncm: :ncm_enabled, endereco: :address_enabled, nota_fiscal: :note_enabled }.freeze
 

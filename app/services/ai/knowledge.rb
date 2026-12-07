@@ -1,5 +1,5 @@
 module Ai
-  # A base de conhecimento (RAG) do agente: as regras ativas da tela "Agente de pedidos e logística"
+  # A base de conhecimento (RAG) do agente: as regras ativas da tela ADM › Agentes › Regras e configurações
   # (AiRule), filtradas pela área do caso, mais as instruções gerais da configuração. As regras iniciais vieram
   # de docs/ia/regras_de_negocio.md; as aprendidas nascem das avaliações "Errado" da equipe.
   module Knowledge

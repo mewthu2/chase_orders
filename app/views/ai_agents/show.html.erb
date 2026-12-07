@@ -1,4 +1,4 @@
-<% content_for :title, "Agente de pedidos e logística" %>
+<% content_for :title, "Regras e configurações · #{Ai::Agents::COMPLETUDE.short}" %>
 <% can_edit = current_user.admin? %>
 <% steps = [['fa-magnifying-glass', 'Detecta', 'Pedido parado por NCM, CEP ou nota rejeitada'],
             ['fa-book-open', 'Consulta', 'Lê as regras abaixo e o catálogo'],
@@ -11,9 +11,8 @@
                  [:note_enabled, 'fa-file-invoice', 'Nota rejeitada', 'A SEFAZ rejeitou a NF-e. A IA diagnostica e corrige NCM, IBGE ou IE; o resto vira diagnóstico.']] %>
 <% learned = @rules.count(&:learned?) %>
 
-<%= hc_page_header 'Agente de pedidos e logística', 'A IA que destrava sozinha os pedidos que não integram. Aqui você liga, ajusta e ensina.', icon: 'fas fa-robot' do %>
-  <%= link_to ai_fixes_path, class: 'btn btn-secondary' do %><i class="fas fa-list-check"></i>Correções do agente<% end %>
-<% end %>
+<%= hc_page_header Ai::Agents::COMPLETUDE.name, 'Regras e configurações: aqui você liga, ajusta e ensina o agente. Só administradores.', icon: 'fas fa-robot' %>
+<%= render 'agents/tabs' %>
 
 <% unless @configured %>
   <div class="callout pg-banner is-warn"><i class="fas fa-triangle-exclamation"></i><div><strong>Chave da OpenAI não configurada.</strong> O agente só age depois que a variável <code>OPENAI_API_KEY</code> for configurada no servidor.</div></div>
@@ -24,7 +23,7 @@
 
 <div class="pg-blocks ai-agent">
   <nav class="pg-flow" aria-label="Como o agente trabalha">
-    <div class="pg-flow-h"><i class="fas fa-route"></i>Como o agente trabalha<span>Ele só grava o que passa na conferência do Honey. Tudo fica registrado em Correções do agente.</span></div>
+    <div class="pg-flow-h"><i class="fas fa-route"></i>Como o agente trabalha<span>Ele só grava o que passa na conferência do Honey. Tudo fica registrado na aba Correções.</span></div>
     <div class="pg-flow-steps">
       <% steps.each_with_index do |(icon, title, text), i| %>
         <div class="pg-flow-step<%= ' is-current' if i == 5 %>" style="--i: <%= i %>">
@@ -93,7 +92,7 @@
       <span class="ai-count"><b><%= @rules.count(&:active) %></b> ligadas de <%= @rules.size %></span>
       <span class="ai-count is-ok"><b><%= learned %></b> aprendidas</span>
     </header>
-    <p class="pg-p">É isto que o agente lê antes de decidir: escreva como explicaria para alguém novo na equipe. As regras <b>Aprendidas</b> nascem quando você avalia uma correção como errada (ou confirma um NCM) em <%= link_to 'Correções do agente', ai_fixes_path %>. Para o NCM, só valem os códigos escritos entre crases, como <code>`61143000`</code>, nas regras de NCM.</p>
+    <p class="pg-p">É isto que o agente lê antes de decidir: escreva como explicaria para alguém novo na equipe. As regras <b>Aprendidas</b> nascem quando você avalia uma correção como errada (ou confirma um NCM) na aba <%= link_to 'Correções', ai_fixes_path %>. Para o NCM, só valem os códigos escritos entre crases, como <code>`61143000`</code>, nas regras de NCM.</p>
 
     <% if can_edit %>
       <details class="ai-rule is-new">

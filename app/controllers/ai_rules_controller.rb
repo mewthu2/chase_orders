@@ -1,4 +1,4 @@
-# Regras do agente de pedidos e logística (só admin): criar, editar, ligar/desligar e excluir.
+# Regras do Agente de Completude de Pedidos (só admin): criar, editar, ligar/desligar e excluir.
 class AiRulesController < ApplicationController
   before_action :admin_only!
 

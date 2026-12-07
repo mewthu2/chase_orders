@@ -416,7 +416,9 @@ Rails.application.routes.draw do
   resources :operation_natures, except: [:show]
 
   # Agente de pedidos e logística (IA que destrava pedidos parados).
+  resources :agents, only: [:index]
   resource :ai_agent, only: [:show, :update]
+  resource :ai_radar, only: [:show]
   resources :ai_rules, only: [:create, :update, :destroy]
   resources :ai_fixes, only: [:index] do
     member { post :feedback }
