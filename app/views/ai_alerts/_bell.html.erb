@@ -1,0 +1,21 @@
+<%# Sino dos avisos do agente, no topo. Assina o WebSocket do usuário: avisos novos chegam sem recarregar. %>
+<% alerts = AiAlert.where(user: current_user).recent.includes(:ai_fix).limit(AiAlert::LIST_SIZE).to_a %>
+<% unread = AiAlert.unread_count_for(current_user) %>
+<div class="ai-bell" data-controller="ai-alerts" data-ai-alerts-read-url-value="<%= read_ai_alerts_path %>">
+  <%= turbo_stream_from current_user, AiAlert::STREAM %>
+  <button type="button" class="icon-btn ai-bell-btn" data-action="ai-alerts#toggle" aria-haspopup="true" aria-expanded="false"
+          data-ai-alerts-target="button" data-tip="Avisos do Agente de Completude de Pedidos">
+    <i class="fas fa-bell"></i><%= render 'ai_alerts/count', count: unread %>
+  </button>
+  <div class="ai-bell-pop" data-ai-alerts-target="panel" hidden>
+    <div class="ai-bell-head">
+      <b><i class="fas fa-robot"></i>Avisos do agente</b>
+      <small>O que ele não conseguiu resolver sozinho.</small>
+    </div>
+    <div id="aiAlertList" class="ai-alert-list">
+      <% alerts.each do |alert| %><%= render 'ai_alerts/item', alert: alert %><% end %>
+    </div>
+    <div class="ai-alert-empty"<%= ' hidden' if alerts.any? %>><i class="fas fa-mug-hot"></i>Nenhum aviso. O agente está dando conta.</div>
+    <%= link_to ai_radar_path, class: 'ai-bell-foot' do %>Ver onde o agente está atuando<i class="fas fa-arrow-right"></i><% end %>
+  </div>
+</div>
