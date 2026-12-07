@@ -3,6 +3,7 @@ module Nfe
   # Se a última nota do pedido foi rejeitada pela SEFAZ, reaproveita o número dela (nota rejeitada não usa número).
   class ShopifyGenerator
     class Error < StandardError; end
+    include NcmAutofill
 
     RECIPIENT_FIELDS = %i[name document ie_indicator state_registration street number complement neighbourhood city
                           city_ibge_code state zip phone email].freeze
@@ -23,7 +24,7 @@ module Nfe
 
     def call
       ensure_can_issue!
-      items = build_items
+      items = build_items_with_ncm_autofill { build_items }
       validate_recipient!
       raise Error, "Dados fiscais ausentes: #{missing.to_sentence}." if missing.any?
 

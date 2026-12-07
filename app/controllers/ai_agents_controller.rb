@@ -1,0 +1,26 @@
+# Agente de pedidos e logística (só admin): configuração (liga/desliga, confiança mínima, modelo, instruções
+# gerais) e as regras que a IA segue. As regras aprendidas aparecem aqui também e podem ser editadas ou desligadas.
+class AiAgentsController < ApplicationController
+  before_action :admin_only!
+
+  MODELS = [['gpt-4.1 (recomendado)', 'gpt-4.1'], ['gpt-4.1-mini (mais barato)', 'gpt-4.1-mini'], ['gpt-4o', 'gpt-4o'], ['o4-mini (raciocina mais)', 'o4-mini']].freeze
+
+  def show
+    @setting = AiAgentSetting.current
+    @rules = AiRule.ordered.includes(:user).to_a
+    @configured = Ai::OpenAi.configured?
+    @stats = AiFix.where('created_at > ?', 30.days.ago).group(:status).count
+    @feedback = AiFix.where.not(feedback: nil).group(:feedback).count
+  end
+
+  def update
+    setting = AiAgentSetting.current
+    attrs = params.require(:ai_agent_setting).permit(:enabled, :ncm_enabled, :address_enabled, :note_enabled, :min_confidence, :model, :instructions)
+    attrs[:min_confidence] = attrs[:min_confidence].to_s.tr(',', '.').to_f / 100 if attrs.key?(:min_confidence)
+    if setting.update(attrs)
+      redirect_to ai_agent_path, notice: 'Configuração do agente salva. Vale a partir do próximo caso.'
+    else
+      redirect_to ai_agent_path, alert: setting.errors.full_messages.to_sentence
+    end
+  end
+end

@@ -38,6 +38,8 @@ class FiscalNote < ApplicationRecord
   enum :environment, { producao: 1, homologacao: 2 }
 
   after_update_commit :sync_notes_only_order, if: :saved_change_to_status?
+  # Rejeição da SEFAZ em produção: a IA diagnostica e corrige o que for seguro (Ai::FiscalNoteDoctor).
+  after_update_commit :call_ai_doctor, if: -> { saved_change_to_status? && rejeitada? && producao? }
 
   validates :number, :series, presence: true
   validates :number, uniqueness: { scope: [:company_id, :environment, :series] }
@@ -60,6 +62,13 @@ class FiscalNote < ApplicationRecord
     b2b_order&.sync_notes_only_status!
   end
   private :sync_notes_only_order
+
+  def call_ai_doctor
+    AiFiscalNoteDoctorJob.perform_later(id) if AiAgentSetting.on?(:nota_fiscal) && Ai::OpenAi.configured?
+  rescue StandardError => e
+    Rails.logger.warn("[FiscalNote] IA não agendada para a nota #{id}: #{e.message}")
+  end
+  private :call_ai_doctor
 
   # Mesma regra de #purpose, em SQL, para o filtro da lista.
   def self.with_purpose(key)

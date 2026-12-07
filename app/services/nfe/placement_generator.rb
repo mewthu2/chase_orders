@@ -6,6 +6,7 @@ module Nfe
   # "estou ciente" (acknowledged_by): fica gravado no lado quem marcou e quando.
   class PlacementGenerator
     class Error < StandardError; end
+    include NcmAutofill
 
     def self.call(**args) = new(**args).call
 
@@ -22,7 +23,7 @@ module Nfe
     def call
       ensure_can_issue!
       recipient = build_recipient
-      items = build_items(recipient)
+      items = build_items_with_ncm_autofill { build_items(recipient) }
       raise Error, "Dados fiscais ausentes: #{missing.uniq.to_sentence}." if missing.any?
 
       ActiveRecord::Base.transaction do
