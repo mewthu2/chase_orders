@@ -1,0 +1,37 @@
+<% content_for :title, "Agentes" %>
+<%= hc_page_header 'Agentes', 'Os agentes de IA do Honey: veja no que cada um está atuando, as regras que seguem e ensine regras novas', icon: 'fas fa-robot' %>
+
+<div class="pg-blocks ai-hub">
+  <% @agents.each_with_index do |agent, i| %>
+    <% on = @setting.enabled && ENV['AI_DOCTOR'] != 'off' && @configured %>
+    <% counts = @radar.cases.map(&:state).tally %>
+    <article class="panel pg-card ai-agent-card" style="--i: <%= i %>">
+      <div class="ai-agent-card-head">
+        <span class="ai-radar-dot<%= ' is-off' unless on %>"><span></span><i class="<%= agent.icon %>"></i></span>
+        <div class="ai-agent-card-name">
+          <b><%= agent.name %></b>
+          <small><%= agent.description %></small>
+        </div>
+        <%= hc_status(on ? 'Ligado' : (@configured ? 'Desligado' : 'Sem chave da OpenAI'), on ? 'green' : 'gray') %>
+      </div>
+
+      <div class="ai-agent-card-stats">
+        <%= link_to ai_radar_path, class: 'ai-stat' do %><b><%= @radar.cases.size %></b><span>casos parados que ele vigia</span><% end %>
+        <%= link_to ai_radar_path, class: 'ai-stat is-blue' do %><b><%= counts['aguardando'].to_i %></b><span>na fila dele</span><% end %>
+        <%= link_to ai_fixes_path(st: 'aplicada'), class: 'ai-stat is-green' do %><b><%= @today['aplicada'].to_i %></b><span>corrigidos hoje</span><% end %>
+        <%= link_to ai_radar_path, class: 'ai-stat is-yellow' do %><b><%= counts['precisa'].to_i %></b><span>precisam de alguém</span><% end %>
+        <%= link_to ai_agent_path, class: 'ai-stat is-purple' do %><b><%= @rules[true].to_i %></b><span>regras ligadas (<%= @learned %> aprendidas)</span><% end %>
+      </div>
+
+      <div class="ai-agent-card-foot">
+        <span class="ai-areas"><% agent.areas.each do |a| %><span class="hc-chip"><%= a %></span><% end %></span>
+        <small><%= @last_action ? "Última ação há #{time_ago_in_words(@last_action)}" : 'Ainda não agiu' %></small>
+        <%= link_to ai_radar_path, class: 'btn btn-export' do %><i class="fas fa-satellite-dish"></i>Em ação<% end %>
+        <%= link_to ai_agent_path, class: 'btn btn-secondary' do %><i class="fas fa-book-open"></i>Regras e configurações<% end %>
+        <%= link_to ai_fixes_path, class: 'btn btn-secondary' do %><i class="fas fa-list-check"></i>Correções<% end %>
+      </div>
+    </article>
+  <% end %>
+
+  <div class="ai-lane-empty"><i class="fas fa-seedling"></i>Novos agentes aparecem aqui.</div>
+</div>

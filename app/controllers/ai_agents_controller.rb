@@ -1,4 +1,4 @@
-# Agente de pedidos e logística (só admin): configuração (liga/desliga, confiança mínima, modelo, instruções
+# Agente de Completude de Pedidos (só admin): configuração (liga/desliga, confiança mínima, modelo, instruções
 # gerais) e as regras que a IA segue. As regras aprendidas aparecem aqui também e podem ser editadas ou desligadas.
 class AiAgentsController < ApplicationController
   before_action :admin_only!

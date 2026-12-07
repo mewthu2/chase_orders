@@ -1,4 +1,4 @@
-<% content_for :title, "Correções do agente" %>
+<% content_for :title, "Correções · #{Ai::Agents::COMPLETUDE.short}" %>
 <% kinds = AiFix::KINDS.transform_values { |v| [v[0], v[1], ''] } %>
 <% fmt_changes = ->(list) { Array(list).map { |c| [c['sku'], c['campo']].compact.join(' ') + ": #{c['antes'].presence || 'vazio'} → #{c['depois']}" }.join(' · ').presence || '—' } %>
 <% map = ->(f) {
@@ -66,10 +66,7 @@
      content_tag(:script, content_tag(:div, '', class: 'backdrop', data: { close: 'drawer' }) + form, type: 'text/html', id: "ai-wrong-#{f.id}")
    } %>
 
-<%= hc_page_header 'Correções do agente', 'O que a IA fez sozinha nos pedidos que não integravam. Avalie para ela aprender.', icon: 'fas fa-wand-magic-sparkles' do %>
-  <% if current_user.admin? %>
-    <%= link_to ai_agent_path, class: 'btn btn-secondary' do %><i class="fas fa-robot"></i>Regras e configurações<% end %>
-  <% end %>
+<%= hc_page_header Ai::Agents::COMPLETUDE.name, 'Correções: o que o agente fez sozinho nos pedidos que não integravam. Avalie para ele aprender.', icon: 'fas fa-robot' do %>
   <% if screen_can?(:fiscal_notes, :execute) %>
     <%= button_to run_ai_fixes_path, method: :post, class: 'btn btn-export', disabled: !@configured || !@enabled,
                   form: { style: 'display: inline', data: { hc_confirm: { title: 'Rodar a IA agora?', text: 'Ela confere os pedidos parados por NCM, CEP e nota rejeitada e corrige o que for seguro. Roda em segundo plano.', ok: 'Rodar', icon: 'fas fa-wand-magic-sparkles' }.to_json } } do %>
@@ -77,6 +74,8 @@
     <% end %>
   <% end %>
 <% end %>
+
+<%= render 'agents/tabs' %>
 
 <% if !@configured %>
   <div class="callout pg-banner is-warn"><i class="fas fa-triangle-exclamation"></i><div><strong>Chave da OpenAI não configurada.</strong> A IA só corrige depois que a variável <code>OPENAI_API_KEY</code> for configurada no servidor.</div></div>

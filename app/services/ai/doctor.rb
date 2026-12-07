@@ -8,7 +8,7 @@ module Ai
   # Os corretores também rodam sozinhos onde o erro aparece: o de NCM dentro dos geradores de nota, o de
   # endereço no fim da rodada da criação no Correios (FixAddressDataJob) e o de nota quando a SEFAZ rejeita
   # (AiFiscalNoteDoctorJob). Esta varredura pega o que ficou para trás e é o botão "Rodar agora" da tela.
-  # Liga/desliga e regras: tela Agente de pedidos e logística. Desligar tudo à força: AI_DOCTOR=off no Heroku.
+  # Liga/desliga e regras: tela ADM › Agentes. Desligar tudo à força: AI_DOCTOR=off no Heroku.
   module Doctor
     LOOKBACK = 3.days
     MISSING_NCM = /NCM do SKU ([^,.\s]+)/

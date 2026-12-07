@@ -1,0 +1,114 @@
+<% content_for :title, "Em ação · #{Ai::Agents::COMPLETUDE.short}" %>
+<% areas = [['ncm', 'fa-barcode', 'NCM do produto', 'Pedidos do Honey parados na nota porque um produto está sem NCM.'],
+            ['endereco', 'fa-map-location-dot', 'Endereço / CEP', 'Pedidos do site que o Correios recusou por CEP que não existe.'],
+            ['nota_fiscal', 'fa-file-invoice', 'Nota rejeitada', 'NF-e de produção que a SEFAZ rejeitou nos últimos 3 dias.']] %>
+<% by_area = @radar.by_area %>
+<% counts = @radar.cases.map(&:state).tally %>
+<% on = @setting.enabled && ENV['AI_DOCTOR'] != 'off' && @configured %>
+<% case_link = ->(c) {
+     kind, ref = c.link
+     case kind
+     when :order then b2b_order_edit_path(ref)
+     when :attempts then verify_attempts_attempts_path(tiny_order_id: ref)
+     when :note then fiscal_note_path(ref)
+     end
+   } %>
+
+<%= hc_page_header Ai::Agents::COMPLETUDE.name, 'Em ação: onde o agente está atuando agora e o que acabou de fazer. A página se atualiza sozinha a cada minuto.', icon: 'fas fa-robot' do %>
+  <% if screen_can?(:fiscal_notes, :execute) && on %>
+    <%= button_to run_ai_fixes_path, method: :post, class: 'btn btn-export',
+                  form: { style: 'display: inline', data: { hc_confirm: { title: 'Rodar o agente agora?', text: 'Ele confere os pedidos parados por NCM, CEP e nota rejeitada e corrige o que for seguro. Roda em segundo plano.', ok: 'Rodar', icon: 'fas fa-wand-magic-sparkles' }.to_json } } do %>
+      <i class="fas fa-wand-magic-sparkles"></i>Rodar agora
+    <% end %>
+  <% end %>
+<% end %>
+
+<%= render 'agents/tabs' %>
+
+<div class="pg-blocks ai-radar">
+  <section class="panel pg-card ai-pulse-bar<%= ' is-off' unless on %>">
+    <span class="ai-radar-dot"><span></span><i class="fas fa-robot"></i></span>
+    <div class="ai-pulse-txt">
+      <b><%= on ? 'Agente ligado e vigiando' : (@configured ? 'Agente desligado' : 'Sem a chave da OpenAI') %></b>
+      <small>
+        <% if @last_action %>Última ação há <%= time_ago_in_words(@last_action) %> (<%= l(@last_action, format: '%d/%m %H:%M') %>).<% else %>Ainda não agiu em nenhum caso.<% end %>
+        Hoje: <%= @today['aplicada'].to_i %> corrigido(s), <%= @today['sem_alteracao'].to_i %> para alguém, <%= @today['falhou'].to_i %> falha(s).
+      </small>
+    </div>
+    <div class="ai-pulse-states">
+      <% Ai::Radar::STATES.each do |key, (label, tone, icon)| %>
+        <span class="ai-state-pill" style="--c: <%= hc_tone(tone) %>"><i class="fas <%= icon %>"></i><b><%= counts[key].to_i %></b><%= label %></span>
+      <% end %>
+    </div>
+  </section>
+
+  <div class="ai-lanes">
+    <% areas.each_with_index do |(key, icon, title, help), lane| %>
+      <% list = (by_area[key] || []).sort_by { |c| [%w[precisa falhou aguardando corrigido].index(c.state), -c.since.to_i] } %>
+      <section class="panel pg-card ai-lane" style="--i: <%= lane %>">
+        <header class="ai-lane-head">
+          <span class="ai-ic"><i class="fas <%= icon %>"></i></span>
+          <div><b><%= title %></b><small><%= help %></small></div>
+          <span class="ai-lane-count<%= ' is-zero' if list.empty? %>"><%= list.size %></span>
+        </header>
+        <% if list.empty? %>
+          <div class="ai-lane-empty"><i class="fas fa-mug-hot"></i>Nada parado aqui agora.</div>
+        <% else %>
+          <div class="ai-cases">
+            <% list.each_with_index do |c, i| %>
+              <% label, tone, state_icon = Ai::Radar::STATES[c.state] %>
+              <% url = case_link.call(c) %>
+              <article class="ai-case is-<%= c.state %>" style="--i: <%= i %>; --c: <%= hc_tone(tone) %>">
+                <div class="ai-case-top">
+                  <span class="ai-case-state"><i class="fas <%= state_icon %>"></i><%= label %></span>
+                  <small>parado desde <%= l(c.since, format: '%d/%m %H:%M') %></small>
+                </div>
+                <b class="ai-case-title"><%= url ? link_to(c.title, url, target: (url.start_with?('http') ? '_blank' : nil)) : c.title %></b>
+                <p class="ai-case-detail"><%= c.detail %></p>
+                <% if c.fix %>
+                  <div class="ai-case-fix">
+                    <i class="fas fa-robot"></i>
+                    <span><%= c.fix.summary.to_s.truncate(220) %><% if c.fix.reasoning.present? %> <em>“<%= c.fix.reasoning.truncate(160) %>”</em><% end %></span>
+                  </div>
+                <% elsif c.state == 'aguardando' %>
+                  <div class="ai-case-fix is-wait"><i class="fas fa-hourglass-half"></i><span>O agente age neste caso na próxima rodada<%= ' ou em Rodar agora' if on %>.</span></div>
+                <% end %>
+              </article>
+            <% end %>
+          </div>
+        <% end %>
+      </section>
+    <% end %>
+  </div>
+
+  <section class="panel pg-card ai-feed">
+    <header class="ai-lane-head">
+      <span class="ai-ic"><i class="fas fa-wave-square"></i></span>
+      <div><b>O que o agente acabou de fazer</b><small>As 20 ações mais recentes. Os administradores avaliam na aba Correções.</small></div>
+    </header>
+    <% if @feed.empty? %>
+      <div class="ai-lane-empty"><i class="fas fa-seedling"></i>Ainda sem ações. Quando um pedido parar, o agente aparece aqui.</div>
+    <% else %>
+      <ol class="ai-timeline">
+        <% @feed.each_with_index do |fix, i| %>
+          <% label, tone = AiFix::STATUSES[fix.status] %>
+          <li style="--i: <%= i %>; --c: <%= hc_tone(tone) %>">
+            <span class="ai-tl-dot"><i class="fas <%= AiFix::KINDS.dig(fix.kind, 2) || 'fa-robot' %>"></i></span>
+            <div class="ai-tl-body">
+              <div class="ai-tl-top"><b><%= fix.subject %></b><%= hc_status(label, tone) %><% if fix.feedback %><%= hc_status(*AiFix::FEEDBACKS[fix.feedback]) %><% end %><small><%= l(fix.created_at, format: '%d/%m %H:%M') %> · <%= AiFix::SOURCES[fix.source] || fix.source %></small></div>
+              <p><%= fix.summary.to_s.truncate(260) %></p>
+            </div>
+          </li>
+        <% end %>
+      </ol>
+    <% end %>
+  </section>
+</div>
+
+<script>
+  // Atualiza o painel a cada minuto, só com a aba visível.
+  (function () {
+    var timer = setInterval(function () { if (document.visibilityState === 'visible') window.location.reload(); }, 60000);
+    window.addEventListener('pagehide', function () { clearInterval(timer); });
+  })();
+</script>
