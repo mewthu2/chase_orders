@@ -82,7 +82,7 @@
                 <%# Enquanto dá para editar, a edição (que também mostra a aprovação) é a única entrada. %>
                 <% editable = transfer.editable? && screen_can?(:internal_transfers, :edit) %>
                 <% entry = editable ? edit_internal_transfer_path(transfer) : internal_transfer_path(transfer) %>
-                <tr style="--i: <%= i %>">
+                <tr style="--i: <%= i %>" data-controller="row-link" data-row-link-url-value="<%= entry %>" data-action="click->row-link#open">
                   <%= hc_td 'Pedido', type: :num, sub: @requester_names[transfer.requested_by_id] do %><%= link_to hc_num(transfer.id), entry, class: 'text-main t' %><% end %>
                   <%= hc_td 'Destino' do %><%= hc_location(transfer.destination_location.name, key: transfer.destination_location.slug) %><% end %>
                   <%= hc_td 'Origens' do %><% transfer.shipments.map(&:origin_location).uniq.each do |origin| %><%= hc_location(origin.name, key: origin.slug) %><% end %><% end %>

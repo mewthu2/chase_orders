@@ -2865,3 +2865,6 @@ tr:hover .correios-flag { animation: correiosWave .7s ease-in-out; }
 body.honey a.order-more__item { color: var(--text); }
 .page-header .order-more__item small::before { content: none; }
 @media (max-width: 720px) { .order-actions__sep { display: none; } .order-more__menu { right: auto; left: 0; } }
+
+/* Linha de tabela que abre o registro ao clicar (controller row-link). */
+tr.is-row-link { cursor: pointer; }
