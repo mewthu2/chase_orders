@@ -1,0 +1,105 @@
+<% content_for :title, "Correções do agente" %>
+<% kinds = AiFix::KINDS.transform_values { |v| [v[0], v[1], ''] } %>
+<% fmt_changes = ->(list) { Array(list).map { |c| [c['sku'], c['campo']].compact.join(' ') + ": #{c['antes'].presence || 'vazio'} → #{c['depois']}" }.join(' · ').presence || '—' } %>
+<% map = ->(f) {
+     { id: f.id, record: f, quando: f.created_at, tipo: f.kind, assunto: f.subject, resumo: f.summary.presence || '—', st: f.status,
+       origem: AiFix::SOURCES[f.source] || f.source.to_s.presence || '—',
+       confianca: f.confidence ? "#{(f.confidence.to_f * 100).round}%" : '—',
+       motivo: f.reasoning.presence || '—', mudancas: fmt_changes.call(f.field_changes), modelo: f.model.presence || '—',
+       avaliacao: f.feedback || 'sem', obs: f.feedback_note.presence || '—' }
+   } %>
+<% search = ->(scope, text) { term = "%#{ActiveRecord::Base.sanitize_sql_like(text.strip.downcase)}%"; scope.where('LOWER(ai_fixes.subject) LIKE :q OR LOWER(ai_fixes.summary) LIKE :q', q: term) } %>
+<% table = HoneyQueryTable.new(params, scope: @scope, map: map, search: search, page_size: 20, unit: 'correções', unit1: 'correção', sort: { k: :quando, dir: -1 },
+     attrs: { tipo: :kind, st: :status },
+     sort_sql: { quando: 'ai_fixes.id' },
+     tabs: { col: :tipo, items: [['', 'Todas']] + AiFix::KINDS.map { |k, v| [k, v[0]] } },
+     cols: [
+       { k: :assunto, label: 'O que', main: true, sub: :resumo },
+       { k: :tipo, label: 'Tipo', t: :status, map: kinds },
+       { k: :origem, label: 'Quem decidiu', t: :tag },
+       { k: :confianca, label: 'Confiança', cls: 'due' },
+       { k: :st, label: 'Situação', t: :status, map: AiFix::STATUSES },
+       { k: :quando, label: 'Quando', t: :dt, sort: true },
+       { k: :avaliacao, label: 'Avaliação', t: :status, map: AiFix::FEEDBACKS.transform_values { |v| [v[0], v[1], ''] }.merge('sem' => ['Avaliar', 'gray', 'Diga se a IA acertou: ela aprende com isso.']) },
+       { k: :resumo, label: 'O que a IA fez', hide: true },
+       { k: :motivo, label: 'Por quê', hide: true },
+       { k: :mudancas, label: 'Antes → depois', hide: true },
+       { k: :modelo, label: 'Modelo da OpenAI', hide: true },
+       { k: :obs, label: 'Comentário da equipe', hide: true }
+     ],
+     filters: [
+       { id: :q, type: :search, label: 'Buscar', ph: 'SKU, modelo, pedido ou nota…', tip: 'Procura no assunto e no resumo.' },
+       { id: :st, type: :select, label: 'Situação', options: AiFix::STATUSES.map { |k, v| [k, v[0]] }, all: 'Todas', tip: 'Corrigido, não corrigido ou falhou.' }
+     ],
+     kpis: [
+       { label: 'Corrigidos', icon: 'fas fa-wand-magic-sparkles', tone: 'green', help: 'A IA gravou a correção e a rotina segue sozinha.', col: :st, val: 'aplicada' },
+       { label: 'Precisam de alguém', icon: 'fas fa-user-gear', tone: 'yellow', help: 'A IA não achou uma correção segura. Veja o motivo.', col: :st, val: 'sem_alteracao' },
+       { label: 'Falharam', icon: 'fas fa-plug-circle-xmark', tone: 'red', help: 'OpenAI fora do ar ou chave inválida.', col: :st, val: 'falhou' },
+       { label: 'Últimas 24h', icon: 'fas fa-clock', tone: 'purple', help: 'Análises feitas no último dia.', value: ->(scope) { scope.where('created_at > ?', 24.hours.ago).count } }
+     ]) %>
+
+<% keep = params.permit(:q, :st, :page).to_h %>
+<% wrong_form = ->(r) {
+     f = r[:record]
+     hint = { 'ncm' => ['NCM certo (opcional)', '8 dígitos, ex.: 61046300. Gravado agora nos SKUs que a IA mudou.'],
+              'endereco' => ['CEP certo (opcional)', '8 dígitos. Gravado agora na correção do pedido.'] }[f.kind]
+     form = form_with(url: feedback_ai_fix_path(f, keep), method: :post, local: true, class: 'drawer', html: { role: 'dialog', 'aria-label': "Ensinar o agente: #{f.subject}" }) do
+       content_tag(:div, content_tag(:div, content_tag(:i, '', class: 'fas fa-graduation-cap'), class: 'page-icon is-area') +
+                         content_tag(:div, content_tag(:h2, 'A IA errou: ensine o certo') + content_tag(:p, f.subject)) +
+                         content_tag(:button, content_tag(:i, '', class: 'fas fa-times'), type: 'button', class: 'icon-btn', data: { close: 'drawer' }, 'aria-label': 'Fechar'), class: 'drawer-head') +
+         content_tag(:div, class: 'drawer-body') do
+           content_tag(:div, class: 'pg-fields') do
+             safe_join([
+               hidden_field_tag(:verdict, 'errado', id: nil),
+               content_tag(:div, content_tag(:i, '', class: 'fas fa-robot') + content_tag(:span, f.summary), class: 'pg-fnote'),
+               (content_tag(:div, content_tag(:label, hint[0], class: 'field-label') + text_field_tag(:correct_value, nil, class: 'field-input', maxlength: 10, id: nil) +
+                                  content_tag(:small, hint[1], class: 'ai-hint'), class: 'form-group pg-fg') if hint),
+               content_tag(:div, content_tag(:label, 'Por que está errado? Como decidir da próxima vez?', class: 'field-label') +
+                                 text_area_tag(:note, nil, rows: 5, class: 'field-input', required: true, id: nil,
+                                               placeholder: 'Ex.: Tailor Ballet é calça de alfaiataria em malha sintética: é parte de baixo, então 61046300.'), class: 'form-group pg-fg')
+             ].compact)
+           end
+         end +
+         content_tag(:div, content_tag(:button, 'Cancelar', type: 'button', class: 'btn btn-ghost', data: { close: 'drawer' }) +
+                           content_tag(:button, safe_join([content_tag(:i, '', class: 'fas fa-graduation-cap'), 'Ensinar']), type: 'submit', class: 'btn btn-primary'), class: 'drawer-foot')
+     end
+     content_tag(:script, content_tag(:div, '', class: 'backdrop', data: { close: 'drawer' }) + form, type: 'text/html', id: "ai-wrong-#{f.id}")
+   } %>
+
+<%= hc_page_header 'Correções do agente', 'O que a IA fez sozinha nos pedidos que não integravam. Avalie para ela aprender.', icon: 'fas fa-wand-magic-sparkles' do %>
+  <% if current_user.admin? %>
+    <%= link_to ai_agent_path, class: 'btn btn-secondary' do %><i class="fas fa-robot"></i>Regras e configurações<% end %>
+  <% end %>
+  <% if screen_can?(:fiscal_notes, :execute) %>
+    <%= button_to run_ai_fixes_path, method: :post, class: 'btn btn-export', disabled: !@configured || !@enabled,
+                  form: { style: 'display: inline', data: { hc_confirm: { title: 'Rodar a IA agora?', text: 'Ela confere os pedidos parados por NCM, CEP e nota rejeitada e corrige o que for seguro. Roda em segundo plano.', ok: 'Rodar', icon: 'fas fa-wand-magic-sparkles' }.to_json } } do %>
+      <i class="fas fa-wand-magic-sparkles"></i>Rodar agora
+    <% end %>
+  <% end %>
+<% end %>
+
+<% if !@configured %>
+  <div class="callout pg-banner is-warn"><i class="fas fa-triangle-exclamation"></i><div><strong>Chave da OpenAI não configurada.</strong> A IA só corrige depois que a variável <code>OPENAI_API_KEY</code> for configurada no servidor.</div></div>
+<% elsif !@enabled %>
+  <div class="callout pg-banner is-warn"><i class="fas fa-power-off"></i><div><strong>IA desligada.</strong> A variável <code>AI_DOCTOR</code> está em <code>off</code> no servidor.</div></div>
+<% else %>
+  <div class="callout pg-banner is-info"><i class="fas fa-circle-info"></i><div><strong>Como funciona.</strong> Produto sem NCM: copia de outro tamanho do mesmo modelo ou a IA escolhe entre os NCMs que a Chase usa, e a nota sai na hora. CEP inexistente: a IA escolhe o CEP certo da rua no ViaCEP e a próxima rodada cria o pedido no Correios. Nota rejeitada: a IA diagnostica e corrige o dado. Os administradores avaliam cada correção com Certo ou Errado: a avaliação vira regra aprendida do agente.</div></div>
+<% end %>
+
+<div class="pg-blocks">
+  <%= hc_pg_kpis(table) %>
+  <%= hc_pg_table(table, title: 'O que a IA fez', icon: 'fas fa-list-check', meta: 'Clique numa linha para ver o motivo e o antes e depois de cada campo.',
+        empty: { title: 'Nenhuma correção ainda', text: 'Quando um pedido parar por NCM, CEP ou nota rejeitada, a IA age e o registro aparece aqui.' },
+        detail: { title: ->(r) { r[:assunto] }, note: 'Tudo que a IA grava fica registrado aqui, com o motivo.' },
+        actions: ->(r) {
+          f = r[:record]
+          next ''.html_safe unless current_user.admin? && f.status != 'falhou' && f.feedback.nil?
+
+          safe_join([
+            hc_row_action('fas fa-thumbs-up', 'Certo: a IA acertou', feedback_ai_fix_path(f, keep.merge(verdict: 'certo')), method: :post),
+            content_tag(:button, content_tag(:i, '', class: 'fas fa-thumbs-down'), type: 'button', class: 'action-btn action-btn--danger',
+                        data: { pg_detail: "ai-wrong-#{f.id}", tip: 'Errado: ensinar o certo' }, 'aria-label': 'Errado'),
+            wrong_form.call(r)
+          ])
+        }) %>
+</div>

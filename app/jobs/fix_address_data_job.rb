@@ -1,6 +1,7 @@
 # Procura pedidos travados na criação do Correios por falta de bairro ou número
 # ("bairro não presente", "numero não presente") e completa o endereço com APIs públicas de CEP
 # (AddressDataFixer). A correção fica salva no Honey; a próxima rodada da criação já usa o endereço novo.
+# Depois, os pedidos recusados por CEP inexistente passam pela IA (Ai::AddressFixer).
 #
 # Roda sozinho ao fim de cada rodada da criação (B2C e B2B) e também pode ser chamado à mão:
 #   FixAddressDataJob.perform_now            # todos os pendentes
@@ -16,6 +17,8 @@ class FixAddressDataJob < ActiveJob::Base
 
   def perform(tiny_order_id = nil)
     pending(tiny_order_id).each { |attempt| fix(attempt) }
+    # CEP que não existe nos Correios: a IA escolhe o CEP certo da rua (Ai::AddressFixer).
+    Ai::AddressFixer.run_pending if tiny_order_id.nil?
   end
 
   # Último erro de cada pedido que ainda não foi criado e ainda não tem bairro/número corrigido.
