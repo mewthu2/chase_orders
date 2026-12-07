@@ -17,6 +17,10 @@ class AiFix < ApplicationRecord
   belongs_to :record, polymorphic: true, optional: true
   belongs_to :feedback_user, class_name: 'User', optional: true
   has_many :ai_rules, dependent: :nullify
+  has_many :ai_alerts, dependent: :delete_all
+
+  # O que o agente não conseguiu resolver vira aviso na hora para quem acompanha (AiAlert, por WebSocket).
+  after_create_commit -> { AiAlert.deliver!(self) }, if: -> { AiAlert::ALERT_STATUSES.include?(status) }
 
   validates :kind, inclusion: { in: KINDS.keys }
   validates :status, inclusion: { in: STATUSES.keys }

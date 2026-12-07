@@ -1,0 +1,11 @@
+<%# Aviso que chega pelo WebSocket: fica até a pessoa fechar ou abrir o caso. %>
+<% fix = alert.ai_fix %>
+<div class="toast toast--warning alert alert-warning is-sticky ai-live-toast" role="alert" data-ai-alert-toast>
+  <span class="t-ic"><i class="fas fa-robot"></i></span>
+  <div class="t-body">
+    <b><%= fix.status == 'falhou' ? 'O agente falhou' : 'O agente precisa de você' %> · <%= AiFix::KINDS.dig(fix.kind, 0) %></b>
+    <span><%= fix.subject %>: <%= fix.summary.to_s.truncate(160) %></span>
+    <%= link_to 'Ver o caso', Rails.application.routes.url_helpers.ai_radar_path, class: 'ai-toast-link' %>
+  </div>
+  <button type="button" class="icon-btn close-x" data-toast-close aria-label="Fechar"><i class="fas fa-times"></i></button>
+</div>

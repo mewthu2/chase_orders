@@ -11,12 +11,14 @@ class AiAgentsController < ApplicationController
     @configured = Ai::OpenAi.configured?
     @stats = AiFix.where('created_at > ?', 30.days.ago).group(:status).count
     @feedback = AiFix.where.not(feedback: nil).group(:feedback).count
+    @users = User.active.includes(:profiles).order(:name).to_a
   end
 
   def update
     setting = AiAgentSetting.current
     attrs = params.require(:ai_agent_setting).permit(:enabled, :ncm_enabled, :address_enabled, :note_enabled, :min_confidence, :model, :instructions)
     attrs[:min_confidence] = attrs[:min_confidence].to_s.tr(',', '.').to_f / 100 if attrs.key?(:min_confidence)
+    attrs[:alert_user_ids] = Array(params.dig(:ai_agent_setting, :alert_user_ids)).map(&:to_i).reject(&:zero?).uniq if params.dig(:ai_agent_setting, :alert_user_ids)
     if setting.update(attrs)
       redirect_to ai_agent_path, notice: 'Configuração do agente salva. Vale a partir do próximo caso.'
     else

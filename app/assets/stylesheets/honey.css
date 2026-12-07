@@ -3036,3 +3036,45 @@ tr.is-row-link { cursor: pointer; }
 .ai-tab.is-active { color: #fff; background: linear-gradient(135deg, var(--purple), var(--brand-400)); box-shadow: 0 4px 14px rgba(163, 113, 247, .3); }
 .ai-tabs-back { color: var(--text-3); border-right: 1px solid var(--border); border-radius: 9px 0 0 9px; margin-right: 4px; }
 @media (prefers-reduced-motion: reduce) { .ai-agent-card { animation: none; } }
+
+/* ===== Avisos do agente (sino no topo + toast ao vivo) ===== */
+.ai-bell { position: relative; }
+.ai-bell-btn { position: relative; }
+.ai-bell-btn > .fa-bell { transform-origin: 50% 0; }
+.ai-bell-count { position: absolute; top: -3px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; display: grid; place-items: center;
+  font: 700 10.5px/1 var(--font); color: #fff; background: var(--red, #f85149); box-shadow: 0 0 0 2px var(--bg); animation: ai-pop .35s var(--spring); }
+.ai-bell-btn:has(.ai-bell-count:not([hidden])) > .fa-bell { animation: ai-ring 1.2s var(--ease) 2; }
+@keyframes ai-pop { from { transform: scale(.3); } to { transform: none; } }
+@keyframes ai-ring { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(14deg); } 30% { transform: rotate(-12deg); } 45% { transform: rotate(8deg); } 60% { transform: rotate(-5deg); } 75% { transform: rotate(2deg); } }
+.ai-bell-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; width: min(380px, 92vw); border-radius: 14px; overflow: hidden;
+  background: var(--surface); border: 1px solid var(--border-2); box-shadow: 0 18px 40px rgba(0, 0, 0, .45); animation: ai-rise .2s var(--ease-out); }
+.ai-bell-head { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-bottom: 1px solid var(--border);
+  background: linear-gradient(110deg, rgba(163, 113, 247, .14), transparent); }
+.ai-bell-head b { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.ai-bell-head b i { color: var(--purple); }
+.ai-bell-head small { color: var(--text-3); font-size: 12px; }
+.ai-alert-list { max-height: 360px; overflow: auto; }
+.ai-alert-item { display: flex; gap: 10px; padding: 10px 14px; text-decoration: none; color: var(--text); border-bottom: 1px solid var(--border);
+  transition: background-color var(--t) var(--ease); animation: ai-rise .3s var(--ease-out); }
+.ai-alert-item:hover { background: var(--surface-2); text-decoration: none; }
+.ai-alert-item.is-unread { background: rgba(163, 113, 247, .07); }
+.ai-alert-ic { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; flex: none; font-size: 12px;
+  background: var(--yellow-bg); color: var(--yellow); }
+.ai-alert-ic.is-falhou { background: var(--red-bg, rgba(248, 81, 73, .13)); color: var(--red, #f85149); }
+.ai-alert-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ai-alert-txt b { font-size: 13px; }
+.ai-alert-txt small { color: var(--text-2); font-size: 12px; line-height: 1.4; }
+.ai-alert-txt em { color: var(--text-3); font-size: 11px; font-style: normal; }
+.ai-alert-empty { display: flex; align-items: center; gap: 8px; justify-content: center; padding: 22px 14px; color: var(--text-3); font-size: 13px; }
+.ai-bell-foot { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; font-size: 12.5px; font-weight: 600; color: var(--brand-400); text-decoration: none; }
+.ai-bell-foot:hover { background: var(--surface-2); text-decoration: none; }
+.ai-live-toast .t-ic { background: linear-gradient(135deg, var(--purple), var(--brand-400)); color: #fff; }
+.ai-toast-link { display: inline-block; margin-top: 4px; font-weight: 600; color: var(--brand-400); }
+.ai-recipients { display: flex; flex-direction: column; gap: 8px; padding-top: 6px; border-top: 1px solid var(--border); }
+.ai-recipients-head { display: flex; flex-direction: column; gap: 2px; }
+.ai-recipients-head b { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.ai-recipients-head b i { color: var(--purple); }
+.ai-recipients-head small { color: var(--text-3); font-size: 12px; }
+.ai-pick .fa-crown { color: var(--yellow); font-size: 10px; margin-left: 4px; }
+@media (prefers-reduced-motion: reduce) { .ai-bell-count, .ai-bell-btn > .fa-bell, .ai-bell-pop, .ai-alert-item { animation: none !important; } }
+.ai-bell-count[hidden], .ai-alert-empty[hidden] { display: none; }

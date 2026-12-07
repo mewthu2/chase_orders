@@ -129,5 +129,35 @@ class AiAgentScreensTest < ActionDispatch::IntegrationTest
       assert_select ".ai-tab.is-active[href='#{path}']"
     end
   end
+
+  test 'sino no topo assina o WebSocket, lista os avisos e abrir marca como lido' do
+    AiFix.create!(kind: 'nota_fiscal', status: 'falhou', subject: 'NF-e 10/1', summary: 'OpenAI fora do ar.')
+    sign_in @admin
+
+    get root_path
+    assert_select '.ai-bell turbo-cable-stream-source'
+    assert_select '#aiAlertCount', text: '1'
+    assert_select '#aiAlertList .ai-alert-item.is-unread', text: /NF-e 10\/1/
+
+    post read_ai_alerts_path
+    assert_response :no_content
+    assert_equal 0, AiAlert.unread_count_for(@admin)
+  end
+
+  test 'quem não recebe avisos não vê o sino; a configuração escolhe quem recebe' do
+    user = User.create!(name: 'Comum', email: 'comum_sino@example.com', password: 'password123')
+    user.profiles << Profile.create!(name: 'Comum sino', screen_keys: ['stock_corrections'])
+    sign_in user
+    get stock_corrections_path
+    assert_select '.ai-bell', count: 0
+
+    sign_in @admin
+    patch ai_agent_path, params: { ai_agent_setting: { enabled: '1', alert_user_ids: ['', user.id.to_s] } }
+    assert_equal [user.id], AiAgentSetting.current.alert_user_ids
+
+    sign_in user
+    get stock_corrections_path
+    assert_select '.ai-bell'
+  end
 end
 

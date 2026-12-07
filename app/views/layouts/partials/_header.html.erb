@@ -29,6 +29,7 @@
       <button type="button" class="font-scale-btn font-scale-btn--up" data-delta="10" aria-label="Aumentar fonte">A<sup>+</sup></button>
     </div>
     <%= render 'layouts/partials/impersonation_switcher' if true_user.super_admin? %>
+    <% if ai_alert_bell? %><%= render 'ai_alerts/bell' %><% end %>
     <span class="vsep hide-sm"></span>
 
     <div class="user-menu">
