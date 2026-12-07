@@ -1,0 +1,37 @@
+# O que a IA de correção fez num pedido, produto ou nota parado. Ver Ai::Doctor.
+class AiFix < ApplicationRecord
+  KINDS = {
+    'ncm' => ['NCM do produto', 'purple', 'fas fa-barcode'],
+    'endereco' => ['Endereço de entrega', 'blue', 'fas fa-map-location-dot'],
+    'nota_fiscal' => ['Nota fiscal rejeitada', 'orange', 'fas fa-file-invoice']
+  }.freeze
+  STATUSES = {
+    'aplicada' => ['Corrigido', 'green', 'A IA gravou a correção; a próxima rodada da rotina usa o dado novo.'],
+    'sem_alteracao' => ['Não corrigiu', 'yellow', 'A IA analisou e não achou uma correção segura: precisa de alguém.'],
+    'falhou' => ['Falhou', 'red', 'A análise não terminou (OpenAI fora do ar, chave inválida ou erro interno).']
+  }.freeze
+  SOURCES = { 'modelo_irmao' => 'Outro tamanho do mesmo modelo', 'ia' => 'IA (OpenAI)', 'sefaz' => 'Consulta à SEFAZ' }.freeze
+
+  FEEDBACKS = { 'certo' => ['Certo', 'green'], 'errado' => ['Errado', 'red'] }.freeze
+
+  belongs_to :record, polymorphic: true, optional: true
+  belongs_to :feedback_user, class_name: 'User', optional: true
+  has_many :ai_rules, dependent: :nullify
+
+  validates :kind, inclusion: { in: KINDS.keys }
+  validates :status, inclusion: { in: STATUSES.keys }
+  validates :subject, presence: true
+
+  scope :recent, -> { order(id: :desc) }
+
+  def self.log!(**attrs)
+    attrs[:summary] = attrs[:summary].to_s.first(4_000) if attrs[:summary]
+    attrs[:reasoning] = attrs[:reasoning].to_s.first(4_000) if attrs[:reasoning]
+    create!(attrs)
+  rescue StandardError => e
+    Rails.logger.error("[AiFix] não gravou o registro: #{e.class} #{e.message}")
+    nil
+  end
+
+  def applied? = status == 'aplicada'
+end

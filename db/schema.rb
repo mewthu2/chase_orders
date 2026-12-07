@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_26_190000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_160000) do
   create_table "active_storage_attachments", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -55,6 +55,56 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_190000) do
     t.datetime "tiny_fixed_at"
     t.index ["awaiting_tiny_fix_at"], name: "index_address_corrections_on_awaiting_tiny_fix_at"
     t.index ["tiny_order_id"], name: "index_address_corrections_on_tiny_order_id", unique: true
+  end
+
+  create_table "ai_agent_settings", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.boolean "enabled", default: true, null: false
+    t.boolean "ncm_enabled", default: true, null: false
+    t.boolean "address_enabled", default: true, null: false
+    t.boolean "note_enabled", default: true, null: false
+    t.decimal "min_confidence", precision: 4, scale: 3, default: "0.0", null: false
+    t.string "model"
+    t.text "instructions"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+  end
+
+  create_table "ai_fixes", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.string "kind", null: false
+    t.string "status", null: false
+    t.string "subject", null: false
+    t.string "record_type"
+    t.bigint "record_id"
+    t.string "source"
+    t.text "summary"
+    t.text "reasoning"
+    t.decimal "confidence", precision: 4, scale: 3
+    t.json "field_changes"
+    t.json "payload"
+    t.string "model"
+    t.string "feedback"
+    t.text "feedback_note"
+    t.bigint "feedback_user_id"
+    t.datetime "feedback_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_at"], name: "index_ai_fixes_on_created_at"
+    t.index ["kind", "created_at"], name: "index_ai_fixes_on_kind_and_created_at"
+    t.index ["record_type", "record_id"], name: "index_ai_fixes_on_record_type_and_record_id"
+  end
+
+  create_table "ai_rules", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.string "title", null: false
+    t.text "body", null: false
+    t.string "areas", default: "geral", null: false
+    t.string "source", default: "equipe", null: false
+    t.boolean "active", default: true, null: false
+    t.integer "position", default: 0, null: false
+    t.bigint "ai_fix_id"
+    t.bigint "user_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["active", "position"], name: "index_ai_rules_on_active_and_position"
   end
 
   create_table "api_users", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|

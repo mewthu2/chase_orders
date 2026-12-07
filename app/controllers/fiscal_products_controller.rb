@@ -40,7 +40,10 @@ class FiscalProductsController < ApplicationController
 
   def update
     product = Product.find(params[:id])
+    before_ncm = product.ncm
     if product.update(fiscal_params)
+      # NCM que a IA tinha gravado e alguém trocou: o agente aprende com a troca.
+      Ai::Learning.ncm_changed_by_hand!(product, before: before_ncm, user: current_user)
       redirect_to fiscal_products_path(index_filters), notice: "Dados fiscais de #{product.sku} atualizados."
     else
       redirect_to fiscal_products_path(index_filters), alert: "#{product.sku}: #{product.errors.full_messages.to_sentence}"

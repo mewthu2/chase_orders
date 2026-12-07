@@ -9,6 +9,7 @@ module Nfe
   # máximo uma nota ativa por ambiente, cada uma com a numeração do seu ambiente.
   class TransferGenerator
     class Error < StandardError; end
+    include NcmAutofill
 
     def self.call(**args)
       new(**args).call
@@ -28,7 +29,7 @@ module Nfe
     def call
       ensure_can_issue!
       recipient = build_recipient
-      items = build_items(recipient)
+      items = build_items_with_ncm_autofill { build_items(recipient) }
       raise Error, "Dados fiscais ausentes: #{missing.to_sentence}." if missing.any?
 
       ActiveRecord::Base.transaction do

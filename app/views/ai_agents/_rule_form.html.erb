@@ -1,0 +1,22 @@
+<%= form_with model: rule, url: url, method: method, local: true, scope: :ai_rule, class: 'ai-rule-form' do |f| %>
+  <div class="pg-fields">
+    <div class="form-group pg-fg ai-wide">
+      <label class="field-label">Título</label>
+      <%= f.text_field :title, class: 'field-input', required: true, placeholder: 'Ex.: Coleção Micro Chip é de poliamida' %>
+    </div>
+    <div class="form-group pg-fg ai-wide">
+      <label class="field-label">Quando vale</label>
+      <div class="ai-area-picks">
+        <% AiRule::AREAS.each do |key, label| %>
+          <label class="ai-pick"><%= check_box_tag 'ai_rule[area_list][]', key, rule.area_list.include?(key), id: nil %><span><%= label %></span></label>
+        <% end %>
+      </div>
+    </div>
+    <div class="form-group pg-fg ai-wide">
+      <label class="field-label">Regra</label>
+      <%= f.text_area :body, rows: [rule.body.to_s.lines.size + 1, 4].max.clamp(4, 18), class: 'field-input ai-mono', required: true,
+                      placeholder: "Ex.: Todo produto com \"Micro Chip\" no nome é de poliamida com elastano: tops → `61143000`, leggings e shorts → `61046300`." %>
+    </div>
+  </div>
+  <div class="ai-actions"><button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-floppy-disk"></i><%= rule.persisted? ? 'Salvar regra' : 'Criar regra' %></button></div>
+<% end %>

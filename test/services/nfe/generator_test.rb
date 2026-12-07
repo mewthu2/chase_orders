@@ -386,4 +386,15 @@ class Nfe::GeneratorTest < ActiveSupport::TestCase
     assert_equal 'CHASE BRASIL COMERCIO DE ARTIGOS ESPORTIVOS LTDA - Lagoa', gen.send(:location_recipient_name, @location)
   end
 
+  test 'item sem NCM é completado pelo NCM de outro tamanho do mesmo modelo e a nota sai' do
+    Product.create!(sku: 'LEG-9-M', shopify_product_name: 'Legging', ncm: '61046300')
+    Product.create!(sku: 'LEG-9-P', shopify_product_name: 'Legging')
+    order = build_order(items: [['SKU-1', 1, 10, 0], ['LEG-9-P', 1, 20, 0]])
+
+    note = generate(order, @company)
+
+    assert_equal '61046300', Product.find_by(sku: 'LEG-9-P').ncm
+    ncms = Nokogiri::XML(note.xml.download).xpath('//n:det/n:prod/n:NCM', NS).map(&:text)
+    assert_equal %w[61091000 61046300], ncms
+  end
 end

@@ -4,6 +4,7 @@ module Nfe
   # Não transmite à SEFAZ: a nota fica "assinada".
   class Generator
     class Error < StandardError; end
+    include NcmAutofill
 
     def self.call(order:, company:, nature:, environment: nil, role: nil)
       new(order: order, company: company, nature: nature, environment: environment, role: role).call
@@ -44,7 +45,7 @@ module Nfe
     def call
       ensure_can_issue!
       recipient = build_recipient
-      items = build_items(recipient)
+      items = build_items_with_ncm_autofill { build_items(recipient) }
       raise Error, "Dados fiscais ausentes: #{missing.to_sentence}." if missing.any?
 
       ActiveRecord::Base.transaction do
