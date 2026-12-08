@@ -94,10 +94,10 @@
     <% end %>
   </div>
 
-  <section class="panel pg-card ai-feed">
+  <section class="panel pg-card ai-feed" id="historico">
     <header class="ai-lane-head">
       <span class="ai-ic"><i class="fas fa-wave-square"></i></span>
-      <div><b>O que o agente acabou de fazer</b><small>As 20 ações mais recentes. Os administradores avaliam na aba Correções.</small></div>
+      <div><b>O que o agente acabou de fazer</b><small><%= @feed.total_entries %> ações, das mais recentes. Os administradores avaliam na aba Correções.</small></div>
     </header>
     <% if @feed.empty? %>
       <div class="ai-lane-empty"><i class="fas fa-seedling"></i>Ainda sem ações. Quando um pedido parar, o agente aparece aqui.</div>
@@ -114,6 +114,12 @@
           </li>
         <% end %>
       </ol>
+      <% if @feed.total_pages > 1 %>
+        <nav class="ai-feed-pages"><small>Mostrando <%= @feed.offset + 1 %>–<%= @feed.offset + @feed.size %> de <%= @feed.total_entries %></small><%= will_paginate @feed, params: { anchor: 'historico' }, list_classes: %w[pagination pagination-sm mb-0],
+                                                   inner_window: 1, outer_window: 0, previous_label: content_tag(:i, '', class: 'fas fa-chevron-left'),
+                                                   next_label: content_tag(:i, '', class: 'fas fa-chevron-right'),
+                                                   renderer: WillPaginate::ActionView::BootstrapLinkRenderer %></nav>
+      <% end %>
     <% end %>
   </section>
 </div>

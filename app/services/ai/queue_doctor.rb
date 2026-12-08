@@ -155,6 +155,8 @@ module Ai
 
     # Regra: endereço incompleto se completa pelo CEP (o mesmo que a rotina faz na criação no Correios).
     def address!(c)
+      return note_address!(c) if c.note?
+
       address = tiny_address(c)
       return log!(c, 'sem_alteracao', "Não consegui ler o endereço do #{c.ref} no Tiny. Erro na fila: #{c.text}") unless address
 
@@ -169,16 +171,49 @@ module Ai
                                         "#{address[:cep]}. Erro: #{c.text}")
       end
 
-      text = filled.map { |k, v| "#{k} \"#{v}\"" }.join(', ')
-      if c.note?
-        # A nota já existe no Tiny e a API dele não altera nota: o dado certo fica pronto e alguém digita lá.
-        log!(c, 'sem_alteracao', "#{c.label}: o Tiny recusou a nota do #{c.ref} por endereço incompleto. Pelo CEP, o certo é #{text}. " \
-                                 'A API do Tiny não altera nota: corrija a nota no Tiny e clique em "Já corrigi no Tiny".',
-             changes:, record: correction)
-      else
-        log!(c, 'aplicada', "#{c.label}: completei o endereço do #{c.ref} pelo CEP (#{text}). A próxima rodada já usa o endereço novo.",
-             changes:, record: correction)
+      log!(c, 'aplicada', "#{c.label}: completei o endereço do #{c.ref} pelo CEP (#{filled.map { |k, v| "#{k} \"#{v}\"" }.join(', ')}). " \
+                          'A próxima rodada já usa o endereço novo.', changes:, record: correction)
+    end
+
+    # Nota recusada por endereço incompleto: a nota usa o endereço do CLIENTE (destinatário), que no Tiny pode
+    # estar vazio mesmo com o endereço de entrega completo. O que falta no cliente vem da entrega do mesmo pedido;
+    # o resto, pelo CEP. A nota já existe no Tiny e a API dele não altera nota: o dado certo fica pronto e alguém
+    # digita lá.
+    def note_address!(c)
+      pedido = tiny_order(c)
+      client = address_of(pedido&.dig(:cliente))
+      delivery = address_of(pedido&.dig(:endereco_entrega))
+      base = client || delivery
+      return log!(c, 'sem_alteracao', "Não consegui ler o endereço do #{c.ref} no Tiny. Erro na fila: #{c.text}") unless base
+
+      found = {}
+      sources = []
+      if client && delivery
+        %i[bairro numero].each do |field|
+          next unless client[field].blank? && delivery[field].present?
+
+          found[field] = delivery[field]
+          sources << "#{field} pelo endereço de entrega"
+        end
       end
+      result = AddressDataFixer.new(base.merge(found)).call
+      result.changes.slice(:bairro, :numero).each { |field, value| found[field] ||= value }
+      sources.concat(result.sources)
+
+      if found.empty?
+        return log!(c, 'sem_alteracao', "#{c.label}: o endereço do #{c.ref} está incompleto e não achei bairro/número pelo CEP " \
+                                        "#{base[:cep]} nem no endereço de entrega. Erro: #{c.text}")
+      end
+
+      # A correção segura a emissão e mostra o que digitar com o botão "Já corrigi no Tiny" (InvoiceEmissionAddressHold).
+      correction = AddressCorrection.find_or_initialize_by(tiny_order_id: c.tiny_order_id.to_s)
+      found.each { |field, value| correction[field] = value if correction[field].blank? }
+      correction.save! if correction.changed?
+      text = found.map { |k, v| "#{k} \"#{v}\"" }.join(', ')
+      changes = found.map { |k, v| { campo: k.to_s, antes: base[k].presence, depois: v } }
+      log!(c, 'sem_alteracao', "#{c.label}: o Tiny recusou a nota do #{c.ref} porque o endereço do cliente está incompleto: " \
+                               "o certo é #{text} (#{sources.join('; ')}). A API do Tiny não altera nota: corrija o cliente na nota " \
+                               'no Tiny e clique em "Já corrigi no Tiny".', changes:, record: correction)
     end
 
     def decide!(c)
@@ -225,9 +260,14 @@ module Ai
     end
 
     def tiny_address(c)
-      pedido = Tiny::Orders.obtain_order(ENV.fetch(c.token), c.tiny_order_id)&.dig(:pedido)
-      address = pedido && (pedido[:endereco_entrega].presence || pedido[:cliente])
-      address.presence && address.to_h.symbolize_keys.slice(:endereco, :numero, :complemento, :bairro, :cep, :cidade, :uf)
+      pedido = tiny_order(c)
+      pedido && (address_of(pedido[:endereco_entrega]) || address_of(pedido[:cliente]))
+    end
+
+    def tiny_order(c) = Tiny::Orders.obtain_order(ENV.fetch(c.token), c.tiny_order_id)&.dig(:pedido)
+
+    def address_of(data)
+      data.presence && data.to_h.symbolize_keys.slice(:endereco, :numero, :complemento, :bairro, :cep, :cidade, :uf)
     end
 
     # "O que já deu certo": quantos pedidos com o mesmo erro, nesta fila, passaram depois.
@@ -235,7 +275,7 @@ module Ai
       pattern = self.class.normalize(c.text)
       rows = Attempt.where(kinds: c.kind, status: %i[error fail]).where('created_at > ?', HISTORY.ago).order(id: :desc).limit(5_000)
                     .pluck(:order_correios_id, :tiny_order_id, :b2b_order_id, :message, :error)
-      keys = rows.select { |r| self.class.normalize(r[3].presence || r[4]) == pattern }.map { |r| (r[0].presence || r[1] || r[2]).to_s }.uniq - [c.key.to_s]
+      keys = rows.select { |r| self.class.normalize(r[3].presence || r[4]) == pattern }.map { |r| r[0].presence || r[1] || r[2] }.uniq - [c.key]
       passed = keys.empty? ? 0 : done_keys(c.kind, keys).count { |k| keys.include?(k) }
       fixes = AiFix.where(kind: 'fila', status: 'aplicada').where('summary LIKE ?', "%#{c.label}%").order(id: :desc).limit(5).pluck(:summary)
       { pedidos_com_o_mesmo_erro: keys.size, passaram_depois: passed, correcoes_que_deram_certo: fixes }
