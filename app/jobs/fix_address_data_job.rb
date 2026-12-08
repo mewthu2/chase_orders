@@ -7,7 +7,9 @@
 #   FixAddressDataJob.perform_now            # todos os pendentes
 #   FixAddressDataJob.perform_now(920697217) # um pedido
 class FixAddressDataJob < ActiveJob::Base
-  queue_as :default
+  # Fila da criação no Correios (B2C), logo depois da rodada: a default roda um job por vez e chegou a
+  # acumular estas varreduras por horas atrás de rotinas longas.
+  queue_as :correios_b2c
 
   KINDS = {
     'create_correios_order' => 'TOKEN_TINY3_PRODUCTION'
@@ -18,7 +20,12 @@ class FixAddressDataJob < ActiveJob::Base
   def perform(tiny_order_id = nil)
     pending(tiny_order_id).each { |attempt| fix(attempt) }
     # CEP que não existe nos Correios: a IA escolhe o CEP certo da rua (Ai::AddressFixer).
-    Ai::AddressFixer.run_pending if tiny_order_id.nil?
+    return unless tiny_order_id.nil?
+
+    Ai::AddressFixer.run_pending
+    # Conversas do agente com os clientes: mensagem que não saiu, pedido que chegou ao rastreio (avisa o
+    # cliente), etapa travada. Sem isso só rodariam no botão "Rodar agora".
+    Ai::CustomerContact.sweep! if AiAgentSetting.current.enabled
   end
 
   # Último erro de cada pedido que ainda não foi criado e ainda não tem bairro/número corrigido.
