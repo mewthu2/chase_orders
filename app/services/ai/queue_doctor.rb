@@ -35,6 +35,9 @@ module Ai
     MIN_AGE = 30.minutes
     RETRY_AFTER = 6.hours  # o mesmo caso não volta para a IA antes disso
     HISTORY = 30.days
+    # Chave do pedido na fila, igual a order_key (order_correios_id, senão tiny_order_id, senão b2b_order_id).
+    KEY_SQL = 'COALESCE(attempts.order_correios_id, attempts.tiny_order_id, attempts.b2b_order_id)'.freeze
+    COLUMNS = %i[id kinds status error message order_correios_id tiny_order_id b2b_order_id created_at].freeze
 
     Case = Struct.new(:kind, :key, :tiny_order_id, :b2b_order_id, :text, :tries, :since, keyword_init: true) do
       def label = QUEUES.dig(kind, 0)
@@ -90,13 +93,25 @@ module Ai
     def stuck(now = Time.current, skip_tried: true)
       tried = AiFix.where(kind: 'fila').where('created_at > ?', RETRY_AFTER.ago).pluck(:subject).to_set
       QUEUES.keys.flat_map do |kind|
-        rows = Attempt.where(kinds: kind).where('created_at > ?', LOOKBACK.ago).order(:id)
-                      .select(:id, :kinds, :status, :error, :message, :order_correios_id, :tiny_order_id, :b2b_order_id, :created_at).to_a
-        by_order = rows.group_by { |a| order_key(a) }.except(nil)
-        done = done_keys(kind, by_order.keys)
-        by_order.filter_map do |key, list|
+        # A fila do XML acumula dezenas de milhares de tentativas em poucos dias (a espera dos Correios repete a
+        # cada rodada): o banco acha a última de cada pedido e só os candidatos (último passo com erro) vêm inteiros.
+        recent = Attempt.where(kinds: kind).where('created_at > ?', LOOKBACK.ago)
+        last_ids = recent.where("#{KEY_SQL} IS NOT NULL").group(Arel.sql(KEY_SQL)).maximum(:id).values
+        lasts = Attempt.where(id: last_ids, status: %w[error fail]).select(*COLUMNS).to_a.select do |a|
+          text = (a.message.presence || a.error).to_s
+          text.present? && !self.class.waiting?(text) && OTHERS.none? { |re| text.match?(re) }
+        end
+        next [] if lasts.empty?
+
+        keys = lasts.map { |a| order_key(a) }
+        done = done_keys(kind, keys)
+        keys -= done.to_a
+        next [] if keys.empty?
+
+        rows = recent.where("#{KEY_SQL} IN (?)", keys).order(:id).select(*COLUMNS).to_a
+        rows.group_by { |a| order_key(a) }.slice(*keys).filter_map do |key, list|
           last = list.last
-          next if done.include?(key) || !%w[error fail].include?(last.status)
+          next unless %w[error fail].include?(last.status)
 
           text = (last.message.presence || last.error).to_s
           next if text.blank? || self.class.waiting?(text) || OTHERS.any? { |re| text.match?(re) }
@@ -127,11 +142,15 @@ module Ai
 
     def order_key(a) = a.order_correios_id.presence || a.tiny_order_id || a.b2b_order_id
 
+    # Pedidos (entre os candidatos) que já passaram nessa fila alguma vez.
     def done_keys(kind, keys)
-      ids = keys.map(&:to_s)
-      Attempt.where(kinds: kind, status: :success)
-             .where('order_correios_id IN (:ids) OR tiny_order_id IN (:ids) OR b2b_order_id IN (:ids)', ids: ids.presence || [''])
-             .pluck(:order_correios_id, :tiny_order_id, :b2b_order_id).flatten.compact.map(&:to_s).to_set
+      return Set.new if keys.empty?
+
+      # Uma consulta por coluna (cada uma no seu índice): com OR o MySQL varria todos os sucessos da fila.
+      success = Attempt.where(kinds: kind, status: :success)
+      %i[order_correios_id tiny_order_id b2b_order_id].flat_map do |col|
+        success.where(col => keys).pluck(:order_correios_id, :tiny_order_id, :b2b_order_id)
+      end.flatten.compact.to_set & keys.to_set
     end
 
     # Regra: endereço incompleto se completa pelo CEP (o mesmo que a rotina faz na criação no Correios).
