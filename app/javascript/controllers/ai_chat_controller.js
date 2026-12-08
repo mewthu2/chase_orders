@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Chat com o Agente de Completude de Pedidos (ADM › Agentes): envia a pergunta, mostra o "digitando…" e
-// troca pela resposta que o servidor devolve já em HTML.
+// Chat com um agente (no card dele em Geral › Agentes): envia a pergunta, mostra o "digitando…" enquanto o job
+// consulta e responde, e coloca a resposta, que o servidor devolve já em HTML.
 export default class extends Controller {
   static targets = ["log", "form", "input", "send"]
   static values = { url: String }
@@ -49,22 +49,40 @@ export default class extends Controller {
         body: JSON.stringify({ question })
       })
       const data = await response.json().catch(() => ({}))
+      if (!response.ok || !data.poll) throw new Error(data.error || "Não consegui enviar a pergunta.")
+
+      mine.insertAdjacentHTML("afterend", data.html)
+      mine.remove()
+      const html = await this.wait(data.poll)
       typing.remove()
-      if (response.ok && data.html) {
-        mine.remove()
-        this.logTarget.insertAdjacentHTML("beforeend", data.html)
+      if (html) {
+        this.logTarget.insertAdjacentHTML("beforeend", html)
       } else {
-        this.bubble("agent", data.error || "Não consegui responder agora. Tente de novo em instantes.")
+        this.bubble("agent", "Ainda estou consultando. A resposta aparece aqui quando você atualizar a página.")
       }
-    } catch (_) {
+    } catch (error) {
       typing.remove()
-      this.bubble("agent", "Sem conexão com o Honey. Tente de novo em instantes.")
+      this.bubble("agent", error.message || "Sem conexão com o Honey. Tente de novo em instantes.")
     } finally {
       this.busy = false
       this.sendTarget.disabled = false
       this.inputTarget.focus()
       this.scroll()
     }
+  }
+
+  // O job responde em segundo plano (consulta Tiny, Shopify, Correios): pergunta a cada 1,5s, por até 2 minutos.
+  async wait(url) {
+    const started = Date.now()
+    while (Date.now() - started < 120000) {
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+      try {
+        const response = await fetch(url, { headers: { "Accept": "application/json" } })
+        const data = await response.json()
+        if (data.done) return data.html
+      } catch (_) { /* tenta de novo */ }
+    }
+    return null
   }
 
   bubble(who, text) {
@@ -86,7 +104,7 @@ export default class extends Controller {
     const wrap = document.createElement("div")
     wrap.className = "ai-chat-msg is-agent is-typing"
     wrap.innerHTML = '<span class="ai-chat-ava"><i class="fas fa-robot"></i></span>' +
-      '<div class="ai-chat-bubble"><span class="ai-chat-dots"><i></i><i></i><i></i></span><small>olhando os pedidos…</small></div>'
+      '<div class="ai-chat-bubble"><span class="ai-chat-dots"><i></i><i></i><i></i></span><small>consultando Honey, Tiny, Shopify e Correios…</small></div>'
     this.logTarget.appendChild(wrap)
     this.scroll()
     return wrap

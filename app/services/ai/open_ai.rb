@@ -38,5 +38,28 @@ module Ai
     rescue JSON::ParserError
       raise Failure, 'A OpenAI devolveu uma resposta que não é JSON.'
     end
+
+    # Conversa com ferramentas (function calling): devolve a mensagem da IA ({'content', 'tool_calls'}).
+    def self.chat(messages:, tools: nil, timeout: 60, temperature: 0.2)
+      raise Failure, 'A chave da OpenAI (OPENAI_API_KEY) não está configurada no servidor.' unless configured?
+
+      body = { model: model, temperature: temperature, messages: messages }
+      body[:tools] = tools if tools.present?
+      response = Faraday.new(request: { timeout: timeout, open_timeout: 10 }).post(ENDPOINT) do |req|
+        req.headers['Authorization'] = "Bearer #{ENV.fetch('OPENAI_API_KEY')}"
+        req.headers['Content-Type'] = 'application/json'
+        req.body = body.to_json
+      end
+      unless response.success?
+        detail = (JSON.parse(response.body).dig('error', 'message') rescue nil)
+        raise Failure, "OpenAI respondeu #{response.status}#{": #{detail.to_s.truncate(160)}" if detail}"
+      end
+
+      JSON.parse(response.body).dig('choices', 0, 'message') || {}
+    rescue Faraday::Error => e
+      raise Failure, "Sem comunicação com a OpenAI (#{e.class.name.demodulize})."
+    rescue JSON::ParserError
+      raise Failure, 'A OpenAI devolveu uma resposta que não é JSON.'
+    end
   end
 end
