@@ -1,10 +1,8 @@
 <% content_for :title, "Agentes" %>
-<%= hc_page_header 'Agentes', 'Os agentes de IA do Honey: veja no que cada um está atuando, as regras que seguem e ensine regras novas', icon: 'fas fa-robot' %>
+<%= hc_page_header 'Agentes', 'Os agentes de IA do Honey: converse com cada um, veja no que está atuando e as regras que segue', icon: 'fas fa-robot' %>
 
 <% on = @setting.enabled && ENV['AI_DOCTOR'] != 'off' && @configured %>
 <div class="pg-blocks ai-hub">
-  <%= render 'ai_chats/panel', messages: @chat, on: on %>
-
   <% @agents.each_with_index do |agent, i| %>
     <% counts = @radar.cases.map(&:state).tally %>
     <article class="panel pg-card ai-agent-card" style="--i: <%= i %>">
@@ -16,6 +14,8 @@
         </div>
         <%= hc_status(on ? 'Ligado' : (@configured ? 'Desligado' : 'Sem chave da OpenAI'), on ? 'green' : 'gray') %>
       </div>
+
+      <%= render 'ai_chats/panel', agent: agent, messages: @chats[agent.key] %>
 
       <div class="ai-agent-card-stats">
         <%= link_to ai_radar_path, class: 'ai-stat' do %><b><%= @radar.cases.size %></b><span>casos parados que ele vigia</span><% end %>

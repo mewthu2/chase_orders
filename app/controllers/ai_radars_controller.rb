@@ -1,7 +1,7 @@
 # Agente em ação: onde o Agente de Completude de Pedidos está atuando agora (NCM, CEP, nota rejeitada) e o
 # que ele fez por último. A página se atualiza sozinha.
 class AiRadarsController < ApplicationController
-  guard_screen :fiscal_notes
+  guard_screen :agent_completude
 
   FEED_PER_PAGE = 8
 

@@ -154,11 +154,8 @@ module Ai
       decide!(c)
     end
 
-    private
-
-    def order_key(a) = a.order_correios_id.presence || a.tiny_order_id || a.b2b_order_id
-
-    # Pedidos (entre os candidatos) que já passaram nessa fila alguma vez.
+    # Pedidos (entre os candidatos) que já passaram nessa fila alguma vez. O erro pode ter sido gravado com o
+    # número do Tiny e o sucesso com o do Correios: a busca olha as três colunas.
     def done_keys(kind, keys)
       return Set.new if keys.empty?
 
@@ -168,6 +165,10 @@ module Ai
         success.where(col => keys).pluck(:order_correios_id, :tiny_order_id, :b2b_order_id)
       end.flatten.compact.to_set & keys.to_set
     end
+
+    private
+
+    def order_key(a) = a.order_correios_id.presence || a.tiny_order_id || a.b2b_order_id
 
     # Regra: endereço incompleto se completa pelo CEP (o mesmo que a rotina faz na criação no Correios).
     def address!(c)

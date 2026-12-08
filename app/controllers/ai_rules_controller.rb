@@ -1,6 +1,7 @@
 # Regras do Agente de Completude de Pedidos (só admin): criar, editar, ligar/desligar e excluir.
 class AiRulesController < ApplicationController
-  before_action :admin_only!
+  # Regras do agente: quem tem Editar no agente cria, muda e apaga.
+  guard_screen :agent_completude, actions: { create: :edit, update: :edit, destroy: :edit }
 
   def create
     rule = AiRule.new(rule_params.merge(source: 'equipe', user: current_user))

@@ -140,7 +140,7 @@
         detail: { title: ->(r) { r[:assunto] }, note: 'Tudo que a IA grava fica registrado aqui, com o motivo.' },
         actions: ->(r) {
           f = r[:record]
-          next ''.html_safe unless current_user.admin? && f.feedback.nil?
+          next ''.html_safe unless current_user.can?(:agent_completude, 'E') && f.feedback.nil?
 
           if %w[sem_alteracao falhou].include?(f.status)
             next safe_join([

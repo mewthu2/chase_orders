@@ -15,7 +15,7 @@ class Screen
   ACTION_LETTERS = ACTIONS.keys.freeze
 
   AREAS = {
-    'geral'     => { title: 'Geral',       icon: 'fas fa-compass',      color: '#3aa3ea', desc: 'O que todo mundo usa: chamados e atendimento.' },
+    'geral'     => { title: 'Geral',       icon: 'fas fa-compass',      color: '#3aa3ea', desc: 'O que todo mundo usa: chamados, atendimento e os agentes de IA.' },
     'loja'      => { title: 'Loja Física', icon: 'fas fa-store',        color: '#f0883e', desc: 'Estoque e cupons das lojas.' },
     'ecommerce' => { title: 'Ecommerce',   icon: 'fas fa-bag-shopping', color: '#b58cff', desc: 'Loja online: envios, clientes e cupons.' },
     'logistica' => { title: 'Logística',   icon: 'fas fa-truck-fast',   color: '#3fb950', desc: 'Envios do atacado, planejador e abastecimento.' },
@@ -65,6 +65,9 @@ class Screen
     carriers:               { label: 'Transportadoras',                       area: 'adm',       acts: 'VCED' },
     stock_reservation_priority: { label: 'Priorização de reserva de estoque', area: 'adm',       acts: 'VE' },
     logs:                   { label: 'Logs',                                  area: 'adm',       acts: 'V' },
+    # Um por agente de IA (Ai::Agents): Ver = Em ação, Correções, regras e o chat; Editar = avaliar, sugerir
+    # correção (ensinar) e mudar regras e configurações; Executar = "Rodar agora".
+    agent_completude:       { label: 'Agentes · Agente de Completude de Pedidos', area: 'geral', acts: 'VEX' },
     report_wholesale_sales: { label: 'Relatórios · Vendas Atacado',           area: 'adm',       acts: 'V' },
     report_wholesale_products: { label: 'Relatórios · Análise de produtos do atacado', area: 'adm', acts: 'V' }
   }.freeze
