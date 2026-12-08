@@ -156,6 +156,19 @@ class Ai::CustomerContactTest < ActiveSupport::TestCase
     assert_equal 'falhou', AiAlert.last.ai_fix.status
   end
 
+  test 'a equipe reenviou a pergunta pela tela de conversas: o agente não manda de novo e espera a resposta' do
+    contact = ask_and_send
+    contact.message.update!(state: 'failed', error_code: 'provider_http_400')
+    Ai::CustomerContact.sweep!
+    assert_equal 'aguardando_numero', contact.reload.status
+
+    contact.message.update!(state: 'delivered', error_code: nil) # reenviada à mão
+    travel 7.minutes
+    assert_no_difference(-> { Whatsapp::Message.count }) { assert_nil Ai::CustomerContact.pump! }
+    assert_equal ['enviado', nil], [contact.reload.status, contact.error]
+    assert_enqueued_with(job: AiCustomerReplyJob) { customer_says(contact, 'Oi, o CEP certo é 88140-000'); Ai::CustomerContact.reply_received(contact.conversation.messages.last) }
+  end
+
   test 'pedido sem telefone não manda nada e avisa a equipe' do
     admin!
     assert_difference(-> { AiAlert.count }, 1) { assert_equal 'sem_telefone', ask(fone: '').status }
