@@ -104,6 +104,32 @@ class Ai::LearningTest < ActiveSupport::TestCase
     assert_includes text, 'Endereço do pedido 920963834 corrigido'
   end
 
+  test 'sugestão de endereço sem CEP nem cidade: grava o bairro, ou só ensina quando nada muda' do
+    fix = AiFix.create!(kind: 'endereco', status: 'sem_alteracao', subject: 'Pedido Tiny 920963834', summary: 'A IA não corrigiu.')
+    text = Ai::Learning.suggest!(fix, user: @user, note: 'O bairro está no complemento.', values: { bairro: 'Residencial imperial', numero: '26' })
+    assert_includes text, 'bairro: Residencial imperial, numero: 26'
+    assert_equal %w[Residencial\ imperial 26], AddressCorrection.for('920963834').attributes.values_at('bairro', 'numero')
+    assert_equal 'superado', fix.reload.status # a correção da equipe resolve o caso
+
+    other = AiFix.create!(kind: 'endereco', status: 'sem_alteracao', subject: 'Pedido Tiny 920000001', summary: 'A IA não corrigiu.')
+    text = Ai::Learning.suggest!(other, user: @user, note: 'Já corrigi no Tiny.', values: {})
+    assert_includes text, 'Orientação registrada'
+    assert_nil AddressCorrection.for('920000001')
+  end
+
+  test 'registro mais novo do mesmo caso tira os anteriores do Não corrigiu e lê os avisos deles' do
+    admin = User.create!(name: 'Adm', email: 'adm_sup@example.com', password: 'password123')
+    admin.profiles << Profile.find(Profile::ADMIN)
+    old = AiFix.create!(kind: 'fila', status: 'sem_alteracao', subject: 'Emissão da nota (site) · pedido Tiny 1', summary: 'x')
+    assert_equal 1, AiAlert.unread.where(ai_fix: old).count
+    other = AiFix.create!(kind: 'fila', status: 'sem_alteracao', subject: 'Emissão da nota (site) · pedido Tiny 2', summary: 'x')
+
+    newer = AiFix.create!(kind: 'fila', status: 'sem_alteracao', subject: 'Emissão da nota (site) · pedido Tiny 1', summary: 'y')
+
+    assert_equal %w[superado sem_alteracao sem_alteracao], [old, other, newer].map { |f| f.reload.status }
+    assert_equal 0, AiAlert.unread.where(ai_fix: old).count
+  end
+
   test 'sugestão exige explicação e caso não resolvido' do
     fix = AiFix.create!(kind: 'ncm', status: 'sem_alteracao', subject: 'TAI-1783', summary: 'x')
     assert_raises(ArgumentError) { Ai::Learning.suggest!(fix, user: @user, note: '', values: { ncm: '61046300' }) }

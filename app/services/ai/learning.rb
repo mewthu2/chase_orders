@@ -22,7 +22,8 @@ module Ai
 
     # Caso que o agente não resolveu ("Não corrigiu" ou "Falhou"): um admin sugere a correção. Ela é aplicada
     # agora, fica registrada como correção da equipe e vira regra aprendida para o agente fazer igual da próxima vez.
-    # values: ncm (NCM do produto), cep/cidade/uf/bairro (endereço). Devolve o texto do que foi feito.
+    # values: ncm (NCM do produto), cep/cidade/uf/bairro/numero/complemento (endereço, todos opcionais: sem
+    # nenhum, fica só a orientação). Devolve o texto do que foi feito.
     def suggest!(fix, user:, note:, values: {})
       raise ArgumentError, 'só dá para sugerir correção num caso que o agente não resolveu' unless %w[sem_alteracao falhou].include?(fix.status)
 
@@ -66,8 +67,9 @@ module Ai
       tiny_order_id = fix.subject[/\d{6,}/]
       raise ArgumentError, 'não achei o número do pedido neste caso' unless tiny_order_id
 
-      fields = values.slice('cep', 'cidade', 'uf', 'bairro')
-      raise ArgumentError, 'informe pelo menos o CEP ou a cidade certa' if fields.slice('cep', 'cidade').empty?
+      fields = values.slice('cep', 'cidade', 'uf', 'bairro', 'numero', 'complemento')
+      # Nenhum campo: a equipe só explica como resolver (ex.: já corrigiu no Tiny); o agente aprende com isso.
+      return ['Orientação registrada para o agente (nada foi alterado no pedido).', [], nil] if fields.empty?
 
       if fields['cep']
         fields['cep'] = fields['cep'].gsub(/\D/, '')
@@ -87,7 +89,7 @@ module Ai
       changes = fields.map { |field, value| { campo: field, antes: correction[field].presence, depois: value } }
       correction.assign_attributes(fields)
       correction.save!
-      ["Endereço do pedido #{tiny_order_id} corrigido (#{fields.map { |k, v| "#{k}: #{v}" }.join(', ')}). O Correios cria o pedido na próxima rodada.",
+      ["Endereço do pedido #{tiny_order_id} corrigido (#{fields.map { |k, v| "#{k}: #{v}" }.join(', ')}). A próxima rodada já usa o endereço novo.",
        changes, correction]
     end
 
