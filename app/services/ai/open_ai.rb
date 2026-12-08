@@ -11,15 +11,15 @@ module Ai
 
     # schema: JSON Schema estrito da resposta (todas as propriedades em required, additionalProperties false).
     # Devolve o Hash já parseado.
-    def self.json(system:, user:, schema:, name:)
+    def self.json(system:, user:, schema:, name:, timeout: 90, temperature: 0)
       raise Failure, 'A chave da OpenAI (OPENAI_API_KEY) não está configurada no servidor.' unless configured?
 
       body = {
-        model: model, temperature: 0,
+        model: model, temperature: temperature,
         messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
         response_format: { type: 'json_schema', json_schema: { name: name, strict: true, schema: schema } }
       }
-      response = Faraday.new(request: { timeout: 90, open_timeout: 10 }).post(ENDPOINT) do |req|
+      response = Faraday.new(request: { timeout: timeout, open_timeout: 10 }).post(ENDPOINT) do |req|
         req.headers['Authorization'] = "Bearer #{ENV.fetch('OPENAI_API_KEY')}"
         req.headers['Content-Type'] = 'application/json'
         req.body = body.to_json

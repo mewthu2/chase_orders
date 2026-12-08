@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_040000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_050000) do
   create_table "active_storage_attachments", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -82,6 +82,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_040000) do
     t.datetime "updated_at", null: false
     t.index ["ai_fix_id"], name: "index_ai_alerts_on_ai_fix_id"
     t.index ["user_id", "read_at"], name: "index_ai_alerts_on_user_id_and_read_at"
+  end
+
+  create_table "ai_chat_messages", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "role", null: false
+    t.text "content", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "id"], name: "index_ai_chat_messages_on_user_id_and_id"
   end
 
   create_table "ai_customer_contacts", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|

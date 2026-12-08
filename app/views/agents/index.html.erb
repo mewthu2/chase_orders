@@ -1,9 +1,11 @@
 <% content_for :title, "Agentes" %>
 <%= hc_page_header 'Agentes', 'Os agentes de IA do Honey: veja no que cada um está atuando, as regras que seguem e ensine regras novas', icon: 'fas fa-robot' %>
 
+<% on = @setting.enabled && ENV['AI_DOCTOR'] != 'off' && @configured %>
 <div class="pg-blocks ai-hub">
+  <%= render 'ai_chats/panel', messages: @chat, on: on %>
+
   <% @agents.each_with_index do |agent, i| %>
-    <% on = @setting.enabled && ENV['AI_DOCTOR'] != 'off' && @configured %>
     <% counts = @radar.cases.map(&:state).tally %>
     <article class="panel pg-card ai-agent-card" style="--i: <%= i %>">
       <div class="ai-agent-card-head">
