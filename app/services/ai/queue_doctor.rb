@@ -103,6 +103,9 @@ module Ai
 
           streak = list.reverse.take_while { |a| %w[error fail].include?(a.status) }
           next if streak.size < MIN_TRIES || streak.last.created_at > now - MIN_AGE
+          # A espera dos Correios vem intercalada com outros erros (ex.: o Tiny devolve o XML vazio, "Nenhuma tag
+          # prod"): se a espera apareceu no meio das tentativas, o pedido está esperando, não travado.
+          next if streak.any? { |a| self.class.waiting?(a.message.presence || a.error) }
 
           c = Case.new(kind:, key:, tiny_order_id: list.filter_map(&:tiny_order_id).last, b2b_order_id: list.filter_map(&:b2b_order_id).last,
                        text:, tries: streak.size, since: streak.last.created_at)
