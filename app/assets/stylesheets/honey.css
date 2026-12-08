@@ -2967,6 +2967,8 @@ tr.is-row-link { cursor: pointer; }
 
 .ai-lanes { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; align-items: start; }
 .ai-lane, .ai-feed { padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; animation: ai-rise .45s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 80ms); }
+.ai-feed-pages { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-top: 10px; border-top: 1px dashed var(--border); }
+.ai-feed-pages small { color: var(--text-3); }
 .ai-lane-head { display: flex; align-items: center; gap: 12px; }
 .ai-lane-head > div { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }
 .ai-lane-head small { color: var(--text-3); font-size: 12px; line-height: 1.35; }

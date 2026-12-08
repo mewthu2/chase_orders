@@ -110,6 +110,21 @@ class AiAgentScreensTest < ActionDispatch::IntegrationTest
     assert_select '.ai-timeline li', minimum: 2
   end
 
+  test 'o histórico do Em ação é paginado' do
+    10.times { |i| AiFix.create!(kind: 'fila', status: 'sem_alteracao', subject: "Caso #{i}", summary: "Resumo #{i}") }
+    sign_in @admin
+
+    get ai_radar_path
+    assert_select '.ai-timeline li', count: AiRadarsController::FEED_PER_PAGE
+    assert_select '.ai-timeline li b', text: 'Caso 9'
+    assert_select '.ai-feed-pages', text: /Mostrando 1–8 de 11/
+    assert_select ".ai-feed-pages a[href*='page=2'][href$='#historico']"
+
+    get ai_radar_path(page: 2)
+    assert_select '.ai-timeline li', count: 3
+    assert_select '.ai-timeline li b', text: 'SOH-1780'
+  end
+
   test 'ADM › Agentes lista o Agente de Completude de Pedidos e leva às abas dele' do
     sign_in @admin
 
