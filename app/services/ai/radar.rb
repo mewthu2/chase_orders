@@ -11,7 +11,7 @@ module Ai
     STATES = {
       'aguardando' => ['Na fila do agente', 'blue', 'fa-hourglass-half'],
       'acompanhando' => ['Corrigido, acompanhando até o rastreio', '#39c5cf', 'fa-route'],
-      'corrigido' => ['Chegou ao rastreio', 'green', 'fa-circle-check'],
+      'corrigido' => ['Corrigido, seguindo', 'green', 'fa-circle-check'],
       'cliente' => ['Esperando o cliente', 'purple', 'fa-comments'],
       'precisa' => ['Precisa de alguém', 'yellow', 'fa-user-gear'],
       'falhou' => ['Falhou', 'red', 'fa-plug-circle-xmark']
@@ -74,7 +74,7 @@ module Ai
     end
 
     # Pedidos do site com endereço corrigido (agente, equipe ou cliente no WhatsApp) nos últimos dias,
-    # acompanhados até o código de rastreio. Somem 1 dia depois de chegar ao rastreio.
+    # acompanhados até o código de rastreio. Chegou ao rastreio: o caso está concluído e sai do radar.
     def follow_cases
       subjects = AiFix.where(kind: 'endereco', status: 'aplicada', source: %w[ia equipe cliente])
                       .where('created_at > ?', Ai::CustomerContact::FOLLOW_FOR.ago).order(:id).pluck(:subject, :created_at).to_h
@@ -86,15 +86,13 @@ module Ai
       ids.filter_map do |id|
         follow = OrderFollow.new(id)
         step = follow.current
-        next if step.nil? && follow.steps.last[:at].to_s.present? && follow.steps.last[:at] < 1.day.ago
+        next if step.nil?
 
         subject = AddressFixer.subject_for(id)
-        detail = if step.nil? then "Chegou ao rastreio#{": #{follow.tracking}" if follow.tracking}."
-                 elsif step[:error] then "Em \"#{step[:label]}\" (#{step[:tries]} tentativa#{'s' if step[:tries] != 1}): #{step[:error]}"
+        detail = if step[:error] then "Em \"#{step[:label]}\" (#{step[:tries]} tentativa#{'s' if step[:tries] != 1}): #{step[:error]}"
                  else "Próxima etapa: #{step[:label]}."
                  end
-        state = if step.nil? then 'corrigido'
-                elsif follow.stuck? then 'precisa'
+        state = if follow.stuck? then 'precisa'
                 else 'acompanhando'
                 end
         Case.new(area: 'endereco', ref: id, title: "Pedido do site #{id}", detail: detail, state: state, fix: fixes[subject],
