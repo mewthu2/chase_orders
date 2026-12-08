@@ -55,6 +55,12 @@ class Ai::CustomerContactTest < ActiveSupport::TestCase
     stub_request(:post, OPENAI).to_return(status: 200, body: { choices: [{ message: { content: content.to_json } }] }.to_json)
   end
 
+  # Quem recebe os avisos do agente (sem escolha nas configurações: os administradores).
+  def admin!
+    User.create!(name: 'Admin', email: "admin_#{SecureRandom.hex(3)}@example.com", password: 'password123')
+        .tap { |u| u.profiles << Profile.find(Profile::ADMIN) }
+  end
+
   def customer_says(contact, text)
     contact.conversation.messages.create!(connection: @support, direction: 'incoming', body: text, state: 'received', sent_at: 1.minute.from_now)
   end
@@ -105,18 +111,26 @@ class Ai::CustomerContactTest < ActiveSupport::TestCase
     assert_match(/Fora do horário/, third.reload.error)
   end
 
-  test 'número sem WhatsApp não recebe nada' do
+  test 'número sem WhatsApp não recebe nada e avisa a equipe' do
+    admin!
     whatsapp_has(exists: false)
     contact = ask
-    Ai::CustomerContact.pump!
+    assert_difference(-> { AiAlert.count }, 1) { Ai::CustomerContact.pump! }
     assert_equal 'sem_telefone', contact.reload.status
     assert_equal 0, Whatsapp::Message.count
+    assert_match(/não tem WhatsApp/, AiAlert.last.ai_fix.summary)
   end
 
-  test 'WhatsApp do suporte desconectado: fica na fila e sai quando conectar' do
+  test 'WhatsApp do suporte desconectado: fica na fila, avisa a equipe uma vez e sai quando conectar' do
+    admin!
     @support.update!(state: 'disconnected')
     contact = ask
-    assert_operator Ai::CustomerContact.pump!, :>, 0
+    assert_difference(-> { AiAlert.count }, 1) do
+      assert_operator Ai::CustomerContact.pump!, :>, 0
+      travel 30.minutes
+      Ai::CustomerContact.pump! # a fila tenta de novo: não repete o aviso
+    end
+    assert_match(/Suporte CHASE.*desconectado/, AiAlert.last.ai_fix.summary)
     assert_equal ['aguardando_numero', nil], [contact.reload.status, contact.message_id]
     assert_match(/desconectado/, contact.error)
 
@@ -136,12 +150,15 @@ class Ai::CustomerContactTest < ActiveSupport::TestCase
     Ai::CustomerContact.pump!
     assert_equal ['enviado', 2], [contact.reload.status, contact.send_tries]
     contact.message.update!(state: 'failed', error_code: 'provider_http_400')
-    Ai::CustomerContact.sweep!
+    admin!
+    assert_difference(-> { AiAlert.count }, 1) { Ai::CustomerContact.sweep! }
     assert_equal 'falhou', contact.reload.status
+    assert_equal 'falhou', AiAlert.last.ai_fix.status
   end
 
-  test 'pedido sem telefone não manda nada' do
-    assert_equal 'sem_telefone', ask(fone: '').status
+  test 'pedido sem telefone não manda nada e avisa a equipe' do
+    admin!
+    assert_difference(-> { AiAlert.count }, 1) { assert_equal 'sem_telefone', ask(fone: '').status }
     assert_equal 0, Whatsapp::Message.count
   end
 

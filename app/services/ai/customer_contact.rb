@@ -55,6 +55,7 @@ module Ai
                                 phone: Whatsapp::Phone.normalize(customer[:fone].presence || customer[:celular]))
       unless contact.phone
         contact.update!(status: 'sem_telefone', error: "Telefone do pedido: #{customer[:fone].presence || 'vazio'}")
+        log(contact, 'sem_alteracao', "Pedido #{contact.order_number}: o agente ia pedir ao cliente para confirmar o endereço, mas o pedido não tem telefone (#{customer[:fone].presence || 'vazio'}). Corrija o endereço ou fale com o cliente.")
         return contact
       end
       contact.status = 'aguardando_numero'
@@ -73,6 +74,7 @@ module Ai
       wait = wait_before_next
       if wait.positive?
         queue.update_all(error: blocked_reason, updated_at: Time.current)
+        alert_disconnected!(queue) unless support_connection&.connected?
         return wait
       end
 
@@ -100,6 +102,14 @@ module Ai
       'Na fila: uma conversa de cada vez, com intervalo entre elas'
     end
 
+    # Fila parada porque o WhatsApp do suporte caiu: avisa a equipe (o AiAlert repete no máximo a cada 24h).
+    def alert_disconnected!(queue)
+      connection = support_connection
+      why = connection ? "o WhatsApp \"#{connection.name}\" está desconectado" : 'nenhum WhatsApp de suporte está configurado'
+      AiFix.log!(kind: 'endereco', status: 'falhou', subject: 'WhatsApp do suporte', source: 'cliente',
+                 summary: "#{queue.count} cliente(s) esperando a pergunta do endereço, mas #{why}. Reconecte o número para a fila andar.")
+    end
+
     def in_window?(time) = WINDOW_DAYS.cover?(time.wday) && WINDOW_HOURS.cover?(time.hour)
 
     def next_window(time)
@@ -122,6 +132,7 @@ module Ai
       jid = whatsapp_jid(connection, contact.phone)
       unless jid
         contact.update!(status: 'sem_telefone', error: 'Esse telefone não tem WhatsApp')
+        log(contact, 'sem_alteracao', "Pedido #{contact.order_number}: o telefone do cliente (#{contact.phone}) não tem WhatsApp, então o agente não conseguiu pedir a confirmação do endereço. Corrija o endereço ou ligue para o cliente.")
         return contact
       end
 
@@ -142,6 +153,7 @@ module Ai
           c.update!(status: 'aguardando_numero', error: "Nova tentativa: #{c.message.error_code}")
         else
           c.update!(status: 'falhou', error: "Envio: #{c.message.error_code}")
+          log(c, 'falhou', "Pedido #{c.order_number}: a mensagem pedindo a confirmação do endereço não saiu no WhatsApp do suporte (#{c.message.error_code}). Fale com o cliente.")
         end
       end
       AiCustomerContactPumpJob.kick if AiCustomerContact.where(status: 'aguardando_numero').exists?
