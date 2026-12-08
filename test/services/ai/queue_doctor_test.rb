@@ -120,6 +120,18 @@ class Ai::QueueDoctorTest < ActiveSupport::TestCase
     assert_not_requested :get, %r{viacep} # já resolveu pelo endereço de entrega
   end
 
+  test 'caso aberto cujo pedido passou na fila depois (nota corrigida no Tiny) vira Resolvido depois' do
+    fix = AiFix.create!(kind: 'fila', status: 'sem_alteracao', subject: 'Emissão da nota (site) · pedido Tiny 921083189', summary: 'Digite o bairro no Tiny.',
+                        payload: { fila: 'emission_invoice', erro: 'Bairro' }, created_at: 2.hours.ago)
+    other = AiFix.create!(kind: 'fila', status: 'sem_alteracao', subject: 'Emissão da nota (site) · pedido Tiny 921000002', summary: 'x',
+                          payload: { fila: 'emission_invoice' }, created_at: 2.hours.ago)
+    Attempt.create!(kinds: :emission_invoice, status: :success, tiny_order_id: 921_083_189)
+
+    Ai::QueueDoctor.run_pending
+
+    assert_equal %w[superado sem_alteracao], [fix.reload.status, other.reload.status]
+  end
+
   test 'erro que a IA não resolve vira caso para alguém, com o histórico do erro no pedido à IA' do
     admin!
     failing(:create_correios_order_honey, 'Correios 500: detached entity passed to persist', tiny_order_id: nil, order_correios_id: nil)
