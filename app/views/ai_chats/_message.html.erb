@@ -1,0 +1,7 @@
+<div class="ai-chat-msg is-<%= message.assistant? ? 'agent' : 'me' %>">
+  <% if message.assistant? %><span class="ai-chat-ava"><i class="fas fa-robot"></i></span><% end %>
+  <div class="ai-chat-bubble">
+    <%= message.assistant? ? ai_chat_format(message.content) : simple_format(h(message.content), {}, wrapper_tag: 'p') %>
+    <small><%= l(message.created_at, format: '%d/%m %H:%M') %></small>
+  </div>
+</div>

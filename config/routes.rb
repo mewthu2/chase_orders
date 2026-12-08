@@ -417,6 +417,7 @@ Rails.application.routes.draw do
 
   # Agente de pedidos e logística (IA que destrava pedidos parados).
   resources :agents, only: [:index]
+  resource :ai_chat, only: %i[create destroy]
   resources :ai_alerts, only: [] do
     collection { post :read }
   end
