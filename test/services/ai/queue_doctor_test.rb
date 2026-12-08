@@ -53,6 +53,15 @@ class Ai::QueueDoctorTest < ActiveSupport::TestCase
     assert_no_difference(-> { AiFix.count }) { Ai::QueueDoctor.run_pending }
   end
 
+  test 'pedido que já passou na fila (sucesso com outra chave) não está travado' do
+    failing(:create_correios_order, 'Erro qualquer do Correios', order_correios_id: nil)
+    assert_equal 1, Ai::QueueDoctor.new.stuck.size
+
+    Attempt.create!(kinds: :create_correios_order, status: :success, tiny_order_id: 921_043_578, order_correios_id: '25514418',
+                    created_at: 5.minutes.ago)
+    assert_empty Ai::QueueDoctor.new.stuck
+  end
+
   test 'erro intercalado com a espera dos Correios também é espera' do
     failing(:send_xml, 'Pedido informado (25514038) indisponível para faturamento ou já faturado.', tries: 3)
     Attempt.create!(kinds: :send_xml, status: :error, tiny_order_id: 921_043_578, order_correios_id: '25514036',
