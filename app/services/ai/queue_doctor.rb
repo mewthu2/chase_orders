@@ -61,6 +61,7 @@ module Ai
       return unless AiAgentSetting.on?(:fila)
 
       doctor = new
+      doctor.resolve_passed!
       doctor.stuck.each do |c|
         doctor.handle(c)
       rescue StandardError => e
@@ -129,6 +130,21 @@ module Ai
 
           c
         end
+      end
+    end
+
+    # Casos abertos ("Não corrigiu"/"Falhou") cujo pedido já passou na fila depois (alguém corrigiu, ex.: a nota
+    # no Tiny, ou o erro sumiu): saem da lista do que precisa de alguém ("Resolvido depois").
+    def resolve_passed!
+      AiFix.where(kind: 'fila', status: AiFix::OPEN_STATUSES).where('created_at > ?', HISTORY.ago).find_each do |fix|
+        kind = fix.payload.is_a?(Hash) ? fix.payload['fila'] : nil
+        tiny_order_id = fix.subject[/pedido Tiny (\d+)/, 1]
+        b2b_order_id = fix.subject[/pedido de atacado #(\d+)/, 1]
+        next unless QUEUES.key?(kind) && (tiny_order_id || b2b_order_id)
+
+        passed = Attempt.where(kinds: kind, status: :success).where('created_at > ?', fix.created_at)
+        passed = tiny_order_id ? passed.where(tiny_order_id: tiny_order_id.to_i) : passed.where(b2b_order_id: b2b_order_id.to_i)
+        AiFix.supersede!(kind: 'fila', subject: fix.subject) if passed.exists?
       end
     end
 
