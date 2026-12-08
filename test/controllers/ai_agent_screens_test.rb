@@ -172,5 +172,24 @@ class AiAgentScreensTest < ActionDispatch::IntegrationTest
     assert_redirected_to ai_fixes_path
     assert_equal '61046300', product.reload.ncm
   end
+
+  test 'Em ação mostra as etapas do pedido corrigido e a conversa com o cliente' do
+    support = Whatsapp::Connection.create!(name: 'Suporte CHASE', provider: 'evolution', phone: '+551151964815', state: 'connected', enabled: true)
+    fix = AiFix.create!(kind: 'endereco', status: 'aplicada', source: 'cliente', subject: 'Pedido Tiny 920963834', summary: 'Cliente confirmou.')
+    Attempt.create!(kinds: :create_correios_order, status: :success, tiny_order_id: 920963834)
+    wa = Whatsapp::Contact.resolve!(support, { 'remoteJid' => '554899991234@s.whatsapp.net' })
+    conversation = support.conversations.create!(contact: wa)
+    msg = conversation.messages.create!(connection: support, direction: 'outgoing', body: 'Oi, Mariana! Pode confirmar o endereço?', state: 'sent', sent_at: 1.hour.ago, by_agent: true)
+    AiCustomerContact.create!(tiny_order_id: '920963834', ai_fix: fix, status: 'resolvido', phone: '+5548999991234', customer_name: 'Mariana',
+                              conversation: conversation, message: msg, sent_at: msg.sent_at, order_number: '#5120')
+    sign_in @admin
+
+    get ai_radar_path
+    assert_response :success
+    assert_select '.ai-follow li.is-done', text: /Pedido criado no Correios/
+    assert_select '.ai-follow li.is-now', text: /Nota emitida/
+    assert_select '.ai-wa-msg.is-out', text: /Pode confirmar o endereço/
+    assert_select "a.ai-wa-open[href*='c=#{conversation.id}']"
+  end
 end
 

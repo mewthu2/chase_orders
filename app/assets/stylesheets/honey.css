@@ -3101,3 +3101,19 @@ tr.is-row-link { cursor: pointer; }
 .ai-wa-open { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; font-size: 12px; font-weight: 600; color: var(--brand-400); border-top: 1px solid var(--border); text-decoration: none; }
 .ai-wa-open:hover { background: var(--surface); text-decoration: none; }
 @media (prefers-reduced-motion: reduce) { .ai-wa-msg { animation: none !important; } }
+
+/* ===== Acompanhamento do pedido até o rastreio ===== */
+.ai-follow { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; position: relative; }
+.ai-follow li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; animation: ai-rise .35s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 80ms); }
+.ai-follow li:not(:last-child)::after { content: ''; position: absolute; top: 13px; left: calc(50% + 15px); right: calc(-50% + 15px); height: 2px; border-radius: 2px; background: var(--border-2); }
+.ai-follow li.is-done:not(:last-child)::after { background: linear-gradient(90deg, var(--green), color-mix(in srgb, var(--green) 40%, transparent)); }
+.ai-follow-dot { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; color: var(--text-3); background: var(--surface); border: 1.5px solid var(--border-2); position: relative; z-index: 1; }
+.ai-follow li.is-done .ai-follow-dot { color: #fff; background: var(--green); border-color: var(--green); }
+.ai-follow li.is-now .ai-follow-dot { color: var(--brand-400); border-color: var(--brand-400); box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand-400) 55%, transparent); animation: ai-follow-pulse 1.8s ease-out infinite; }
+.ai-follow li.is-bad .ai-follow-dot { color: var(--red); border-color: var(--red); box-shadow: 0 0 0 0 color-mix(in srgb, var(--red) 55%, transparent); }
+.ai-follow-txt { display: flex; flex-direction: column; gap: 1px; }
+.ai-follow-txt b { font-size: 10.5px; line-height: 1.25; color: var(--text-2); }
+.ai-follow li.is-done .ai-follow-txt b, .ai-follow li.is-now .ai-follow-txt b { color: var(--text); }
+.ai-follow-txt small { font-size: 10px; color: var(--text-3); }
+@keyframes ai-follow-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 50%, transparent); } 100% { box-shadow: 0 0 0 9px transparent; } }
+@media (prefers-reduced-motion: reduce) { .ai-follow li, .ai-follow-dot { animation: none !important; } }
