@@ -17,3 +17,8 @@
     :concurrency: 1
     :queues:
       - correios_b2b
+  # Chat com os agentes (ADM › Agentes): a resposta não pode esperar as rotinas das outras filas.
+  :ai_chat:
+    :concurrency: 2
+    :queues:
+      - ai_chat
