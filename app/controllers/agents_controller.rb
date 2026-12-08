@@ -1,9 +1,10 @@
-# ADM › Agentes: os agentes de IA do Honey, com o que cada um está fazendo agora. Só admin.
+# ADM › Agentes: os agentes de IA do Honey, com o que cada um está fazendo agora. Cada um aparece para quem tem a
+# permissão dele (Perfis e Permissões › Agentes); admin vê todos.
 class AgentsController < ApplicationController
-  before_action :admin_only!
+  before_action :require_some_agent!
 
   def index
-    @agents = Ai::Agents::ALL
+    @agents = Ai::Agents.visible_to(current_user)
     @setting = AiAgentSetting.current
     @radar = Ai::Radar.new
     @configured = Ai::OpenAi.configured?
@@ -11,6 +12,12 @@ class AgentsController < ApplicationController
     @rules = AiRule.group(:active).count
     @learned = AiRule.where(source: 'aprendido').count
     @last_action = AiFix.maximum(:created_at)
-    @chat = AiChatMessage.for_user(current_user)
+    @chats = @agents.to_h { |agent| [agent.key, AiChatMessage.for_user(current_user, agent: agent.key)] }
+  end
+
+  private
+
+  def require_some_agent!
+    redirect_to root_path, alert: 'Você não tem acesso a nenhum agente.' if Ai::Agents.visible_to(current_user).empty?
   end
 end

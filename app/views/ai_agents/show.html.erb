@@ -1,5 +1,5 @@
 <% content_for :title, "Regras e configurações · #{Ai::Agents::COMPLETUDE.short}" %>
-<% can_edit = current_user.admin? %>
+<% can_edit = current_user.can?(:agent_completude, 'E') %>
 <% steps = [['fa-magnifying-glass', 'Detecta', 'Pedido parado por NCM, CEP ou nota rejeitada'],
             ['fa-book-open', 'Consulta', 'Lê as regras abaixo e o catálogo'],
             ['fa-brain', 'Decide', 'A OpenAI escolhe a correção'],

@@ -35,7 +35,9 @@ module Navigation
                path: ->(v) { v.whatsapp_automations_path }, perm: 'whatsapp_manage', active: ctrl('whatsapp/automations')),
           link('wa-numeros', 'Números conectados', 'fas fa-mobile-alt', 'Conecte números pelo QR e escolha quem atende.',
                path: ->(v) { v.whatsapp_connections_path }, perm: 'whatsapp_manage', active: ctrl('whatsapp/connections'))
-        ])
+        ]),
+        link('geral-agentes', 'Agentes', 'fas fa-robot', 'Agentes de IA: converse com eles, veja no que estão atuando e as regras que seguem.',
+             path: ->(v) { v.agents_path }, perm: Ai::Agents::ALL.map(&:screen), active: ctrl('agents', 'ai_agents', 'ai_rules', 'ai_radars', 'ai_fixes'))
       ]),
 
       area('loja', [
@@ -155,8 +157,6 @@ module Navigation
       ]),
 
       area('adm', [
-        link('adm-agentes', 'Agentes', 'fas fa-robot', 'Agentes de IA: no que estão atuando, as regras que seguem e regras novas.',
-             path: ->(v) { v.agents_path }, cond: :admin, active: ctrl('agents', 'ai_agents', 'ai_rules', 'ai_radars', 'ai_fixes')),
         group('acessos', 'Acessos e equipe', 'fas fa-users-cog', 'Quem entra no sistema e o que cada pessoa pode ver e fazer.', children: [
           link('adm-usuarios', 'Gerenciar Usuários', 'fas fa-users-cog', 'Crie e edite quem acessa o painel.',
                path: ->(v) { v.users_path }, perm: 'users_management', active: ->(v) { v.controller_path == 'users' && !(v.action_name.in?(%w[edit update]) && v.params[:id].to_s == v.current_user.id.to_s) }),

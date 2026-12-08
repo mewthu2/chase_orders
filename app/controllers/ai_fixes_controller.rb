@@ -1,8 +1,7 @@
 # Correções da IA: o que a IA fez sozinha nos pedidos, produtos e notas que não integravam (Ai::Doctor).
 class AiFixesController < ApplicationController
-  guard_screen :fiscal_notes, actions: { run: :execute, feedback: :edit, suggest: :edit }
-  # Avaliar vira regra aprendida: só admin ensina o agente.
-  before_action :admin_only!, only: %i[feedback suggest]
+  # Avaliar e sugerir correção viram regra aprendida: quem tem Editar no agente ensina.
+  guard_screen :agent_completude, actions: { run: :execute, feedback: :edit, suggest: :edit }
 
   def index
     @scope = AiFix.recent
