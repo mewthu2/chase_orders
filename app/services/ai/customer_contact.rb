@@ -259,6 +259,7 @@ module Ai
       number = contact&.order_number || tiny_order_id
       if step.nil?
         conclude!(contact, follow) if contact
+        AiFix.supersede!(kind: 'endereco', subject:) # avisos de etapa travada e "Não corrigiu" antigos desse pedido
         # Não é uma correção nova: marca a correção do endereço (fica uma linha só em Correções).
         return AiFix.where(kind: 'endereco', status: 'aplicada', subject:, source: %w[ia equipe cliente]).find_each do |fix|
           fix.update!(payload: (fix.payload || {}).merge('nota_em' => Time.current.iso8601))
