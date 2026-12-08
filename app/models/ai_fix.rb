@@ -3,7 +3,8 @@ class AiFix < ApplicationRecord
   KINDS = {
     'ncm' => ['NCM do produto', 'purple', 'fas fa-barcode'],
     'endereco' => ['Endereço de entrega', 'blue', 'fas fa-map-location-dot'],
-    'nota_fiscal' => ['Nota fiscal rejeitada', 'orange', 'fas fa-file-invoice']
+    'nota_fiscal' => ['Nota fiscal rejeitada', 'orange', 'fas fa-file-invoice'],
+    'fila' => ['Filas: Correios, nota e XML', 'teal', 'fas fa-layer-group']
   }.freeze
   STATUSES = {
     'aplicada' => ['Corrigido', 'green', 'A IA gravou a correção; a próxima rodada da rotina usa o dado novo.'],

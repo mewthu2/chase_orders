@@ -22,6 +22,7 @@ module Ai
       AddressFixer.run_pending
       CustomerContact.sweep!
       rejected_notes.each { |note| FiscalNoteDoctor.call(note) } if AiAgentSetting.on?(:nota_fiscal)
+      QueueDoctor.run_pending
     end
 
     # SKUs citados em erros recentes de nota; depois de corrigir, os pedidos de atacado do Honey tentam de novo na hora.

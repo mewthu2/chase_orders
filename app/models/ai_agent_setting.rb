@@ -1,6 +1,6 @@
 # Configuração do Agente de Completude de Pedidos (uma linha só). AI_DOCTOR=off no servidor desliga tudo.
 class AiAgentSetting < ApplicationRecord
-  CORRECTORS = { ncm: :ncm_enabled, endereco: :address_enabled, nota_fiscal: :note_enabled }.freeze
+  CORRECTORS = { ncm: :ncm_enabled, endereco: :address_enabled, nota_fiscal: :note_enabled, fila: :queue_enabled }.freeze
 
   validates :min_confidence, numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: 1 }
 
@@ -10,7 +10,7 @@ class AiAgentSetting < ApplicationRecord
     new # tabela ainda não criada (migração pendente): valores padrão
   end
 
-  # Corretor ligado? (:ncm, :endereco, :nota_fiscal)
+  # Corretor ligado? (:ncm, :endereco, :nota_fiscal, :fila)
   def self.on?(corrector)
     return false if ENV['AI_DOCTOR'] == 'off'
 

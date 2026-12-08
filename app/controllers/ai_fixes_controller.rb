@@ -30,7 +30,7 @@ class AiFixesController < ApplicationController
   def suggest
     fix = AiFix.find(params[:id])
     done = Ai::Learning.suggest!(fix, user: current_user, note: params[:note],
-                                 values: params.permit(:ncm, :cep, :cidade, :uf, :bairro).to_h)
+                                 values: params.permit(:ncm, :cep, :cidade, :uf, :bairro, :numero, :complemento).to_h)
     redirect_to ai_fixes_path(params.permit(:q, :st, :page).to_h), notice: "#{done} O agente aprendeu como resolver casos assim."
   rescue ArgumentError, ActiveRecord::RecordInvalid => e
     redirect_to ai_fixes_path(params.permit(:q, :st, :page).to_h), alert: e.message

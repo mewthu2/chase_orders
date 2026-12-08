@@ -180,3 +180,26 @@ Tags: geral, ncm, endereco, nota_fiscal
 - Nome do produto vazio ou genérico ("Produto", "Kit", "Brinde") sem exemplos parecidos no catálogo.
 - CEP de outra cidade sem a rua na cidade do pedido (pode ser a cidade que está errada, não o CEP).
 - Rejeição da SEFAZ que pede dado que o Honey não tem fonte segura (IE, inscrição suframa, CNAE).
+
+## Filas: o que é espera normal
+Tags: fila
+
+- No envio do XML, "Pedido informado (N) indisponível para faturamento ou já faturado." quer dizer que o
+  pedido está aguardando os Correios. Não é erro: não atue nem avise a equipe. Vale para o site e para o B2B.
+- Erro que aparece uma ou duas vezes e some na rodada seguinte é passageiro: a rotina tenta de novo sozinha.
+
+## Filas: endereço incompleto
+Tags: fila, endereco
+
+- "bairro não presente", "numero não presente" ou "O campo \"Bairro\" não foi preenchido" se resolvem
+  completando o endereço do pedido pelo CEP (ViaCEP/BrasilAPI). Número que não existe vira "S/N".
+- A nota do site e do B2B é emitida no Tiny com a cópia do endereço que ele guardou, e a API do Tiny não
+  altera nota: o Honey grava o dado certo e a equipe digita na nota no Tiny ("Já corrigi no Tiny").
+
+## Filas: o que a IA não resolve sozinha
+Tags: fila
+
+- "Produto(s) informado(s) não existe(m) no estoque" nos Correios: falta estoque ou cadastro do SKU no
+  Correios. Não é dado do pedido; avise a equipe com os SKUs.
+- Erro 500 dos Correios que se repete por horas no mesmo pedido (ex.: "detached entity passed to persist"):
+  avise a equipe; costuma ser pedido duplicado ou itens repetidos do lado dos Correios.

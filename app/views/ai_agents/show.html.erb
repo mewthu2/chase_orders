@@ -8,7 +8,8 @@
             ['fa-graduation-cap', 'Aprende', 'Sua avaliação vira regra']] %>
 <% correctors = [[:ncm_enabled, 'fa-barcode', 'NCM do produto', 'Produto sem NCM trava a nota. Copia de outro tamanho do mesmo modelo ou a IA escolhe entre os NCMs das regras.'],
                  [:address_enabled, 'fa-map-location-dot', 'Endereço / CEP', 'Correios recusou o pedido do site porque o CEP não existe. A IA escolhe o CEP certo da rua no ViaCEP.'],
-                 [:note_enabled, 'fa-file-invoice', 'Nota rejeitada', 'A SEFAZ rejeitou a NF-e. A IA diagnostica e corrige NCM, IBGE ou IE; o resto vira diagnóstico.']] %>
+                 [:note_enabled, 'fa-file-invoice', 'Nota rejeitada', 'A SEFAZ rejeitou a NF-e. A IA diagnostica e corrige NCM, IBGE ou IE; o resto vira diagnóstico.'],
+                 [:queue_enabled, 'fa-layer-group', 'Filas: Correios, nota e XML', 'Pedido parado na criação no Correios, na emissão da nota ou no envio do XML (site e B2B). "Indisponível para faturamento" é espera dos Correios: não atua.']] %>
 <% learned = @rules.count(&:learned?) %>
 
 <%= hc_page_header Ai::Agents::COMPLETUDE.name, 'Regras e configurações: aqui você liga, ajusta e ensina o agente. Só administradores.', icon: 'fas fa-robot' %>

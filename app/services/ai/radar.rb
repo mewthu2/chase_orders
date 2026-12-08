@@ -19,7 +19,7 @@ module Ai
     FIX_STATE = { 'aplicada' => 'corrigido', 'sem_alteracao' => 'precisa', 'falhou' => 'falhou' }.freeze
 
     def cases
-      @cases ||= ncm_cases + address_cases + follow_cases + note_cases
+      @cases ||= ncm_cases + address_cases + follow_cases + note_cases + queue_cases
     end
 
     def by_area = cases.group_by(&:area)
@@ -98,6 +98,23 @@ module Ai
         Case.new(area: 'endereco', ref: id, title: "Pedido do site #{id}", detail: detail, state: state, fix: fixes[subject],
                  since: subjects[subject], link: [:attempts, id.to_i], contact: contacts[id], follow: follow)
       end
+    end
+
+    # Pedidos parados nas filas (criação no Correios, emissão da nota, envio do XML), site e B2B, sem contar a
+    # espera normal dos Correios ("indisponível para faturamento ou já faturado").
+    def queue_cases
+      stuck = QueueDoctor.new.stuck(skip_tried: false)
+      fixes = AiFix.where(kind: 'fila', subject: stuck.map(&:subject)).order(:id).index_by(&:subject)
+      stuck.map do |c|
+        fix = fixes[c.subject]
+        Case.new(area: 'fila', ref: c.key, title: "#{c.label} · #{c.ref}",
+                 detail: "#{c.text.truncate(200)} (#{c.tries} tentativa#{'s' if c.tries != 1})",
+                 state: FIX_STATE[fix&.status] || 'aguardando', fix: fix, since: c.since,
+                 link: c.tiny_order_id ? [:attempts, c.tiny_order_id] : [:order, c.b2b_order_id])
+      end
+    rescue StandardError => e
+      Rails.logger.warn("[Ai::Radar] filas: #{e.message}")
+      []
     end
 
     # NF-e de produção rejeitadas nos últimos dias.

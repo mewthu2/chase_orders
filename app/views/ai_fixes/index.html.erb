@@ -80,6 +80,12 @@
                  field.call(:cidade, 'Cidade', 'Preencha quando a cidade do pedido está errada (ex.: Santo Amaro da Imperatriz).'),
                  field.call(:uf, 'UF', nil, maxlength: 2),
                  field.call(:bairro, 'Bairro', nil)]
+              when 'fila'
+                [content_tag(:div, content_tag(:i, '', class: 'fas fa-circle-info') + content_tag(:span, 'Se o problema for o endereço do pedido, preencha o campo certo (gravado agora). Se não, só explique como resolver: o agente aprende e faz igual nas próximas.'), class: 'pg-fnote'),
+                 field.call(:bairro, 'Bairro', nil),
+                 field.call(:numero, 'Número', 'Sem número: S/N.'),
+                 field.call(:complemento, 'Complemento', nil),
+                 field.call(:cep, 'CEP', 'Confiro no ViaCEP.', maxlength: 9, inputmode: 'numeric')]
               else
                 [content_tag(:div, content_tag(:i, '', class: 'fas fa-circle-info') + content_tag(:span, 'Na nota o agente só segue orientação: nada é alterado agora. Corrija a nota em Notas fiscais; sua explicação ensina o agente para as próximas.'), class: 'pg-fnote')]
               end
