@@ -2,7 +2,7 @@
 # manda uma de cada vez, respeitando horário, intervalo e limite do dia (Ai::CustomerContact.pump!), e se
 # agenda de novo enquanto houver fila. Um só agendamento e uma só execução por vez (chaves no Redis).
 class AiCustomerContactPumpJob < ApplicationJob
-  queue_as :default
+  queue_as :whatsapp # fila dedicada: a default (1 por vez) fica horas presa em rotinas longas
   LOCK = 'ai_customer_contact_pump:running'.freeze
   SCHEDULED = 'ai_customer_contact_pump:scheduled'.freeze
 

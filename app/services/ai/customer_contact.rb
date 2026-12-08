@@ -18,6 +18,8 @@ module Ai
       Pode confirmar o endereço completo, com rua, número, complemento, bairro, cidade e CEP? Assim seu pedido segue para o envio.
     TXT
     THANKS = 'Obrigado, %<nome>s! Atualizamos o endereço do pedido %<pedido>s para: %<endereco>s. Ele segue para o envio 💛'
+    TRACKING = 'Oi, %<nome>s! Boa notícia: o pedido %<pedido>s já foi postado nos Correios 💛%<codigo>s'
+    TRACKING_CODE = ' Código de rastreio: %<codigo>s. Acompanhe em https://rastreamento.correios.com.br'
     LOOKBACK = 5.days
 
     # Cuidados para o número não ser banido (a Evolution não é a API oficial do WhatsApp): o agente só puxa
@@ -68,7 +70,8 @@ module Ai
     # Devolve quando tentar de novo (nil: fila vazia).
     def pump!
       queue = AiCustomerContact.where(status: 'aguardando_numero').where('created_at > ?', LOOKBACK.ago).order(:id)
-      contact = queue.first
+      queue.each { |c| conclude_if_moved_on!(c) }
+      contact = queue.reload.first
       return nil unless contact
 
       wait = wait_before_next
@@ -156,8 +159,14 @@ module Ai
           log(c, 'falhou', "Pedido #{c.order_number}: a mensagem pedindo a confirmação do endereço não saiu no WhatsApp do suporte (#{c.message.error_code}). Fale com o cliente.")
         end
       end
+      # Esperando o cliente, mas o pedido já chegou ao rastreio (alguém resolveu): concluído.
+      AiCustomerContact.where(status: %w[enviado respondeu]).find_each do |c|
+        follow = OrderFollow.new(c.tiny_order_id)
+        conclude!(c, follow) if follow.done?
+      end
       AiCustomerContactPumpJob.kick if AiCustomerContact.where(status: 'aguardando_numero').exists?
       follow!
+      notify_tracking!
     rescue StandardError => e
       Rails.logger.warn("[Ai::CustomerContact] #{e.class}: #{e.message}")
     end
@@ -248,7 +257,7 @@ module Ai
       contact = AiCustomerContact.find_by(tiny_order_id: tiny_order_id)
       number = contact&.order_number || tiny_order_id
       if step.nil?
-        contact&.update!(follow_stage: 'rastreio', tracking_code: follow.tracking, followed_at: Time.current)
+        conclude!(contact, follow) if contact
         return AiFix.log!(kind: 'endereco', status: 'aplicada', subject:, source: 'acompanhamento',
                           summary: "Pedido #{number} chegou ao rastreio#{" (#{follow.tracking})" if follow.tracking}: criado no Correios, nota emitida e XML enviado depois da correção do endereço.")
       end
@@ -259,6 +268,47 @@ module Ai
 
       AiFix.log!(kind: 'endereco', status: 'sem_alteracao', subject:, source: 'acompanhamento',
                  summary: "Pedido #{number} (endereço corrigido) travou na etapa \"#{step[:label]}\" depois de #{step[:tries]} tentativa(s): #{step[:error]}")
+    end
+
+    # Pedido chegou ao rastreio: o caso está concluído (sai do radar e a conversa não é mais acompanhada).
+    def conclude!(contact, follow)
+      contact.update!(status: 'concluido', follow_stage: 'rastreio', tracking_code: follow.tracking, followed_at: Time.current)
+    end
+
+    # Cliente com quem o agente conversou e cujo pedido chegou ao rastreio: recebe o código no WhatsApp (uma vez,
+    # em horário comercial). Número do suporte caído: avisa a equipe.
+    def notify_tracking!(now = Time.current)
+      pending = AiCustomerContact.where(status: 'concluido', follow_stage: 'rastreio').where.not(conversation_id: nil)
+                                 .where('followed_at > ?', LOOKBACK.ago).to_a
+      return if pending.empty?
+
+      connection = support_connection
+      unless connection&.connected?
+        why = connection ? "o WhatsApp \"#{connection.name}\" está desconectado" : 'nenhum WhatsApp de suporte está configurado'
+        return AiFix.log!(kind: 'endereco', status: 'falhou', subject: 'WhatsApp do suporte', source: 'cliente',
+                          summary: "#{pending.size} cliente(s) esperando o aviso do código de rastreio, mas #{why}. Reconecte o número.")
+      end
+      return unless in_window?(now)
+
+      pending.each do |contact|
+        nonce = "ai-address-track-#{contact.id}"
+        next if connection.messages.exists?(client_nonce: nonce)
+
+        code = contact.tracking_code.present? ? format(TRACKING_CODE, codigo: contact.tracking_code) : ''
+        send_text!(connection, contact, format(TRACKING, nome: contact.first_name || 'cliente', pedido: contact.order_number, codigo: code), nonce)
+      end
+    end
+
+    # Pedido que já foi criado no Correios (alguém corrigiu o endereço) não precisa mais da pergunta ao cliente;
+    # se já chegou ao rastreio, está concluído.
+    def conclude_if_moved_on!(contact)
+      follow = OrderFollow.new(contact.tiny_order_id)
+      if follow.done?
+        conclude!(contact, follow)
+      elsif follow.steps.first[:done]
+        contact.update!(status: 'concluido', follow_stage: follow.current[:key],
+                        error: 'O pedido já foi criado no Correios: não precisou perguntar ao cliente')
+      end
     end
 
     # Número escolhido nas configurações do agente; sem escolha, o que tem "Suporte" no nome.

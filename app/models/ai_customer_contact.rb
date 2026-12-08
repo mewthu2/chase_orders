@@ -7,7 +7,8 @@ class AiCustomerContact < ApplicationRecord
     'respondeu' => ['Cliente respondeu: confira a conversa', 'yellow', 'fas fa-comment-dots'],
     'resolvido' => ['Cliente confirmou e o endereço foi corrigido', 'green', 'fas fa-circle-check'],
     'sem_telefone' => ['Sem telefone com WhatsApp', 'red', 'fas fa-phone-slash'],
-    'falhou' => ['A mensagem não saiu', 'red', 'fas fa-triangle-exclamation']
+    'falhou' => ['A mensagem não saiu', 'red', 'fas fa-triangle-exclamation'],
+    'concluido' => ['Concluído: o pedido chegou ao rastreio', 'green', 'fas fa-flag-checkered']
   }.freeze
   OPEN = %w[aguardando_numero enviado respondeu].freeze
 

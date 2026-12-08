@@ -214,8 +214,50 @@ class Ai::CustomerContactTest < ActiveSupport::TestCase
     assert_includes AiFix.last.summary, 'chegou ao rastreio (AB123456789BR)'
     assert_no_difference(-> { AiFix.count }) { Ai::CustomerContact.follow! }
 
-    case_ = Ai::Radar.new.follow_cases.first
-    assert_equal ['corrigido', 'Chegou ao rastreio: AB123456789BR.'], [case_.state, case_.detail]
+    assert_empty Ai::Radar.new.follow_cases # chegou ao rastreio: concluído, sai do radar
+  end
+
+  test 'cliente esperando, mas o pedido chegou ao rastreio: conversa concluída' do
+    contact = ask_and_send
+    Attempt.create!(kinds: :create_correios_order, status: :success, tiny_order_id: 920963834)
+    Attempt.create!(kinds: :emission_invoice, status: :success, tiny_order_id: 920963834)
+    Attempt.create!(kinds: :send_xml, status: :success, tiny_order_id: 920963834)
+    Attempt.create!(kinds: :get_tracking, status: :success, tiny_order_id: 920963834, tracking: 'AB123456789BR')
+
+    Ai::CustomerContact.sweep!
+
+    assert_equal ['concluido', 'rastreio', 'AB123456789BR'], [contact.reload.status, contact.follow_stage, contact.tracking_code]
+    aviso = contact.conversation.messages.order(:id).last
+    assert_includes aviso.body, 'Código de rastreio: AB123456789BR'
+    assert_no_difference(-> { Whatsapp::Message.count }) { Ai::CustomerContact.sweep! } # avisa uma vez só
+    assert_no_enqueued_jobs(only: AiCustomerReplyJob) { customer_says(contact, 'Oi?') ; Ai::CustomerContact.read_reply!(contact) }
+  end
+
+  test 'pedido já criado no Correios enquanto esperava na fila: não pergunta ao cliente' do
+    whatsapp_has
+    contact = ask
+    Attempt.create!(kinds: :create_correios_order, status: :success, tiny_order_id: 920963834)
+
+    assert_nil Ai::CustomerContact.pump!
+    assert_equal 'concluido', contact.reload.status
+    assert_equal 0, Whatsapp::Message.count
+  end
+
+  test 'aviso do rastreio espera o horário comercial e avisa a equipe se o número do suporte cair' do
+    contact = ask_and_send
+    %i[create_correios_order emission_invoice send_xml].each { |k| Attempt.create!(kinds: k, status: :success, tiny_order_id: 920963834) }
+    Attempt.create!(kinds: :get_tracking, status: :success, tiny_order_id: 920963834, tracking: 'AB123456789BR')
+    travel_to Time.zone.local(2026, 12, 7, 21, 0, 0)
+    assert_no_difference(-> { Whatsapp::Message.count }) { Ai::CustomerContact.sweep! }
+    assert_equal 'concluido', contact.reload.status
+
+    @support.update!(state: 'disconnected')
+    admin!
+    travel_to Time.zone.local(2026, 12, 8, 10, 0, 0)
+    assert_difference(-> { AiAlert.count }, 1) { Ai::CustomerContact.sweep! }
+
+    @support.update!(state: 'connected')
+    assert_difference(-> { Whatsapp::Message.count }, 1) { Ai::CustomerContact.sweep! }
   end
 end
 

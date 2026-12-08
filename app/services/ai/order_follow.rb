@@ -30,7 +30,7 @@ module Ai
         STEPS.map do |key, label, icon|
           mine = attempts.select { |a| a.kinds == key }
           success = mine.find { |a| a.status == 'success' }
-          failing = success ? [] : mine.select { |a| a.status == 'error' && (previous_done_at.nil? || a.created_at >= previous_done_at) }
+          failing = success ? [] : mine.select { |a| %w[error fail].include?(a.status) && (previous_done_at.nil? || a.created_at >= previous_done_at) }
           step = { key:, label:, icon:, done: success.present?, at: success&.created_at, tries: failing.size,
                    error: failing.last && (failing.last.message.presence || failing.last.error).to_s.split(' Corrija').first.truncate(220),
                    failing_since: failing.first&.created_at, tracking: success&.tracking.presence }
