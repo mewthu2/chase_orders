@@ -20,6 +20,17 @@ module Ai
     THANKS = 'Obrigado, %<nome>s! Atualizamos o endereço do pedido %<pedido>s para: %<endereco>s. Ele segue para o envio 💛'
     LOOKBACK = 5.days
 
+    # Cuidados para o número não ser banido (a Evolution não é a API oficial do WhatsApp): o agente só puxa
+    # conversa em horário comercial, uma de cada vez, com intervalo aleatório entre elas e limite por dia;
+    # confere antes se o número tem WhatsApp e mostra "digitando…" antes de mandar.
+    WINDOW_DAYS = (1..6) # segunda a sábado
+    WINDOW_HOURS = (9...19)
+    MIN_GAP = 6.minutes
+    MAX_JITTER = 5.minutes
+    DAILY_CAP = 25
+    MAX_TRIES = 2
+    FOLLOW_FOR = 10.days
+
     REPLY_SCHEMA = {
       type: 'object', additionalProperties: false,
       required: %w[action cep endereco numero complemento bairro cidade uf confidence reason],
@@ -48,8 +59,57 @@ module Ai
       end
       contact.status = 'aguardando_numero'
       contact.save!
-      deliver!(contact)
+      AiCustomerContactPumpJob.kick
+      contact
     end
+
+    # Manda a próxima pergunta da fila, se já pode (horário, intervalo, limite do dia, número conectado).
+    # Devolve quando tentar de novo (nil: fila vazia).
+    def pump!
+      queue = AiCustomerContact.where(status: 'aguardando_numero').where('created_at > ?', LOOKBACK.ago).order(:id)
+      contact = queue.first
+      return nil unless contact
+
+      wait = wait_before_next
+      if wait.positive?
+        queue.update_all(error: blocked_reason, updated_at: Time.current)
+        return wait
+      end
+
+      deliver!(contact)
+      queue.exists? ? MIN_GAP + rand(MAX_JITTER.to_i).seconds : nil
+    end
+
+    # Quanto falta para poder puxar a próxima conversa (0: pode agora).
+    def wait_before_next(now = Time.current)
+      connection = support_connection
+      return 30.minutes unless connection&.connected?
+      return next_window(now) - now unless in_window?(now)
+      return next_window(now.tomorrow.beginning_of_day) - now if sent_today(now) >= DAILY_CAP
+
+      last = AiCustomerContact.where.not(sent_at: nil).maximum(:sent_at)
+      last && last > now - MIN_GAP ? (last + MIN_GAP) - now : 0
+    end
+
+    def blocked_reason(now = Time.current)
+      connection = support_connection
+      return (connection ? 'WhatsApp do suporte desconectado' : 'Nenhum WhatsApp de suporte configurado') unless connection&.connected?
+      return 'Fora do horário (segunda a sábado, das 9h às 19h): sai no próximo horário' unless in_window?(now)
+      return "Limite de #{DAILY_CAP} conversas por dia atingido: sai amanhã" if sent_today(now) >= DAILY_CAP
+
+      'Na fila: uma conversa de cada vez, com intervalo entre elas'
+    end
+
+    def in_window?(time) = WINDOW_DAYS.cover?(time.wday) && WINDOW_HOURS.cover?(time.hour)
+
+    def next_window(time)
+      day = time
+      day = day.tomorrow.beginning_of_day until WINDOW_DAYS.cover?(day.wday) && day.hour < WINDOW_HOURS.last
+      start = day.change(hour: WINDOW_HOURS.first)
+      [start, time].max + rand(10.minutes.to_i).seconds
+    end
+
+    def sent_today(now) = AiCustomerContact.where(sent_at: now.beginning_of_day..now).count
 
     # Manda a pergunta (ou deixa na fila se o número do suporte não estiver conectado).
     def deliver!(contact)
@@ -59,17 +119,33 @@ module Ai
         return contact
       end
 
-      message = send_text!(connection, contact, render(AiAgentSetting.current.whatsapp_message.presence || DEFAULT_MESSAGE, contact), "ai-address-#{contact.id}")
+      jid = whatsapp_jid(connection, contact.phone)
+      unless jid
+        contact.update!(status: 'sem_telefone', error: 'Esse telefone não tem WhatsApp')
+        return contact
+      end
+
+      contact.increment!(:send_tries)
+      message = send_text!(connection, contact, render(AiAgentSetting.current.whatsapp_message.presence || DEFAULT_MESSAGE, contact),
+                           "ai-address-#{contact.id}-#{contact.send_tries}", jid: jid)
       contact.update!(status: 'enviado', error: nil, sent_at: message.sent_at, conversation: message.conversation, message: message)
       contact
     end
 
     # Rotina do agente: manda o que esperava o número conectar e marca o que não saiu.
     def sweep!
-      AiCustomerContact.where(status: 'aguardando_numero').where('created_at > ?', LOOKBACK.ago).find_each { |c| deliver!(c) }
       AiCustomerContact.where(status: 'enviado').includes(:message).find_each do |c|
-        c.update!(status: 'falhou', error: "Envio: #{c.message.error_code}") if c.message && %w[failed uncertain].include?(c.message.state)
+        next unless c.message && %w[failed uncertain].include?(c.message.state)
+
+        # Recusado pela Evolution antes de sair (ex.: número no formato errado): volta para a fila uma vez.
+        if c.message.state == 'failed' && c.send_tries < MAX_TRIES
+          c.update!(status: 'aguardando_numero', error: "Nova tentativa: #{c.message.error_code}")
+        else
+          c.update!(status: 'falhou', error: "Envio: #{c.message.error_code}")
+        end
       end
+      AiCustomerContactPumpJob.kick if AiCustomerContact.where(status: 'aguardando_numero').exists?
+      follow!
     rescue StandardError => e
       Rails.logger.warn("[Ai::CustomerContact] #{e.class}: #{e.message}")
     end
@@ -141,20 +217,62 @@ module Ai
       Rails.logger.warn("[Ai::CustomerContact] obrigado não enviado (#{contact.id}): #{e.message}")
     end
 
+    # Acompanha os pedidos com endereço corrigido (pelo agente, pela equipe ou pelo cliente no WhatsApp) até o
+    # código de rastreio: grava a etapa no contato do cliente, avisa a equipe (uma vez por etapa) quando uma etapa
+    # trava e registra quando o pedido chega ao rastreio.
+    def follow!
+      fixed = AiFix.where(kind: 'endereco', status: 'aplicada', source: %w[ia equipe cliente])
+                   .where('created_at > ?', FOLLOW_FOR.ago).distinct.pluck(:subject)
+      done = AiFix.where(subject: fixed, source: 'acompanhamento', status: 'aplicada').distinct.pluck(:subject)
+      (fixed - done).each do |subject|
+        tiny_order_id = subject[/\d{6,}/] or next
+        follow_one!(tiny_order_id, subject)
+      end
+    end
+
+    def follow_one!(tiny_order_id, subject)
+      follow = OrderFollow.new(tiny_order_id)
+      step = follow.current
+      contact = AiCustomerContact.find_by(tiny_order_id: tiny_order_id)
+      number = contact&.order_number || tiny_order_id
+      if step.nil?
+        contact&.update!(follow_stage: 'rastreio', tracking_code: follow.tracking, followed_at: Time.current)
+        return AiFix.log!(kind: 'endereco', status: 'aplicada', subject:, source: 'acompanhamento',
+                          summary: "Pedido #{number} chegou ao rastreio#{" (#{follow.tracking})" if follow.tracking}: criado no Correios, nota emitida e XML enviado depois da correção do endereço.")
+      end
+
+      contact.update!(follow_stage: step[:key]) if contact && contact.follow_stage != step[:key]
+      return unless follow.stuck?
+      return if AiFix.where(subject:, source: 'acompanhamento', status: 'sem_alteracao').where('summary LIKE ?', "%#{step[:label]}%").exists?
+
+      AiFix.log!(kind: 'endereco', status: 'sem_alteracao', subject:, source: 'acompanhamento',
+                 summary: "Pedido #{number} (endereço corrigido) travou na etapa \"#{step[:label]}\" depois de #{step[:tries]} tentativa(s): #{step[:error]}")
+    end
+
     # Número escolhido nas configurações do agente; sem escolha, o que tem "Suporte" no nome.
     def support_connection
       id = AiAgentSetting.current.whatsapp_connection_id
       (id && Whatsapp::Connection.find_by(id: id)) || Whatsapp::Connection.where('name LIKE ?', '%uporte%').order(:id).first
     end
 
-    def send_text!(connection, contact, body, nonce)
+    # O endereço do número no WhatsApp, como a Evolution conhece (celular antigo vem sem o nono dígito).
+    # nil: o número não tem WhatsApp.
+    def whatsapp_jid(connection, phone)
+      found = connection.gateway.check_numbers([phone.delete_prefix('+')]).first || {}
+      found['exists'] && Whatsapp::Phone.individual_jid?(found['jid']) ? found['jid'] : nil
+    end
+
+    def send_text!(connection, contact, body, nonce, jid: nil)
       message = nil
       connection.with_lock do
         message = connection.messages.find_by(client_nonce: nonce)
         unless message
-          wa = Whatsapp::Contact.resolve!(connection, { 'remoteJid' => "#{contact.phone.delete_prefix('+')}@s.whatsapp.net" },
-                                          name: contact.conversation_id ? nil : contact.customer_name)
-          conversation = connection.conversations.find_or_create_by!(contact: wa)
+          conversation = contact.conversation if contact.conversation&.connection_id == connection.id && jid.nil?
+          unless conversation
+            wa = Whatsapp::Contact.resolve!(connection, { 'remoteJid' => jid || "#{contact.phone.delete_prefix('+')}@s.whatsapp.net" },
+                                            name: contact.conversation_id ? nil : contact.customer_name)
+            conversation = connection.conversations.find_or_create_by!(contact: wa)
+          end
           message = conversation.messages.create!(connection: connection, client_nonce: nonce, body: body, direction: 'outgoing',
                                                   state: 'queued', sent_at: Time.current, by_agent: true)
           conversation.update!(last_message_at: message.sent_at, last_message_preview: message.preview.truncate(180))

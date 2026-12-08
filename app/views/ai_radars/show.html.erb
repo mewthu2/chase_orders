@@ -44,7 +44,7 @@
 
   <div class="ai-lanes">
     <% areas.each_with_index do |(key, icon, title, help), lane| %>
-      <% list = (by_area[key] || []).sort_by { |c| [%w[precisa falhou cliente aguardando corrigido].index(c.state), -c.since.to_i] } %>
+      <% list = (by_area[key] || []).sort_by { |c| [%w[precisa falhou cliente aguardando acompanhando corrigido].index(c.state), -c.since.to_i] } %>
       <section class="panel pg-card ai-lane" style="--i: <%= lane %>">
         <header class="ai-lane-head">
           <span class="ai-ic"><i class="fas <%= icon %>"></i></span>
@@ -72,6 +72,17 @@
                   </div>
                 <% elsif c.state == 'aguardando' %>
                   <div class="ai-case-fix is-wait"><i class="fas fa-hourglass-half"></i><span>O agente age neste caso na próxima rodada<%= ' ou em Rodar agora' if on %>.</span></div>
+                <% end %>
+                <% if c.follow %>
+                  <ol class="ai-follow">
+                    <% c.follow.steps.each_with_index do |s, si| %>
+                      <% now = !s[:done] && c.follow.current&.dig(:key) == s[:key] %>
+                      <li class="<%= 'is-done' if s[:done] %><%= ' is-now' if now %><%= ' is-bad' if now && s[:error] %>" style="--i: <%= si %>">
+                        <span class="ai-follow-dot"><i class="fas <%= s[:done] ? 'fa-check' : s[:icon] %>"></i></span>
+                        <span class="ai-follow-txt"><b><%= s[:label] %></b><small><% if s[:done] %><%= l(s[:at], format: '%d/%m %H:%M') %><%= " · #{s[:tracking]}" if s[:tracking] %><% elsif now %><%= s[:error] ? "#{s[:tries]} tentativa(s) com erro" : 'agora' %><% else %>depois<% end %></small></span>
+                      </li>
+                    <% end %>
+                  </ol>
                 <% end %>
                 <% if c.contact %><%= render 'ai_customer_contacts/thread', contact: c.contact %><% end %>
               </article>
