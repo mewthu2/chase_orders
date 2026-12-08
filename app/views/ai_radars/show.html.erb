@@ -1,7 +1,8 @@
 <% content_for :title, "Em ação · #{Ai::Agents::COMPLETUDE.short}" %>
 <% areas = [['ncm', 'fa-barcode', 'NCM do produto', 'Pedidos do Honey parados na nota porque um produto está sem NCM.'],
             ['endereco', 'fa-map-location-dot', 'Endereço / CEP', 'Pedidos do site que o Correios recusou por CEP que não existe.'],
-            ['nota_fiscal', 'fa-file-invoice', 'Nota rejeitada', 'NF-e de produção que a SEFAZ rejeitou nos últimos 3 dias.']] %>
+            ['nota_fiscal', 'fa-file-invoice', 'Nota rejeitada', 'NF-e de produção que a SEFAZ rejeitou nos últimos 3 dias.'],
+            ['fila', 'fa-layer-group', 'Filas: Correios, nota e XML', 'Pedidos do site e do B2B parados na criação, na nota ou no XML (fora a espera normal dos Correios).']] %>
 <% by_area = @radar.by_area %>
 <% counts = @radar.cases.map(&:state).tally %>
 <% on = @setting.enabled && ENV['AI_DOCTOR'] != 'off' && @configured %>

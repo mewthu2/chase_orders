@@ -55,6 +55,8 @@ module Ai
          products.map { |p| { sku: p.sku, campo: 'ncm', antes: nil, depois: ncm } }, products.first]
       when 'endereco'
         suggest_address!(fix, values)
+      when 'fila'
+        suggest_queue!(fix, values)
       else
         ['Orientação registrada para o agente (nada foi alterado na nota).', [], nil]
       end
@@ -87,6 +89,24 @@ module Ai
       correction.save!
       ["Endereço do pedido #{tiny_order_id} corrigido (#{fields.map { |k, v| "#{k}: #{v}" }.join(', ')}). O Correios cria o pedido na próxima rodada.",
        changes, correction]
+    end
+
+    # Fila: campos de endereço do pedido (opcionais). Sem nenhum, fica só a orientação para o agente.
+    def suggest_queue!(fix, values)
+      tiny_order_id = fix.subject[/pedido Tiny (\d+)/, 1]
+      fields = values.slice('cep', 'bairro', 'numero', 'complemento').compact_blank
+      return ['Orientação registrada para o agente (nada foi alterado no pedido).', [], nil] if fields.empty? || tiny_order_id.nil?
+
+      if fields['cep']
+        fields['cep'] = fields['cep'].gsub(/\D/, '')
+        raise ArgumentError, "o CEP #{fields['cep']} não existe no ViaCEP" unless fields['cep'].size == 8 && Nfe::Ibge.lookup(fields['cep'])
+      end
+      correction = AddressCorrection.find_or_initialize_by(tiny_order_id: tiny_order_id)
+      changes = fields.map { |field, value| { campo: field, antes: correction[field].presence, depois: value } }
+      correction.assign_attributes(fields)
+      correction.save!
+      tail = fix.subject.include?('Emissão da nota') ? ' Na nota já emitida no Tiny, digite o mesmo valor e clique em "Já corrigi no Tiny".' : ' A próxima rodada já usa o endereço novo.'
+      ["Endereço do pedido #{tiny_order_id} corrigido (#{fields.map { |k, v| "#{k}: #{v}" }.join(', ')}).#{tail}", changes, correction]
     end
 
     def learn_suggestion!(fix, note, done, user)

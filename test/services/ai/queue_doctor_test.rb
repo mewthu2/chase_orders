@@ -1,0 +1,147 @@
+require 'test_helper'
+require 'webmock/minitest'
+require 'minitest/mock'
+
+class Ai::QueueDoctorTest < ActiveSupport::TestCase
+  OPENAI = 'https://api.openai.com/v1/chat/completions'.freeze
+  ADDRESS = { endereco: 'Rua das Flores', numero: '10', complemento: '', bairro: '', cep: '35500000', cidade: 'Divinópolis', uf: 'MG' }.freeze
+
+  def setup
+    WebMock.reset_executed_requests!
+    AiRule.import_docs!
+    @env = ENV.to_h.slice('OPENAI_API_KEY', 'TOKEN_TINY3_PRODUCTION')
+    ENV['OPENAI_API_KEY'] = 'sk-test'
+    ENV['TOKEN_TINY3_PRODUCTION'] = 'tiny3'
+    travel_to Time.zone.local(2026, 12, 7, 10, 0, 0)
+    stub_request(:get, 'https://viacep.com.br/ws/35500000/json/')
+      .to_return(status: 200, headers: { 'Content-Type' => 'application/json' },
+                 body: { cep: '35500-000', logradouro: '', bairro: '', localidade: 'Divinópolis', uf: 'MG', ibge: '3122306' }.to_json)
+    stub_request(:get, %r{viacep\.com\.br/ws/MG/}).to_return(status: 200, headers: { 'Content-Type' => 'application/json' }, body: '[]')
+  end
+
+  def teardown
+    %w[OPENAI_API_KEY TOKEN_TINY3_PRODUCTION].each { |k| @env[k] ? ENV[k] = @env[k] : ENV.delete(k) }
+    travel_back
+  end
+
+  def admin!
+    User.create!(name: 'Admin', email: "admin_#{SecureRandom.hex(3)}@example.com", password: 'password123')
+        .tap { |u| u.profiles << Profile.find(Profile::ADMIN) }
+  end
+
+  # Erro repetido na fila, há uma hora.
+  def failing(kind, text, tries: 4, tiny_order_id: 921_043_578, order_correios_id: '25514036', field: :message)
+    tries.times do |i|
+      Attempt.create!(kinds: kind, status: :error, tiny_order_id:, order_correios_id:, field => text, created_at: (60 - i).minutes.ago)
+    end
+  end
+
+  def openai_answers(answer)
+    stub_request(:post, OPENAI).to_return(status: 200, body: { choices: [{ message: { content: answer.to_json } }] }.to_json)
+  end
+
+  def run_with_tiny(address = ADDRESS, &block)
+    Tiny::Orders.stub(:obtain_order, ->(*) { { pedido: { endereco_entrega: address } } }, &block)
+  end
+
+  test 'XML indisponível para faturamento é espera dos Correios: não atua nem avisa' do
+    # Como vem dos Correios: acento escapado e espaços não quebráveis (U+00A0).
+    failing(:send_xml, "Pedido informado (25514403) indispon\\u00edvel\u00A0para\u00A0faturamento ou j\\u00e1 faturado.")
+    failing(:send_xml, 'Pedido informado (25514404) indisponível para faturamento ou já faturado.', order_correios_id: '25514404', tiny_order_id: 921_000_001)
+
+    assert_empty Ai::QueueDoctor.new.stuck
+    assert_no_difference(-> { AiFix.count }) { Ai::QueueDoctor.run_pending }
+  end
+
+  test 'erro recente ou de poucas tentativas ainda é da rotina' do
+    failing(:send_xml, 'Erro 500 dos Correios', tries: 2)
+    assert_empty Ai::QueueDoctor.new.stuck
+  end
+
+  test 'pedido que já passou na fila não é caso' do
+    failing(:send_xml, 'Erro 500 dos Correios')
+    Attempt.create!(kinds: :send_xml, status: :success, order_correios_id: '25514036', tiny_order_id: 921_043_578)
+    assert_empty Ai::QueueDoctor.new.stuck
+  end
+
+  test 'bairro não presente na criação: completa pelo CEP e registra como corrigido' do
+    failing(:create_correios_order, 'bairro não presente', order_correios_id: nil, field: :error)
+
+    run_with_tiny { Ai::QueueDoctor.run_pending }
+
+    assert_equal 'Centro', AddressCorrection.for(921_043_578).bairro
+    fix = AiFix.last
+    assert_equal %w[fila aplicada], [fix.kind, fix.status]
+    assert_includes fix.summary, 'bairro "Centro"'
+    assert_no_difference(-> { AiFix.count }) { run_with_tiny { Ai::QueueDoctor.run_pending } } # não repete o caso
+  end
+
+  test 'nota recusada por bairro: grava o certo e avisa a equipe com o que digitar no Tiny' do
+    admin!
+    failing(:emission_invoice, 'A nota fiscal não foi enviada, pois contêm erros O campo "Bairro" não foi preenchido ou está inválido')
+
+    assert_difference(-> { AiAlert.count }, 1) { run_with_tiny { Ai::QueueDoctor.run_pending } }
+
+    fix = AiFix.last
+    assert_equal %w[fila sem_alteracao], [fix.kind, fix.status]
+    assert_includes fix.summary, 'o certo é bairro "Centro"'
+    assert_includes fix.summary, 'Já corrigi no Tiny'
+    assert_equal 'Centro', AddressCorrection.for(921_043_578).bairro
+  end
+
+  test 'erro que a IA não resolve vira caso para alguém, com o histórico do erro no pedido à IA' do
+    admin!
+    failing(:create_correios_order_honey, 'Correios 500: detached entity passed to persist', tiny_order_id: nil, order_correios_id: nil)
+    Attempt.where(kinds: :create_correios_order_honey).update_all(b2b_order_id: 166)
+    openai_answers(diagnosis: 'Erro interno dos Correios repetido: confira se o pedido 166 já existe lá.', confidence: 0.8, action: 'nenhuma', campo: '', valor: '')
+
+    assert_difference(-> { AiAlert.count }, 1) { Ai::QueueDoctor.run_pending }
+
+    fix = AiFix.last
+    assert_equal ['fila', 'sem_alteracao', 'Criação no Correios (atacado Honey) · pedido de atacado #166'], [fix.kind, fix.status, fix.subject]
+    sent = JSON.parse(WebMock::RequestRegistry.instance.requested_signatures.hash.keys.find { |r| r.uri.to_s.include?('openai') }.body)
+    assert_includes sent.dig('messages', 0, 'content'), 'Filas: o que a IA não resolve sozinha' # regras da área fila
+    assert_includes sent.dig('messages', 1, 'content'), 'historico_deste_erro'
+  end
+
+  test 'IA manda aguardar: não registra correção nem chama a IA de novo logo em seguida' do
+    failing(:send_xml, 'Timeout na comunicação com os Correios')
+    openai_answers(diagnosis: 'Instabilidade passageira.', confidence: 0.9, action: 'aguardar', campo: '', valor: '')
+    Ai::QueueDoctor.stub(:wait_on_routine!, true) do
+      assert_no_difference(-> { AiFix.count }) { run_with_tiny { Ai::QueueDoctor.run_pending } }
+    end
+    Ai::QueueDoctor.stub(:waiting_on_routine?, true) { assert_empty Ai::QueueDoctor.new.stuck }
+  end
+
+  test 'IA completa um campo do endereço só com valor conferido' do
+    failing(:send_xml, 'Destinatário sem número no endereço', order_correios_id: '1')
+    openai_answers(diagnosis: 'Falta o número.', confidence: 0.9, action: 'completar_endereco', campo: 'cep', valor: '99999-999')
+    stub_request(:get, 'https://viacep.com.br/ws/99999999/json/').to_return(status: 200, body: { erro: true }.to_json)
+
+    run_with_tiny { Ai::QueueDoctor.run_pending }
+
+    assert_equal 'sem_alteracao', AiFix.last.status
+    assert_nil AddressCorrection.for(921_043_578)
+  end
+
+  test 'sugestão da equipe num caso de fila grava o endereço e vira regra aprendida da área fila' do
+    user = admin!
+    fix = AiFix.create!(kind: 'fila', status: 'sem_alteracao', source: 'ia', subject: 'Emissão da nota (site) · pedido Tiny 921043578', summary: 'Não corrigiu.')
+
+    done = Ai::Learning.suggest!(fix, user: user, note: 'Bairro de Divinópolis sem bairro no CEP: use Centro.', values: { bairro: 'Centro' })
+
+    assert_includes done, 'Já corrigi no Tiny'
+    assert_equal 'Centro', AddressCorrection.for(921_043_578).bairro
+    rule = AiRule.last
+    assert_equal %w[aprendido fila], [rule.source, rule.areas]
+  end
+
+  test 'o radar mostra os pedidos parados nas filas, fora a espera dos Correios' do
+    failing(:emission_invoice, 'Erro estranho do Tiny')
+    failing(:send_xml, 'Pedido informado (1) indisponível para faturamento ou já faturado.', order_correios_id: '2', tiny_order_id: 921_000_002)
+
+    cases = Ai::Radar.new.queue_cases
+    assert_equal ['Emissão da nota (site) · pedido Tiny 921043578'], cases.map(&:title)
+    assert_equal 'aguardando', cases.first.state
+  end
+end

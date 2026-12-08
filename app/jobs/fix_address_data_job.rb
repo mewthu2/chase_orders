@@ -26,6 +26,8 @@ class FixAddressDataJob < ActiveJob::Base
     # Conversas do agente com os clientes: mensagem que não saiu, pedido que chegou ao rastreio (avisa o
     # cliente), etapa travada. Sem isso só rodariam no botão "Rodar agora".
     Ai::CustomerContact.sweep! if AiAgentSetting.current.enabled
+    # Pedidos parados na criação, na emissão da nota ou no envio do XML (site e B2B).
+    Ai::QueueDoctor.run_pending
   end
 
   # Último erro de cada pedido que ainda não foi criado e ainda não tem bairro/número corrigido.

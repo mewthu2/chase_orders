@@ -18,7 +18,7 @@ class AiAgentsController < ApplicationController
 
   def update
     setting = AiAgentSetting.current
-    attrs = params.require(:ai_agent_setting).permit(:enabled, :ncm_enabled, :address_enabled, :note_enabled, :min_confidence, :model, :instructions, :whatsapp_enabled, :whatsapp_connection_id, :whatsapp_message)
+    attrs = params.require(:ai_agent_setting).permit(:enabled, :ncm_enabled, :address_enabled, :note_enabled, :queue_enabled, :min_confidence, :model, :instructions, :whatsapp_enabled, :whatsapp_connection_id, :whatsapp_message)
     attrs[:min_confidence] = attrs[:min_confidence].to_s.tr(',', '.').to_f / 100 if attrs.key?(:min_confidence)
     attrs[:alert_user_ids] = Array(params.dig(:ai_agent_setting, :alert_user_ids)).map(&:to_i).reject(&:zero?).uniq if params.dig(:ai_agent_setting, :alert_user_ids)
     if setting.update(attrs)

@@ -2,7 +2,8 @@
 # agente; as "aprendidas" nascem quando alguém marca uma correção da IA como errada e explica o certo.
 class AiRule < ApplicationRecord
   AREAS = {
-    'geral' => 'Geral', 'ncm' => 'NCM do produto', 'endereco' => 'Endereço / CEP', 'nota_fiscal' => 'Nota fiscal'
+    'geral' => 'Geral', 'ncm' => 'NCM do produto', 'endereco' => 'Endereço / CEP', 'nota_fiscal' => 'Nota fiscal',
+    'fila' => 'Filas (Correios, nota e XML)'
   }.freeze
   SOURCES = {
     'sistema' => ['Regra inicial', 'gray'], 'equipe' => ['Escrita pela equipe', 'blue'], 'aprendido' => ['Aprendida', 'purple']
