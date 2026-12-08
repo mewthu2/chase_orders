@@ -80,7 +80,7 @@
                       <% now = !s[:done] && c.follow.current&.dig(:key) == s[:key] %>
                       <li class="<%= 'is-done' if s[:done] %><%= ' is-now' if now %><%= ' is-bad' if now && s[:error] %>" style="--i: <%= si %>">
                         <span class="ai-follow-dot"><i class="fas <%= s[:done] ? 'fa-check' : s[:icon] %>"></i></span>
-                        <span class="ai-follow-txt"><b><%= s[:label] %></b><small><% if s[:done] %><%= l(s[:at], format: '%d/%m %H:%M') %><%= " · #{s[:tracking]}" if s[:tracking] %><% elsif now %><%= s[:error] ? "#{s[:tries]} tentativa(s) com erro" : 'agora' %><% else %>depois<% end %></small></span>
+                        <span class="ai-follow-txt"><b><%= s[:label] %></b><small><% if s[:done] %><%= l(s[:at], format: '%d/%m %H:%M') %><% elsif now %><%= s[:error] ? "#{s[:tries]} tentativa(s) com erro" : 'agora' %><% else %>depois<% end %></small></span>
                       </li>
                     <% end %>
                   </ol>

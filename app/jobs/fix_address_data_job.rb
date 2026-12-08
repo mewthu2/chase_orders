@@ -23,8 +23,8 @@ class FixAddressDataJob < ActiveJob::Base
     return unless tiny_order_id.nil?
 
     Ai::AddressFixer.run_pending
-    # Conversas do agente com os clientes: mensagem que não saiu, pedido que chegou ao rastreio (avisa o
-    # cliente), etapa travada. Sem isso só rodariam no botão "Rodar agora".
+    # Conversas do agente com os clientes: mensagem que não saiu, pedido com a nota emitida (conclui o caso),
+    # etapa travada. Sem isso só rodariam no botão "Rodar agora".
     Ai::CustomerContact.sweep! if AiAgentSetting.current.enabled
     # Pedidos parados na criação, na emissão da nota ou no envio do XML (site e B2B).
     Ai::QueueDoctor.run_pending

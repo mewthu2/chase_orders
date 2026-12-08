@@ -10,7 +10,7 @@ module Ai
 
     STATES = {
       'aguardando' => ['Na fila do agente', 'blue', 'fa-hourglass-half'],
-      'acompanhando' => ['Corrigido, acompanhando até o rastreio', '#39c5cf', 'fa-route'],
+      'acompanhando' => ['Corrigido, acompanhando até a nota', '#39c5cf', 'fa-route'],
       'corrigido' => ['Corrigido, seguindo', 'green', 'fa-circle-check'],
       'cliente' => ['Esperando o cliente', 'purple', 'fa-comments'],
       'precisa' => ['Precisa de alguém', 'yellow', 'fa-user-gear'],
@@ -74,7 +74,7 @@ module Ai
     end
 
     # Pedidos do site com endereço corrigido (agente, equipe ou cliente no WhatsApp) nos últimos dias,
-    # acompanhados até o código de rastreio. Chegou ao rastreio: o caso está concluído e sai do radar.
+    # acompanhados até a nota emitida. Nota emitida: o caso está concluído e sai do radar.
     def follow_cases
       subjects = AiFix.where(kind: 'endereco', status: 'aplicada', source: %w[ia equipe cliente])
                       .where('created_at > ?', Ai::CustomerContact::FOLLOW_FOR.ago).order(:id).pluck(:subject, :created_at).to_h
