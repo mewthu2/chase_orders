@@ -2,7 +2,7 @@
 <% kinds = AiFix::KINDS.transform_values { |v| [v[0], v[1], ''] } %>
 <% fmt_changes = ->(list) { Array(list).map { |c| [c['sku'], c['campo']].compact.join(' ') + ": #{c['antes'].presence || 'vazio'} → #{c['depois']}" }.join(' · ').presence || '—' } %>
 <% map = ->(f) {
-     { id: f.id, record: f, quando: f.created_at, tipo: f.kind, assunto: f.subject, resumo: f.summary.presence || '—', st: f.status,
+     { id: f.id, record: f, quando: f.created_at, tipo: f.kind, assunto: f.subject, resumo: [f.summary.presence || '—', f.tracking_note].compact.join(' · '), st: f.status,
        origem: AiFix::SOURCES[f.source] || f.source.to_s.presence || '—',
        confianca: f.confidence ? "#{(f.confidence.to_f * 100).round}%" : '—',
        motivo: f.reasoning.presence || '—', mudancas: fmt_changes.call(f.field_changes), modelo: f.model.presence || '—',

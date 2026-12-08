@@ -245,7 +245,7 @@ module Ai
     def follow!
       fixed = AiFix.where(kind: 'endereco', status: 'aplicada', source: %w[ia equipe cliente])
                    .where('created_at > ?', FOLLOW_FOR.ago).distinct.pluck(:subject)
-      done = AiFix.where(subject: fixed, source: 'acompanhamento', status: 'aplicada').distinct.pluck(:subject)
+      done = AiFix.where(kind: 'endereco', status: 'aplicada', subject: fixed).select(&:tracked?).map(&:subject)
       (fixed - done).each do |subject|
         tiny_order_id = subject[/\d{6,}/] or next
         follow_one!(tiny_order_id, subject)
@@ -259,8 +259,10 @@ module Ai
       number = contact&.order_number || tiny_order_id
       if step.nil?
         conclude!(contact, follow) if contact
-        return AiFix.log!(kind: 'endereco', status: 'aplicada', subject:, source: 'acompanhamento',
-                          summary: "Pedido #{number} chegou ao rastreio#{" (#{follow.tracking})" if follow.tracking}: criado no Correios, nota emitida e XML enviado depois da correção do endereço.")
+        # Não é uma correção nova: marca a correção do endereço (fica uma linha só em Correções).
+        return AiFix.where(kind: 'endereco', status: 'aplicada', subject:, source: %w[ia equipe cliente]).find_each do |fix|
+          fix.update!(payload: (fix.payload || {}).merge('rastreio' => follow.tracking, 'rastreio_em' => Time.current.iso8601))
+        end
       end
 
       contact.update!(follow_stage: step[:key]) if contact && contact.follow_stage != step[:key]
@@ -278,7 +280,11 @@ module Ai
 
     # Cliente com quem o agente conversou e cujo pedido chegou ao rastreio: recebe o código no WhatsApp (uma vez,
     # em horário comercial). Número do suporte caído: avisa a equipe.
+    # Desligado por decisão do dono (2026-12-07): por enquanto o cliente não recebe o rastreio pelo agente.
+    # Para ligar: AI_TRACKING_NOTICE=on no Heroku.
     def notify_tracking!(now = Time.current)
+      return unless ENV['AI_TRACKING_NOTICE'] == 'on'
+
       pending = AiCustomerContact.where(status: 'concluido', follow_stage: 'rastreio').where.not(conversation_id: nil)
                                  .where('followed_at > ?', LOOKBACK.ago).to_a
       return if pending.empty?

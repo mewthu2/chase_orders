@@ -13,6 +13,8 @@ class Ai::CustomerContactTest < ActiveSupport::TestCase
 
   def setup
     WebMock.reset_executed_requests!
+    @tracking_env = ENV['AI_TRACKING_NOTICE']
+    ENV['AI_TRACKING_NOTICE'] = 'on'
     @env = ENV['OPENAI_API_KEY']
     ENV['OPENAI_API_KEY'] = 'sk-test'
     @evo_env = EVO_ENV.keys.index_with { |k| ENV[k] }
@@ -29,6 +31,7 @@ class Ai::CustomerContactTest < ActiveSupport::TestCase
   def teardown
     @env ? ENV['OPENAI_API_KEY'] = @env : ENV.delete('OPENAI_API_KEY')
     @evo_env.each { |k, v| v ? ENV[k] = v : ENV.delete(k) }
+    @tracking_env ? ENV['AI_TRACKING_NOTICE'] = @tracking_env : ENV.delete('AI_TRACKING_NOTICE')
     travel_back
   end
 
@@ -223,9 +226,10 @@ class Ai::CustomerContactTest < ActiveSupport::TestCase
 
     Attempt.create!(kinds: :send_xml, status: :success, tiny_order_id: 920963834)
     Attempt.create!(kinds: :get_tracking, status: :success, tiny_order_id: 920963834, tracking: 'AB123456789BR')
-    Ai::CustomerContact.follow!
-    assert_includes AiFix.last.summary, 'chegou ao rastreio (AB123456789BR)'
-    assert_no_difference(-> { AiFix.count }) { Ai::CustomerContact.follow! }
+    assert_no_difference(-> { AiFix.where(status: 'aplicada').count }) { Ai::CustomerContact.follow! } # sem linha duplicada
+    fix = AiFix.find_by(source: 'cliente', status: 'aplicada')
+    assert_match(/\AChegou ao rastreio \(AB123456789BR\) em /, fix.reload.tracking_note)
+    assert_no_changes(-> { fix.reload.payload }) { Ai::CustomerContact.follow! }
 
     assert_empty Ai::Radar.new.follow_cases # chegou ao rastreio: concluído, sai do radar
   end
@@ -244,6 +248,15 @@ class Ai::CustomerContactTest < ActiveSupport::TestCase
     assert_includes aviso.body, 'Código de rastreio: AB123456789BR'
     assert_no_difference(-> { Whatsapp::Message.count }) { Ai::CustomerContact.sweep! } # avisa uma vez só
     assert_no_enqueued_jobs(only: AiCustomerReplyJob) { customer_says(contact, 'Oi?') ; Ai::CustomerContact.read_reply!(contact) }
+  end
+
+  test 'aviso do rastreio ao cliente fica desligado sem AI_TRACKING_NOTICE=on' do
+    ENV.delete('AI_TRACKING_NOTICE')
+    contact = ask_and_send
+    %i[create_correios_order emission_invoice send_xml].each { |k| Attempt.create!(kinds: k, status: :success, tiny_order_id: 920963834) }
+    Attempt.create!(kinds: :get_tracking, status: :success, tiny_order_id: 920963834, tracking: 'AB123456789BR')
+    assert_no_difference(-> { Whatsapp::Message.count }) { Ai::CustomerContact.sweep! }
+    assert_equal 'concluido', contact.reload.status
   end
 
   test 'pedido já criado no Correios enquanto esperava na fila: não pergunta ao cliente' do
