@@ -211,39 +211,41 @@ class Ai::CustomerContactTest < ActiveSupport::TestCase
     end
   end
 
-  test 'acompanha o pedido corrigido até o rastreio e avisa quando uma etapa trava' do
+  test 'acompanha o pedido corrigido até a nota emitida e avisa quando uma etapa trava' do
     AiFix.create!(kind: 'endereco', status: 'aplicada', source: 'cliente', subject: 'Pedido Tiny 920963834', summary: 'Cliente confirmou.')
     Attempt.create!(kinds: :create_correios_order, status: :success, tiny_order_id: 920963834, created_at: 5.hours.ago)
-    Attempt.create!(kinds: :emission_invoice, status: :success, tiny_order_id: 920963834, created_at: 4.hours.ago)
-    Attempt.create!(kinds: :send_xml, status: :error, tiny_order_id: 920963834, message: 'XML recusado pelo Correios', created_at: 3.hours.ago)
+    Attempt.create!(kinds: :emission_invoice, status: :error, tiny_order_id: 920963834, message: 'Nota rejeitada pelo Tiny', created_at: 3.hours.ago)
 
     follow = Ai::OrderFollow.new('920963834')
-    assert_equal ['send_xml', true], [follow.current[:key], follow.stuck?]
+    assert_equal ['emission_invoice', true], [follow.current[:key], follow.stuck?]
+    assert_equal 1, Ai::Radar.new.follow_cases.size
 
     assert_difference(-> { AiFix.where(source: 'acompanhamento', status: 'sem_alteracao').count }, 1) { Ai::CustomerContact.follow! }
-    assert_includes AiFix.last.summary, 'travou na etapa "XML enviado ao Correios"'
+    assert_includes AiFix.last.summary, 'travou na etapa "Nota emitida"'
     assert_no_difference(-> { AiFix.count }) { Ai::CustomerContact.follow! } # avisa uma vez por etapa
 
-    Attempt.create!(kinds: :send_xml, status: :success, tiny_order_id: 920963834)
-    Attempt.create!(kinds: :get_tracking, status: :success, tiny_order_id: 920963834, tracking: 'AB123456789BR')
+    Attempt.create!(kinds: :emission_invoice, status: :success, tiny_order_id: 920963834)
     assert_no_difference(-> { AiFix.where(status: 'aplicada').count }) { Ai::CustomerContact.follow! } # sem linha duplicada
     fix = AiFix.find_by(source: 'cliente', status: 'aplicada')
-    assert_match(/\AChegou ao rastreio \(AB123456789BR\) em /, fix.reload.tracking_note)
+    assert_match(/\ANota emitida em /, fix.reload.tracking_note)
     assert_no_changes(-> { fix.reload.payload }) { Ai::CustomerContact.follow! }
 
-    assert_empty Ai::Radar.new.follow_cases # chegou ao rastreio: concluído, sai do radar
+    assert_empty Ai::Radar.new.follow_cases # nota emitida: concluído, sai do radar (sem esperar XML e rastreio)
   end
 
-  test 'cliente esperando, mas o pedido chegou ao rastreio: conversa concluída' do
+  test 'cliente esperando, mas a nota do pedido saiu: conversa concluída; o rastreio vai depois, quando existir' do
     contact = ask_and_send
     Attempt.create!(kinds: :create_correios_order, status: :success, tiny_order_id: 920963834)
     Attempt.create!(kinds: :emission_invoice, status: :success, tiny_order_id: 920963834)
+
+    assert_no_difference(-> { Whatsapp::Message.count }) { Ai::CustomerContact.sweep! } # ainda sem rastreio
+    assert_equal ['concluido', 'nota', nil], [contact.reload.status, contact.follow_stage, contact.tracking_code]
+
     Attempt.create!(kinds: :send_xml, status: :success, tiny_order_id: 920963834)
     Attempt.create!(kinds: :get_tracking, status: :success, tiny_order_id: 920963834, tracking: 'AB123456789BR')
-
     Ai::CustomerContact.sweep!
 
-    assert_equal ['concluido', 'rastreio', 'AB123456789BR'], [contact.reload.status, contact.follow_stage, contact.tracking_code]
+    assert_equal 'AB123456789BR', contact.reload.tracking_code
     aviso = contact.conversation.messages.order(:id).last
     assert_includes aviso.body, 'Código de rastreio: AB123456789BR'
     assert_no_difference(-> { Whatsapp::Message.count }) { Ai::CustomerContact.sweep! } # avisa uma vez só

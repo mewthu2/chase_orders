@@ -160,7 +160,7 @@ module Ai
           log(c, 'falhou', "Pedido #{c.order_number}: a mensagem pedindo a confirmação do endereço não saiu no WhatsApp do suporte (#{c.message.error_code}). Fale com o cliente.")
         end
       end
-      # Esperando o cliente, mas o pedido já chegou ao rastreio (alguém resolveu): concluído.
+      # Esperando o cliente, mas a nota do pedido já saiu (alguém resolveu): concluído.
       AiCustomerContact.where(status: %w[enviado respondeu]).find_each do |c|
         follow = OrderFollow.new(c.tiny_order_id)
         conclude!(c, follow) if follow.done?
@@ -239,9 +239,9 @@ module Ai
       Rails.logger.warn("[Ai::CustomerContact] obrigado não enviado (#{contact.id}): #{e.message}")
     end
 
-    # Acompanha os pedidos com endereço corrigido (pelo agente, pela equipe ou pelo cliente no WhatsApp) até o
-    # código de rastreio: grava a etapa no contato do cliente, avisa a equipe (uma vez por etapa) quando uma etapa
-    # trava e registra quando o pedido chega ao rastreio.
+    # Acompanha os pedidos com endereço corrigido (pelo agente, pela equipe ou pelo cliente no WhatsApp) até a
+    # nota emitida: grava a etapa no contato do cliente, avisa a equipe (uma vez por etapa) quando uma etapa
+    # trava e registra quando a nota sai (aí o caso termina).
     def follow!
       fixed = AiFix.where(kind: 'endereco', status: 'aplicada', source: %w[ia equipe cliente])
                    .where('created_at > ?', FOLLOW_FOR.ago).distinct.pluck(:subject)
@@ -261,7 +261,7 @@ module Ai
         conclude!(contact, follow) if contact
         # Não é uma correção nova: marca a correção do endereço (fica uma linha só em Correções).
         return AiFix.where(kind: 'endereco', status: 'aplicada', subject:, source: %w[ia equipe cliente]).find_each do |fix|
-          fix.update!(payload: (fix.payload || {}).merge('rastreio' => follow.tracking, 'rastreio_em' => Time.current.iso8601))
+          fix.update!(payload: (fix.payload || {}).merge('nota_em' => Time.current.iso8601))
         end
       end
 
@@ -273,20 +273,27 @@ module Ai
                  summary: "Pedido #{number} (endereço corrigido) travou na etapa \"#{step[:label]}\" depois de #{step[:tries]} tentativa(s): #{step[:error]}")
     end
 
-    # Pedido chegou ao rastreio: o caso está concluído (sai do radar e a conversa não é mais acompanhada).
+    # Nota do pedido emitida: o caso está concluído (sai do radar e a conversa não é mais acompanhada).
     def conclude!(contact, follow)
-      contact.update!(status: 'concluido', follow_stage: 'rastreio', tracking_code: follow.tracking, followed_at: Time.current)
+      contact.update!(status: 'concluido', follow_stage: 'nota', tracking_code: follow.tracking, followed_at: Time.current)
     end
 
-    # Cliente com quem o agente conversou e cujo pedido chegou ao rastreio: recebe o código no WhatsApp (uma vez,
-    # em horário comercial). Número do suporte caído: avisa a equipe.
+    # Cliente com quem o agente conversou e cujo pedido já tem código de rastreio (depois da nota, que conclui o
+    # caso): recebe o código no WhatsApp (uma vez, em horário comercial). Número do suporte caído: avisa a equipe.
     # Desligado por decisão do dono (2026-12-07): por enquanto o cliente não recebe o rastreio pelo agente.
     # Para ligar: AI_TRACKING_NOTICE=on no Heroku.
     def notify_tracking!(now = Time.current)
       return unless ENV['AI_TRACKING_NOTICE'] == 'on'
 
-      pending = AiCustomerContact.where(status: 'concluido', follow_stage: 'rastreio').where.not(conversation_id: nil)
+      pending = AiCustomerContact.where(status: 'concluido', follow_stage: %w[nota rastreio]).where.not(conversation_id: nil)
                                  .where('followed_at > ?', LOOKBACK.ago).to_a
+      pending.each do |contact|
+        next if contact.tracking_code.present?
+
+        code = OrderFollow.new(contact.tiny_order_id).tracking
+        contact.update!(tracking_code: code) if code
+      end
+      pending.select! { |contact| contact.tracking_code.present? }
       return if pending.empty?
 
       connection = support_connection
@@ -301,7 +308,7 @@ module Ai
         nonce = "ai-address-track-#{contact.id}"
         next if connection.messages.exists?(client_nonce: nonce)
 
-        code = contact.tracking_code.present? ? format(TRACKING_CODE, codigo: contact.tracking_code) : ''
+        code = format(TRACKING_CODE, codigo: contact.tracking_code)
         send_text!(connection, contact, format(TRACKING, nome: contact.first_name || 'cliente', pedido: contact.order_number, codigo: code), nonce)
       end
     end
@@ -317,7 +324,7 @@ module Ai
     end
 
     # Pedido que já foi criado no Correios (alguém corrigiu o endereço) não precisa mais da pergunta ao cliente;
-    # se já chegou ao rastreio, está concluído.
+    # se a nota já saiu, está concluído.
     def conclude_if_moved_on!(contact)
       follow = OrderFollow.new(contact.tiny_order_id)
       if follow.done?
