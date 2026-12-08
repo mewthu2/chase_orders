@@ -3,12 +3,14 @@
 class AiRadarsController < ApplicationController
   guard_screen :fiscal_notes
 
+  FEED_PER_PAGE = 8
+
   def show
     @radar = Ai::Radar.new
-    @feed = AiFix.recent.limit(20).to_a
+    @feed = AiFix.recent.paginate(page: params[:page], per_page: FEED_PER_PAGE)
     @setting = AiAgentSetting.current
     @configured = Ai::OpenAi.configured?
-    @last_action = @feed.first&.created_at
+    @last_action = AiFix.maximum(:created_at)
     @today = AiFix.where('created_at > ?', Time.zone.now.beginning_of_day).group(:status).count
   end
 end

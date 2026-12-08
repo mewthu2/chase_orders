@@ -105,6 +105,21 @@ class Ai::QueueDoctorTest < ActiveSupport::TestCase
     assert_equal 'Centro', AddressCorrection.for(921_043_578).bairro
   end
 
+  test 'nota recusada por bairro do cliente vazio: usa o bairro do endereço de entrega do mesmo pedido' do
+    failing(:emission_invoice, 'A nota fiscal não foi enviada, pois contêm erros O campo "Bairro" não foi preenchido ou está inválido')
+    client = { endereco: 'Rua Dois', numero: '26', complemento: 'Casa, Residencial imperial', bairro: '', cep: '39.705-000',
+               cidade: 'São João Evangelista', uf: 'MG' }
+    delivery = client.merge(bairro: 'Residencial imperial')
+
+    Tiny::Orders.stub(:obtain_order, ->(*) { { pedido: { cliente: client, endereco_entrega: delivery } } }) { Ai::QueueDoctor.run_pending }
+
+    fix = AiFix.last
+    assert_equal %w[fila sem_alteracao], [fix.kind, fix.status]
+    assert_includes fix.summary, 'o certo é bairro "Residencial imperial" (bairro pelo endereço de entrega)'
+    assert_equal 'Residencial imperial', AddressCorrection.for(921_043_578).bairro
+    assert_not_requested :get, %r{viacep} # já resolveu pelo endereço de entrega
+  end
+
   test 'erro que a IA não resolve vira caso para alguém, com o histórico do erro no pedido à IA' do
     admin!
     failing(:create_correios_order_honey, 'Correios 500: detached entity passed to persist', tiny_order_id: nil, order_correios_id: nil)
