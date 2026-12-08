@@ -40,10 +40,12 @@ class AiFix < ApplicationRecord
 
   def applied? = status == 'aplicada'
 
-  # Pedido com endereço corrigido que já chegou ao código de rastreio (Ai::CustomerContact.follow!).
-  def tracked? = payload.is_a?(Hash) && payload['rastreio_em'].present?
+  # Pedido com endereço corrigido cujo acompanhamento terminou (Ai::CustomerContact.follow!): nota emitida
+  # (nota_em) ou, nos registros antigos, código de rastreio (rastreio_em).
+  def tracked? = payload.is_a?(Hash) && (payload['nota_em'].present? || payload['rastreio_em'].present?)
   def tracking_note
     return unless tracked?
+    return "Nota emitida em #{I18n.l(Time.zone.parse(payload['nota_em']), format: '%d/%m %H:%M')}." if payload['nota_em'].present?
 
     "Chegou ao rastreio#{" (#{payload['rastreio']})" if payload['rastreio'].present?} em #{I18n.l(Time.zone.parse(payload['rastreio_em']), format: '%d/%m %H:%M')}."
   end
