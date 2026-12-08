@@ -5,7 +5,7 @@
     <i class="fas fa-comments"></i>
     <div>
       <b>Converse com este agente</b>
-      <small>Pergunte o que quiser, principalmente sobre os pedidos parados: ele olha o Honey agora e resume. Só responde, não altera nada.</small>
+      <small>Pergunte o que quiser, principalmente sobre os pedidos parados. Ele consulta tudo do pedido e do cliente no Honey, no Tiny, na Shopify e no Correios Log e resume. Só consulta, não altera nada.</small>
     </div>
     <% if messages.any? %>
       <%= button_to ai_chat_path(agent: agent.key), method: :delete, class: 'btn btn-ghost btn-sm ai-chat-new', form: { data: { turbo_confirm: 'Começar uma conversa nova? A atual será apagada.' } } do %>

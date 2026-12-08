@@ -1,18 +1,15 @@
 module Ai
-  # Chat com o Agente de Completude de Pedidos (ADM › Agentes). A cada pergunta, monta um retrato do que está
-  # parado agora (casos do Em ação, filas de integração, atacado do Honey, notas rejeitadas, casos abertos e
-  # correções do dia) e a IA responde em português, resumindo, só com esses dados. Só responde: não altera nada.
+  # Chat com o Agente de Completude de Pedidos (Geral › Agentes, no card do agente). A cada pergunta, monta um
+  # retrato do que está parado agora (casos do Em ação, filas com os números dos pedidos, atacado, notas rejeitadas,
+  # casos abertos e correções do dia) e a IA ainda consulta, nas ferramentas (ChatTools), tudo de um pedido, cliente
+  # ou produto no Honey, no Tiny, na Shopify e no Correios Log. Só consulta e responde: não altera nada.
   #
-  #   Ai::Chat.new(user).ask('Quais pedidos estão parados?') # => AiChatMessage da resposta
+  #   Ai::Chat.new(user).ask('Quais pedidos estão parados?') # grava a pergunta; o AiChatJob responde
   class Chat
     HISTORY = 10          # mensagens anteriores que vão junto, para a conversa ter contexto
     MAX_QUESTION = 1_000
-    TIMEOUT = 25          # o Heroku corta a requisição em 30s
+    MAX_ROUNDS = 6        # rodadas de consulta às ferramentas por pergunta
     MAX_ORDERS = 60       # pedidos listados por erro (o resto vira total)
-    SCHEMA = {
-      type: 'object', additionalProperties: false, required: %w[resposta],
-      properties: { resposta: { type: 'string' } }
-    }.freeze
 
     def initialize(user, agent = Agents::COMPLETUDE)
       @user = user
@@ -21,19 +18,26 @@ module Ai
 
     def messages = @user.ai_chat_messages.where(agent: @agent.key)
 
+    # Grava a pergunta e manda o job responder (as consultas ao Tiny/Shopify/Correios passam dos 30s do Heroku).
     def ask(question)
       question = question.to_s.strip.first(MAX_QUESTION)
       raise ArgumentError, 'Escreva uma pergunta.' if question.blank?
 
-      history = AiChatMessage.for_user(@user, agent: @agent.key, limit: HISTORY)
-      messages.create!(role: 'user', content: question)
-      answer = begin
-        OpenAi.json(system: system_prompt, user: input(question, history), schema: SCHEMA, name: 'agent_chat',
-                    timeout: TIMEOUT, temperature: 0.2)['resposta'].to_s.strip
-      rescue OpenAi::Failure => e
-        "Não consegui responder agora: #{e.message}"
-      end
-      messages.create!(role: 'assistant', content: answer.presence || 'Não consegui montar uma resposta. Tente de novo.')
+      messages.create!(role: 'user', content: question).tap { |m| AiChatJob.perform_later(m.id) }
+    end
+
+    # Responde a pergunta (no job): a IA lê o retrato do Honey e pode consultar pedidos, clientes e produtos
+    # nas ferramentas (ChatTools) quantas vezes precisar, até MAX_ROUNDS.
+    def answer!(question_message)
+      history = messages.where('id < ?', question_message.id).order(id: :desc).limit(HISTORY).to_a.reverse
+      convo = [{ role: 'system', content: system_prompt },
+               { role: 'system', content: "DADOS DO HONEY AGORA (JSON):\n#{JSON.generate(snapshot)}" },
+               *history.map { |m| { role: m.assistant? ? 'assistant' : 'user', content: m.content.truncate(3_000) } },
+               { role: 'user', content: question_message.content }]
+      text = run(convo)
+      messages.create!(role: 'assistant', content: text.presence || 'Não consegui montar uma resposta. Tente de novo.')
+    rescue OpenAi::Failure => e
+      messages.create!(role: 'assistant', content: "Não consegui responder agora: #{e.message}")
     end
 
     # O que a IA enxerga: o estado do Honey agora (só leitura).
@@ -112,11 +116,20 @@ module Ai
         ultimas_corrigidas: scope.where(status: 'aplicada').order(id: :desc).limit(10).map { |f| fix_row(f) } }
     end
 
-    def input(question, history)
-      convo = history.map { |m| "#{m.assistant? ? 'AGENTE' : 'EQUIPE'}: #{m.content.truncate(1_500)}" }.join("\n\n")
-      [("CONVERSA ATÉ AQUI:\n#{convo}" if convo.present?),
-       "DADOS DO HONEY AGORA (JSON):\n#{JSON.pretty_generate(snapshot)}",
-       "PERGUNTA DA EQUIPE:\n#{question}"].compact.join("\n\n")
+    def run(convo)
+      tools = ChatTools.new
+      MAX_ROUNDS.times do
+        reply = OpenAi.chat(messages: convo, tools: ChatTools.openai_tools)
+        calls = Array(reply['tool_calls'])
+        return reply['content'].to_s.strip if calls.empty?
+
+        convo << { role: 'assistant', content: reply['content'], tool_calls: calls }
+        calls.each do |call|
+          args = (JSON.parse(call.dig('function', 'arguments').to_s) rescue {})
+          convo << { role: 'tool', tool_call_id: call['id'], content: tools.call(call.dig('function', 'name'), args) }
+        end
+      end
+      OpenAi.chat(messages: convo + [{ role: 'system', content: 'Responda agora com o que já consultou.' }])['content'].to_s.strip
     end
 
     def system_prompt
@@ -128,8 +141,10 @@ module Ai
 
         Como responder:
         - Em português do Brasil, direto e amigável, como um colega que acompanha a operação.
-        - Use SÓ os DADOS DO HONEY AGORA e a conversa. Não invente pedido, número, causa ou prazo. Se o dado não estiver
-          lá, diga que não tem essa informação nesta tela.
+        - Use os DADOS DO HONEY AGORA, a conversa e as FERRAMENTAS. Quando falarem de um pedido, cliente, pedido de
+          atacado ou produto, CONSULTE nas ferramentas antes de responder (tem tudo: histórico no Honey, Tiny, Shopify,
+          Correios Log, cliente, itens, nota, rastreio). Pode consultar vários. Não invente pedido, número, causa ou
+          prazo: se nem as ferramentas trouxerem o dado, diga isso.
         - Quando perguntarem de pedidos parados, comece com um resumo de uma ou duas frases (quantos, onde) e depois
           liste o que importa: primeiro o que precisa de alguém (com o pedido e o que fazer), depois o que está na fila
           do agente, por último a espera normal.
@@ -139,7 +154,6 @@ module Ai
         - Você não altera nada pelo chat. Se pedirem para corrigir, explique onde fazer: Em ação, Correções
           ("Sugerir correção" ensina o agente) ou na própria tela do pedido.
         - Formato: texto simples; pode usar **negrito** e listas com "- ". Sem tabelas, sem títulos com #.
-        Responda em JSON: {"resposta": "..."}.
       PROMPT
     end
   end

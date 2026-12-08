@@ -1,13 +1,22 @@
-# Chat com um agente, no card dele em ADM › Agentes. Quem vê o agente (a permissão dele em Perfis e Permissões)
-# conversa; o agente só responde, não altera nada.
+# Chat com um agente, no card dele em Geral › Agentes. Quem vê o agente (a permissão dele em Perfis e Permissões)
+# conversa; o agente só consulta e responde, não altera nada. A resposta sai num job (AiChatJob) e a tela pergunta
+# por ela (show) até chegar.
 class AiChatsController < ApplicationController
   before_action :set_agent
 
+  # A resposta da pergunta `after` já chegou?
+  def show
+    answers = scope.where('id > ?', params[:after].to_i).where(role: 'assistant').chronological.to_a
+    render json: { done: answers.any?, html: render_to_string(partial: 'ai_chats/message', collection: answers, as: :message, formats: [:html]) }
+  end
+
   def create
-    answer = Ai::Chat.new(current_user, @agent).ask(params[:question].to_s)
-    messages = current_user.ai_chat_messages.where(agent: @agent.key).where('id >= ?', answer.id - 1).chronological.to_a
+    question = Ai::Chat.new(current_user, @agent).ask(params[:question].to_s)
     respond_to do |format|
-      format.json { render json: { html: render_to_string(partial: 'ai_chats/message', collection: messages, as: :message, formats: [:html]) } }
+      format.json do
+        render json: { after: question.id, poll: ai_chat_path(agent: @agent.key, after: question.id, format: :json),
+                       html: render_to_string(partial: 'ai_chats/message', locals: { message: question }, formats: [:html]) }
+      end
       format.html { redirect_to agents_path(anchor: "chat-#{@agent.key}") }
     end
   rescue ArgumentError => e
@@ -19,11 +28,13 @@ class AiChatsController < ApplicationController
 
   # "Nova conversa": apaga a conversa do usuário com esse agente.
   def destroy
-    current_user.ai_chat_messages.where(agent: @agent.key).delete_all
+    scope.delete_all
     redirect_to agents_path(anchor: "chat-#{@agent.key}")
   end
 
   private
+
+  def scope = current_user.ai_chat_messages.where(agent: @agent.key)
 
   def set_agent
     @agent = Ai::Agents.find(params[:agent].presence || Ai::Agents::COMPLETUDE.key)

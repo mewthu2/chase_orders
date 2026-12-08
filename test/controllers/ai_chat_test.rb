@@ -1,7 +1,10 @@
 require 'test_helper'
 require 'webmock/minitest'
+require 'minitest/mock'
 
 class AiChatTest < ActionDispatch::IntegrationTest
+  include ActiveJob::TestHelper
+
   OPENAI = 'https://api.openai.com/v1/chat/completions'.freeze
 
   def setup
@@ -16,11 +19,20 @@ class AiChatTest < ActionDispatch::IntegrationTest
     @env ? ENV['OPENAI_API_KEY'] = @env : ENV.delete('OPENAI_API_KEY')
   end
 
-  def answers(text)
-    stub_request(:post, OPENAI).to_return(status: 200, body: { choices: [{ message: { content: { resposta: text }.to_json } }] }.to_json)
+  def reply(content: nil, tool_calls: nil)
+    { status: 200, body: { choices: [{ message: { role: 'assistant', content:, tool_calls: }.compact }] }.to_json }
   end
 
-  test 'Agentes mostra o chat; a pergunta vai com os pedidos parados e a resposta volta formatada' do
+  def ask(question, agent: 'completude')
+    post ai_chat_path(agent:, format: :json), params: { question: }, as: :json
+    assert_response :success
+    data = JSON.parse(response.body)
+    perform_enqueued_jobs
+    get data['poll']
+    JSON.parse(response.body)
+  end
+
+  test 'Agentes mostra o chat no card; a pergunta vai com os pedidos parados e a resposta volta formatada' do
     AiFix.create!(kind: 'fila', status: 'sem_alteracao', subject: 'Criação no Correios (site) · pedido Tiny 921075805',
                   summary: 'O SKU TAI-1435-P não existe no estoque do Correios Log.')
     3.times { |i| Attempt.create!(kinds: :send_xml, status: :error, tiny_order_id: 921_000_000 + i, order_correios_id: 25_000_000 + i,
@@ -28,7 +40,7 @@ class AiChatTest < ActionDispatch::IntegrationTest
     # Erro gravado com o número do Tiny e o sucesso depois com o do Correios: o pedido já passou, não vai no resumo.
     2.times { Attempt.create!(kinds: :create_correios_order, status: :error, tiny_order_id: 921_052_206, message: 'bairro não presente') }
     Attempt.create!(kinds: :create_correios_order, status: :success, tiny_order_id: 921_052_206, order_correios_id: 25_700_001)
-    answers("**2 pedidos parados.**\n\n- Pedido 921075805: falta o SKU TAI-1435-P no Correios\n- 3 esperando os Correios (normal)")
+    stub_request(:post, OPENAI).to_return(reply(content: "**2 pedidos parados.**\n\n- Pedido 921075805: falta o SKU TAI-1435-P no Correios\n- 3 esperando os Correios (normal)"))
     sign_in @admin
 
     get agents_path
@@ -36,26 +48,46 @@ class AiChatTest < ActionDispatch::IntegrationTest
     assert_select '.ai-agent-card #chat-completude[data-controller=ai-chat] textarea[name=question]' # o chat fica no card do agente
     assert_select '.ai-chat-chip', minimum: 3
 
-    post ai_chat_path(format: :json), params: { question: 'Quais pedidos estão parados?' }, as: :json
-    assert_response :success
-    html = JSON.parse(response.body)['html']
-    assert_includes html, 'Quais pedidos estão parados?'
-    assert_includes html, '<strong>2 pedidos parados.</strong>'
-    assert_includes html, '<li>Pedido 921075805: falta o SKU TAI-1435-P no Correios</li>'
+    data = ask('Quais pedidos estão parados?')
+    assert data['done']
+    assert_includes data['html'], '<strong>2 pedidos parados.</strong>'
+    assert_includes data['html'], '<li>Pedido 921075805: falta o SKU TAI-1435-P no Correios</li>'
 
     sent = nil
     assert_requested(:post, OPENAI) { |req| sent = JSON.parse(req.body) }
-    data = sent['messages'].last['content']
-    assert_includes data, '921075805'
-    assert_includes data, 'Tiny 921000002 (Correios 25000002)' # os números dos pedidos vão junto
-    assert_not_includes data, '921052206'
-    assert_match(/"esperando_os_correios_normal": \{\s*"total": 3/, data)
+    context = sent['messages'].map { |m| m['content'] }.join("\n")
+    assert_includes context, '921075805'
+    assert_includes context, 'Tiny 921000002 (Correios 25000002)' # os números dos pedidos vão junto
+    assert_not_includes context, '921052206'
+    assert_equal 'consultar_pedido_site', sent['tools'].first.dig('function', 'name')
     assert_equal %w[user assistant], @admin.ai_chat_messages.chronological.pluck(:role)
 
     get agents_path
     assert_select '.ai-chat-msg', 2 # a conversa fica salva
-    delete ai_chat_path
+    delete ai_chat_path(agent: 'completude')
     assert_equal 0, @admin.ai_chat_messages.count
+  end
+
+  test 'a IA consulta o pedido nas ferramentas (Honey, Tiny, Shopify) antes de responder' do
+    Attempt.create!(kinds: :emission_invoice, status: :error, tiny_order_id: 921_083_189, message: 'O campo "Bairro" não foi preenchido')
+    call = { id: 'call_1', type: 'function', function: { name: 'consultar_pedido_site', arguments: { referencia: '921083189' }.to_json } }
+    stub_request(:post, OPENAI).to_return(reply(tool_calls: [call]), reply(content: 'O pedido 921083189 é da Juliane, bairro vazio na nota.'))
+    tiny = { pedido: { numero: '76349', numero_ecommerce: '5120', situacao: 'Aprovado', id_nota_fiscal: '',
+                       cliente: { nome: 'Juliane', bairro: '', cep: '39.705-000' }, itens: [{ item: { codigo: 'LEG128', descricao: 'Legging', quantidade: '1' } }] } }
+    sign_in @admin
+
+    data = Tiny::Orders.stub(:obtain_order, ->(*) { tiny }) do
+      Ai::ChatTools.stub_any_shopify(nil) { ask('O que houve com o 921083189?') }
+    end
+
+    assert_includes data['html'], 'O pedido 921083189 é da Juliane'
+    second = nil
+    assert_requested(:post, OPENAI, times: 2)
+    WebMock::RequestRegistry.instance.requested_signatures.hash.keys.each { |sig| second = JSON.parse(sig.body) if sig.body.include?('"tool_call_id"') }
+    tool_result = JSON.parse(second['messages'].find { |m| m['role'] == 'tool' }['content'])
+    assert_equal 921_083_189, tool_result['id_tiny']
+    assert_equal 'Juliane', tool_result.dig('tiny', 'cliente', 'nome')
+    assert_equal 'emission_invoice', tool_result.dig('honey', 'tentativas', 0, 'etapa')
   end
 
   test 'a conversa anterior vai junto e a falha da OpenAI vira resposta, sem erro na tela' do
@@ -64,15 +96,14 @@ class AiChatTest < ActionDispatch::IntegrationTest
     stub_request(:post, OPENAI).to_return(status: 500, body: { error: { message: 'fora do ar' } }.to_json)
     sign_in @admin
 
-    post ai_chat_path(format: :json), params: { question: 'E quais são?' }, as: :json
+    data = ask('E quais são?')
 
-    assert_response :success
-    assert_includes JSON.parse(response.body)['html'], 'Não consegui responder agora'
-    assert_requested(:post, OPENAI) { |req| JSON.parse(req.body)['messages'].last['content'].include?('AGENTE: São 2.') }
+    assert_includes data['html'], 'Não consegui responder agora'
+    assert_requested(:post, OPENAI) { |req| JSON.parse(req.body)['messages'].any? { |m| m['role'] == 'assistant' && m['content'] == 'São 2.' } }
   end
 
   test 'quem tem a permissão do agente (Ver) usa o chat e vê o agente em Geral › Agentes; sem ela, não' do
-    answers('Tudo certo.')
+    stub_request(:post, OPENAI).to_return(reply(content: 'Tudo certo.'))
     profile = Profile.create!(name: 'Operação')
     ScreenPermission.create!(profile:, screen_key: 'agent_completude', actions: 'V')
     user = User.create!(name: 'Op', email: 'op_chat@example.com', password: 'password123')
@@ -82,8 +113,7 @@ class AiChatTest < ActionDispatch::IntegrationTest
     get agents_path
     assert_response :success
     assert_select '.ai-agent-card', 1
-    post ai_chat_path(agent: 'completude', format: :json), params: { question: 'Oi' }, as: :json
-    assert_response :success
+    assert ask('Oi')['done']
     assert_equal %w[completude completude], user.ai_chat_messages.pluck(:agent)
 
     get ai_radar_path
@@ -92,19 +122,30 @@ class AiChatTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_path # Executar não liberado
   end
 
-  test 'pergunta vazia não chama a IA e quem não é admin não usa o chat' do
+  test 'pergunta vazia não chama a IA e quem não tem o agente não usa o chat' do
     sign_in @admin
-    post ai_chat_path(format: :json), params: { question: '  ' }, as: :json
+    post ai_chat_path(agent: 'completude', format: :json), params: { question: '  ' }, as: :json
     assert_response :unprocessable_entity
-    assert_not_requested :post, OPENAI
+    assert_no_enqueued_jobs only: AiChatJob
 
     user = User.create!(name: 'Sem', email: 'sem_chat@example.com', password: 'password123')
     user.profiles << Profile.create!(name: 'Sem chat')
     sign_in user
-    post ai_chat_path(format: :json), params: { question: 'Oi' }, as: :json
+    post ai_chat_path(agent: 'completude', format: :json), params: { question: 'Oi' }, as: :json
     assert_response :forbidden
     assert_equal 0, user.ai_chat_messages.count
     get agents_path
     assert_redirected_to root_path
+  end
+end
+
+# Nos testes, a Shopify não é chamada: devolve o pedido dado.
+class Ai::ChatTools
+  def self.stub_any_shopify(node)
+    original = instance_method(:shopify_order)
+    define_method(:shopify_order) { |_query| node }
+    yield
+  ensure
+    define_method(:shopify_order, original)
   end
 end
