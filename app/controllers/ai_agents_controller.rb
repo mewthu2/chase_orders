@@ -1,7 +1,7 @@
-# Agente de Completude de Pedidos (só admin): configuração (liga/desliga, confiança mínima, modelo, instruções
+# Agente de Completude de Pedidos (Ver: consulta; Editar: muda): configuração (liga/desliga, confiança mínima, modelo, instruções
 # gerais) e as regras que a IA segue. As regras aprendidas aparecem aqui também e podem ser editadas ou desligadas.
 class AiAgentsController < ApplicationController
-  before_action :admin_only!
+  guard_screen :agent_completude
 
   MODELS = [['gpt-4.1 (recomendado)', 'gpt-4.1'], ['gpt-4.1-mini (mais barato)', 'gpt-4.1-mini'], ['gpt-4o', 'gpt-4o'], ['o4-mini (raciocina mais)', 'o4-mini']].freeze
 

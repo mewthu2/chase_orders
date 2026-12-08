@@ -3,7 +3,7 @@ import { Controller } from "@hotwired/stimulus"
 // Chat com o Agente de Completude de Pedidos (ADM › Agentes): envia a pergunta, mostra o "digitando…" e
 // troca pela resposta que o servidor devolve já em HTML.
 export default class extends Controller {
-  static targets = ["log", "form", "input", "send", "hello"]
+  static targets = ["log", "form", "input", "send"]
   static values = { url: String }
 
   connect() {
@@ -35,7 +35,7 @@ export default class extends Controller {
 
     this.busy = true
     this.sendTarget.disabled = true
-    if (this.hasHelloTarget) this.helloTarget.remove()
+    this.logTarget.classList.remove("is-empty")
     const mine = this.bubble("me", question)
     const typing = this.typing()
     this.inputTarget.value = ""
