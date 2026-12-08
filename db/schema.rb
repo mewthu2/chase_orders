@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_210000) do
   create_table "active_storage_attachments", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -99,6 +99,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_200000) do
     t.datetime "replied_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "send_tries", default: 0, null: false
+    t.string "follow_stage"
+    t.string "tracking_code"
+    t.datetime "followed_at"
     t.index ["conversation_id"], name: "index_ai_customer_contacts_on_conversation_id"
     t.index ["status"], name: "index_ai_customer_contacts_on_status"
     t.index ["tiny_order_id"], name: "index_ai_customer_contacts_on_tiny_order_id", unique: true

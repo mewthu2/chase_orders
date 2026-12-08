@@ -6,11 +6,12 @@ module Ai
   #        precisa (não achou correção segura), falhou (OpenAI fora do ar etc.)
   class Radar
     LOOKBACK = 3.days
-    Case = Struct.new(:area, :ref, :title, :detail, :state, :fix, :since, :link, :contact, keyword_init: true)
+    Case = Struct.new(:area, :ref, :title, :detail, :state, :fix, :since, :link, :contact, :follow, keyword_init: true)
 
     STATES = {
       'aguardando' => ['Na fila do agente', 'blue', 'fa-hourglass-half'],
-      'corrigido' => ['Corrigido, seguindo', 'green', 'fa-circle-check'],
+      'acompanhando' => ['Corrigido, acompanhando até o rastreio', '#39c5cf', 'fa-route'],
+      'corrigido' => ['Chegou ao rastreio', 'green', 'fa-circle-check'],
       'cliente' => ['Esperando o cliente', 'purple', 'fa-comments'],
       'precisa' => ['Precisa de alguém', 'yellow', 'fa-user-gear'],
       'falhou' => ['Falhou', 'red', 'fa-plug-circle-xmark']
@@ -18,7 +19,7 @@ module Ai
     FIX_STATE = { 'aplicada' => 'corrigido', 'sem_alteracao' => 'precisa', 'falhou' => 'falhou' }.freeze
 
     def cases
-      @cases ||= ncm_cases + address_cases + note_cases
+      @cases ||= ncm_cases + address_cases + follow_cases + note_cases
     end
 
     def by_area = cases.group_by(&:area)
@@ -57,7 +58,8 @@ module Ai
       fixes = AiFix.where(kind: 'endereco', subject: ids.map { |id| AddressFixer.subject_for(id) }).order(:id).index_by(&:subject)
       corrections = AddressCorrection.where(tiny_order_id: ids.map(&:to_s)).where.not(cep: [nil, '']).index_by(&:tiny_order_id)
       contacts = AiCustomerContact.where(tiny_order_id: ids.map(&:to_s)).includes(conversation: :contact).index_by(&:tiny_order_id)
-      latest.reject { |a| created.include?(a.tiny_order_id) }.map do |attempt|
+      # Endereço já corrigido: o pedido aparece no acompanhamento (follow_cases), etapa por etapa.
+      latest.reject { |a| created.include?(a.tiny_order_id) || corrections[a.tiny_order_id.to_s] }.map do |attempt|
         fix = fixes[AddressFixer.subject_for(attempt.tiny_order_id)]
         correction = corrections[attempt.tiny_order_id.to_s]
         contact = contacts[attempt.tiny_order_id.to_s]
@@ -68,6 +70,35 @@ module Ai
         Case.new(area: 'endereco', ref: attempt, title: "Pedido do site #{attempt.tiny_order_id}",
                  detail: correction ? "CEP corrigido para #{correction.cep}. O Correios cria o pedido na próxima rodada." : attempt.message.to_s.split(' Corrija').first,
                  state: state, fix: fix, since: attempt.created_at, link: [:attempts, attempt.tiny_order_id], contact: contact)
+      end
+    end
+
+    # Pedidos do site com endereço corrigido (agente, equipe ou cliente no WhatsApp) nos últimos dias,
+    # acompanhados até o código de rastreio. Somem 1 dia depois de chegar ao rastreio.
+    def follow_cases
+      subjects = AiFix.where(kind: 'endereco', status: 'aplicada', source: %w[ia equipe cliente])
+                      .where('created_at > ?', Ai::CustomerContact::FOLLOW_FOR.ago).order(:id).pluck(:subject, :created_at).to_h
+      ids = subjects.keys.filter_map { |s| s[/\d{6,}/] }
+      return [] if ids.empty?
+
+      contacts = AiCustomerContact.where(tiny_order_id: ids).index_by(&:tiny_order_id)
+      fixes = AiFix.where(kind: 'endereco', subject: subjects.keys).order(:id).index_by(&:subject)
+      ids.filter_map do |id|
+        follow = OrderFollow.new(id)
+        step = follow.current
+        next if step.nil? && follow.steps.last[:at].to_s.present? && follow.steps.last[:at] < 1.day.ago
+
+        subject = AddressFixer.subject_for(id)
+        detail = if step.nil? then "Chegou ao rastreio#{": #{follow.tracking}" if follow.tracking}."
+                 elsif step[:error] then "Em \"#{step[:label]}\" (#{step[:tries]} tentativa#{'s' if step[:tries] != 1}): #{step[:error]}"
+                 else "Próxima etapa: #{step[:label]}."
+                 end
+        state = if step.nil? then 'corrigido'
+                elsif follow.stuck? then 'precisa'
+                else 'acompanhando'
+                end
+        Case.new(area: 'endereco', ref: id, title: "Pedido do site #{id}", detail: detail, state: state, fix: fixes[subject],
+                 since: subjects[subject], link: [:attempts, id.to_i], contact: contacts[id], follow: follow)
       end
     end
 

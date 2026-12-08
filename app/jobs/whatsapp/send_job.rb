@@ -32,6 +32,9 @@ module Whatsapp
       end
     rescue Providers::Evolution::NotConfigured
       Message.where(id: id, state: 'sending').update_all(state: 'failed', error_code: 'provider_not_configured')
+    rescue Providers::Evolution::Rejected => e
+      # 4xx: a Evolution recusou o pedido antes de mandar (número inválido, fora do WhatsApp): não saiu.
+      Message.where(id: id, state: 'sending').update_all(state: 'failed', error_code: e.message.to_s.first(60))
     rescue StandardError => e
       # Even an HTTP error can occur after WhatsApp accepted a message. Never retry it.
       Message.where(id: id, state: 'sending').update_all(state: 'uncertain', error_code: 'send_result_unknown')

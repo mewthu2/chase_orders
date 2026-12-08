@@ -2,11 +2,11 @@
 # WhatsApp do suporte pedindo para confirmar o endereço e lê a resposta (Ai::CustomerContact). Um por pedido.
 class AiCustomerContact < ApplicationRecord
   STATUSES = {
-    'aguardando_numero' => ['Esperando o WhatsApp do suporte conectar', 'gray', 'fas fa-plug'],
+    'aguardando_numero' => ['Na fila para enviar', 'gray', 'fas fa-hourglass-half'],
     'enviado' => ['Aguardando o cliente responder', 'blue', 'fas fa-paper-plane'],
     'respondeu' => ['Cliente respondeu: confira a conversa', 'yellow', 'fas fa-comment-dots'],
     'resolvido' => ['Cliente confirmou e o endereço foi corrigido', 'green', 'fas fa-circle-check'],
-    'sem_telefone' => ['Pedido sem telefone do cliente', 'red', 'fas fa-phone-slash'],
+    'sem_telefone' => ['Sem telefone com WhatsApp', 'red', 'fas fa-phone-slash'],
     'falhou' => ['A mensagem não saiu', 'red', 'fas fa-triangle-exclamation']
   }.freeze
   OPEN = %w[aguardando_numero enviado respondeu].freeze

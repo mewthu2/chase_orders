@@ -71,7 +71,9 @@ module Whatsapp
         target = message.conversation.contact.provider_jid
         raise Rejected, 'invalid_recipient' unless Phone.chat_jid?(target)
         if message.kind == 'text'
-          request(:post, "/message/sendText/#{instance}", number: target, text: message.body, linkPreview: false)
+          # Mensagem do agente: mostra "digitando…" por alguns segundos antes, como uma pessoa.
+          options = message.by_agent? ? { delay: rand(2_500..6_000) } : {}
+          request(:post, "/message/sendText/#{instance}", number: target, text: message.body, linkPreview: false, **options)
         else
           media = message.media
           raise Rejected, 'missing_media' unless media
@@ -83,6 +85,11 @@ module Whatsapp
               mimetype: media.content_type, fileName: media.filename, caption: message.body.to_s, media: encoded)
           end
         end
+      end
+
+      # [{ 'exists' => true, 'jid' => '5548...@s.whatsapp.net', 'number' => '5548...' }]
+      def check_numbers(numbers)
+        Array(request(:post, "/chat/whatsappNumbers/#{instance}", numbers: numbers))
       end
 
       def media(message)

@@ -10,7 +10,7 @@ class AiFix < ApplicationRecord
     'sem_alteracao' => ['Não corrigiu', 'yellow', 'A IA analisou e não achou uma correção segura: precisa de alguém.'],
     'falhou' => ['Falhou', 'red', 'A análise não terminou (OpenAI fora do ar, chave inválida ou erro interno).']
   }.freeze
-  SOURCES = { 'modelo_irmao' => 'Outro tamanho do mesmo modelo', 'ia' => 'IA (OpenAI)', 'sefaz' => 'Consulta à SEFAZ', 'equipe' => 'Equipe (sugestão)', 'cliente' => 'Cliente (WhatsApp)' }.freeze
+  SOURCES = { 'modelo_irmao' => 'Outro tamanho do mesmo modelo', 'ia' => 'IA (OpenAI)', 'sefaz' => 'Consulta à SEFAZ', 'equipe' => 'Equipe (sugestão)', 'cliente' => 'Cliente (WhatsApp)', 'acompanhamento' => 'Acompanhamento do pedido' }.freeze
 
   FEEDBACKS = { 'certo' => ['Certo', 'green'], 'errado' => ['Errado', 'red'], 'sugerido' => ['Correção sugerida', 'blue'] }.freeze
 
