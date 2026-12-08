@@ -1,0 +1,38 @@
+<%# Chat com o Agente de Completude de Pedidos: pergunte o que quiser; ele resume com os dados do Honey agora. %>
+<% suggestions = ['Quais pedidos estão parados agora?', 'O que precisa de alguém hoje?', 'Resuma o que o agente fez hoje', 'Tem algum erro novo nas filas?'] %>
+<section class="panel pg-card ai-chat" id="chat" data-controller="ai-chat" data-ai-chat-url-value="<%= ai_chat_path(format: :json) %>">
+  <header class="ai-chat-head">
+    <span class="ai-radar-dot<%= ' is-off' unless on %>"><span></span><i class="fas fa-comments"></i></span>
+    <div>
+      <b>Converse com o agente</b>
+      <small>Pergunte o que quiser, principalmente sobre os pedidos parados: ele olha o Honey agora e resume. Só responde, não altera nada.</small>
+    </div>
+    <% if messages.any? %>
+      <%= button_to ai_chat_path, method: :delete, class: 'btn btn-ghost btn-sm ai-chat-new', form: { data: { turbo_confirm: 'Começar uma conversa nova? A atual será apagada.' } } do %>
+        <i class="fas fa-rotate-left"></i>Nova conversa
+      <% end %>
+    <% end %>
+  </header>
+
+  <div class="ai-chat-log" data-ai-chat-target="log" aria-live="polite">
+    <% if messages.empty? %>
+      <div class="ai-chat-hello" data-ai-chat-target="hello">
+        <span class="ai-chat-ava is-big"><i class="fas fa-robot"></i></span>
+        <p><b>Oi! Eu acompanho os pedidos parados.</b> Pergunte, por exemplo, o que está travado, o que precisa de alguém ou o que corrigi hoje.</p>
+      </div>
+    <% end %>
+    <%= render partial: 'ai_chats/message', collection: messages, as: :message %>
+  </div>
+
+  <div class="ai-chat-chips">
+    <% suggestions.each do |s| %>
+      <button type="button" class="ai-chat-chip" data-action="ai-chat#suggest" data-question="<%= s %>"><i class="fas fa-wand-magic-sparkles"></i><%= s %></button>
+    <% end %>
+  </div>
+
+  <%= form_with url: ai_chat_path, method: :post, local: true, class: 'ai-chat-form', data: { ai_chat_target: 'form', action: 'submit->ai-chat#send' } do %>
+    <textarea name="question" rows="1" maxlength="1000" class="field-input" placeholder="Pergunte ao agente… (Enter envia, Shift+Enter quebra a linha)"
+              data-ai-chat-target="input" data-action="keydown->ai-chat#key input->ai-chat#grow" aria-label="Pergunta para o agente" required></textarea>
+    <button type="submit" class="btn btn-primary" data-ai-chat-target="send" aria-label="Enviar"><i class="fas fa-paper-plane"></i></button>
+  <% end %>
+</section>
