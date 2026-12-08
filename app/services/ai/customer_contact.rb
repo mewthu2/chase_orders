@@ -70,7 +70,7 @@ module Ai
     # Devolve quando tentar de novo (nil: fila vazia).
     def pump!
       queue = AiCustomerContact.where(status: 'aguardando_numero').where('created_at > ?', LOOKBACK.ago).order(:id)
-      queue.each { |c| conclude_if_moved_on!(c) }
+      queue.each { |c| resent_by_team!(c) || conclude_if_moved_on!(c) }
       contact = queue.reload.first
       return nil unless contact
 
@@ -148,6 +148,7 @@ module Ai
 
     # Rotina do agente: manda o que esperava o número conectar e marca o que não saiu.
     def sweep!
+      AiCustomerContact.where(status: %w[aguardando_numero falhou]).where.not(message_id: nil).find_each { |c| resent_by_team!(c) }
       AiCustomerContact.where(status: 'enviado').includes(:message).find_each do |c|
         next unless c.message && %w[failed uncertain].include?(c.message.state)
 
@@ -297,6 +298,16 @@ module Ai
         code = contact.tracking_code.present? ? format(TRACKING_CODE, codigo: contact.tracking_code) : ''
         send_text!(connection, contact, format(TRACKING, nome: contact.first_name || 'cliente', pedido: contact.order_number, codigo: code), nonce)
       end
+    end
+
+    # A equipe reenviou a pergunta pela tela de conversas e ela saiu: o agente não manda de novo e passa a
+    # esperar a resposta do cliente.
+    def resent_by_team!(contact)
+      message = contact.message
+      return false unless message && %w[sent delivered read].include?(message.state)
+
+      contact.update!(status: 'enviado', error: nil, sent_at: message.sent_at, conversation_id: message.conversation_id)
+      true
     end
 
     # Pedido que já foi criado no Correios (alguém corrigiu o endereço) não precisa mais da pergunta ao cliente;
