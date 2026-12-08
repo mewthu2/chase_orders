@@ -53,6 +53,13 @@ class Ai::QueueDoctorTest < ActiveSupport::TestCase
     assert_no_difference(-> { AiFix.count }) { Ai::QueueDoctor.run_pending }
   end
 
+  test 'erro intercalado com a espera dos Correios também é espera' do
+    failing(:send_xml, 'Pedido informado (25514038) indisponível para faturamento ou já faturado.', tries: 3)
+    Attempt.create!(kinds: :send_xml, status: :error, tiny_order_id: 921_043_578, order_correios_id: '25514036',
+                    error: 'Nenhuma tag prod encontrada na nota 921083541', created_at: 10.minutes.ago)
+    assert_empty Ai::QueueDoctor.new.stuck
+  end
+
   test 'erro recente ou de poucas tentativas ainda é da rotina' do
     failing(:send_xml, 'Erro 500 dos Correios', tries: 2)
     assert_empty Ai::QueueDoctor.new.stuck
