@@ -122,6 +122,30 @@ class AiChatTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_path # Executar não liberado
   end
 
+  test 'cada pessoa tem a sua conversa: um usuário não vê, não recebe e não apaga a conversa do outro' do
+    stub_request(:post, OPENAI).to_return(reply(content: 'Resposta só do admin.'))
+    sign_in @admin
+    ask('Pergunta secreta do admin')
+
+    profile = Profile.create!(name: 'Operação 2')
+    ScreenPermission.create!(profile:, screen_key: 'agent_completude', actions: 'VEX')
+    other = User.create!(name: 'Outra', email: 'outra_chat@example.com', password: 'password123')
+    other.profiles << profile
+    sign_in other
+
+    get agents_path
+    assert_response :success
+    assert_select '.ai-chat-msg', 0
+    assert_not_includes response.body, 'Pergunta secreta do admin'
+    assert_not_includes response.body, 'Resposta só do admin.'
+
+    get ai_chat_path(agent: 'completude', after: 0, format: :json) # não recebe as respostas do outro
+    assert_not JSON.parse(response.body)['done']
+
+    delete ai_chat_path(agent: 'completude') # "Nova conversa" só apaga a própria
+    assert_equal 2, @admin.ai_chat_messages.count
+  end
+
   test 'pergunta vazia não chama a IA e quem não tem o agente não usa o chat' do
     sign_in @admin
     post ai_chat_path(agent: 'completude', format: :json), params: { question: '  ' }, as: :json

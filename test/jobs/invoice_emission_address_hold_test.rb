@@ -5,6 +5,7 @@ require 'webmock/minitest'
 # correção da nota no Tiny (a API não permite alterar a nota) em vez de repetir o erro a cada execução.
 class InvoiceEmissionAddressHoldTest < ActiveSupport::TestCase
   EMIT_URL = 'https://api.tiny.com.br/api2/nota.fiscal.emitir.php'.freeze
+  NOTA_URL = 'https://api.tiny.com.br/api2/nota.fiscal.obter.php'.freeze
   BAIRRO_ERROR = 'A nota fiscal não foi enviada, pois contêm erros O campo "Bairro" não foi preenchido ou está inválido'.freeze
 
   JOBS = {
@@ -13,6 +14,7 @@ class InvoiceEmissionAddressHoldTest < ActiveSupport::TestCase
 
   def setup
     ENV['EMITIR_NOTA_FISCAL'] = EMIT_URL
+    ENV['OBTER_NOTA_FISCAL'] = NOTA_URL
     ENV['TOKEN_TINY3_PRODUCTION'] = 'token-tiny3'
     ENV['TOKEN_TINY2_PRODUCTION'] = 'token-tiny2'
     ENV['TINY_NOTA_FISCAL_URL'] = 'https://erp.tiny.com.br/notas_fiscais#edit/'
@@ -24,6 +26,11 @@ class InvoiceEmissionAddressHoldTest < ActiveSupport::TestCase
 
   def xml_ok
     '<retorno><status_processamento>3</status_processamento><status>OK</status></retorno>'
+  end
+
+  def stub_nota(situacao)
+    stub_request(:get, NOTA_URL).with(query: hash_including('id' => '919948778'))
+                                .to_return(body: { retorno: { status: 'OK', nota_fiscal: { id: '919948778', situacao:, descricao_situacao: situacao == '6' ? 'Autorizada' : 'Pendente' } } }.to_json)
   end
 
   def stub_emit(body)
@@ -62,6 +69,7 @@ class InvoiceEmissionAddressHoldTest < ActiveSupport::TestCase
     test "[#{kind}] the automatic run skips an order on hold: no Tiny call and no new attempt" do
       correction.hold!('Bairro')
       create_step(kind)
+      stub_nota('1')
       stub = stub_emit(xml_ok)
 
       assert_no_difference -> { emission_attempts(kind).count } do
@@ -70,10 +78,24 @@ class InvoiceEmissionAddressHoldTest < ActiveSupport::TestCase
       assert_not_requested stub
     end
 
+    test "[#{kind}] an order on hold whose note was already authorized in Tiny is recorded as emitted and released" do
+      record = correction
+      record.hold!('Bairro')
+      create_step(kind)
+      stub_nota('6')
+      stub_emit(xml_error(InvoiceEmissionAddressHold::ALREADY_SENT_ERROR))
+
+      JOBS[kind][:job].new.all_emissions
+
+      assert_equal %w[success], emission_attempts(kind).pluck(:status)
+      assert_not record.reload.awaiting_tiny_fix?
+    end
+
     test "[#{kind}] the automatic run still emits the other orders" do
       correction.hold!('Bairro')
       create_step(kind)
       create_step(kind, tiny_order_id: 111, invoice_id: 222)
+      stub_nota('1')
       stub = stub_emit(xml_ok)
 
       JOBS[kind][:job].new.all_emissions
