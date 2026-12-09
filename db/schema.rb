@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
   create_table "active_storage_attachments", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -699,6 +699,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_120000) do
     t.index ["order_id"], name: "index_fiscal_notes_on_order_id"
     t.index ["status"], name: "index_fiscal_notes_on_status"
     t.index ["stock_placement_id"], name: "index_fiscal_notes_on_stock_placement_id"
+  end
+
+  create_table "honey_suggestions", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "link", limit: 1000
+    t.text "notes"
+    t.string "status", default: "nova", null: false
+    t.text "response"
+    t.bigint "responded_by_id"
+    t.datetime "responded_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["responded_by_id"], name: "index_honey_suggestions_on_responded_by_id"
+    t.index ["status"], name: "index_honey_suggestions_on_status"
+    t.index ["user_id"], name: "index_honey_suggestions_on_user_id"
   end
 
   create_table "hr_alerts", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|

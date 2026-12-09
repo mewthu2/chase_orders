@@ -21,6 +21,13 @@
   <div class="top-actions">
     <button class="top-search" id="topSearch" type="button" data-tip="Buscar tela ou ação (Ctrl + K)"><i class="fas fa-search"></i><span>Buscar…</span><kbd>Ctrl K</kbd></button>
     <button class="help-btn" id="helpBtn" type="button" data-tour="help" data-tip="Para que serve esta tela e como usar (tecla ?)"><i class="fas fa-circle-question"></i><span>Ajuda</span></button>
+    <% hs_new = current_user.admin? ? HoneySuggestion.pending.count : 0 %>
+    <%= link_to honey_suggestions_path(link: (request.original_url unless controller_name == 'honey_suggestions')),
+                class: "help-btn hs-top-btn#{' is-active' if controller_name == 'honey_suggestions'}",
+                data: { tip: current_user.admin? ? 'Melhorias Honey: sugestões da equipe para o sistema' : 'Sugerir uma melhoria para o Honey (já leva o link desta tela)' } do %>
+      <i class="fas fa-lightbulb"></i><span>Melhorias Honey</span>
+      <% if hs_new.positive? %><span class="hs-top-count" title="<%= hs_new %> nova(s)"><%= hs_new %></span><% end %>
+    <% end %>
     <span class="vsep hide-sm"></span>
     <div class="font-scale" id="fontScale" data-tour="zoom" data-url="<%= font_scale_path %>" data-scale="<%= current_user.font_scale %>"
          data-min="<%= User::FONT_SCALE_RANGE.min %>" data-max="<%= User::FONT_SCALE_RANGE.max %>" data-step="10" data-tip="Tamanho da letra do sistema">

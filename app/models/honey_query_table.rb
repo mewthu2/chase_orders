@@ -34,7 +34,8 @@ class HoneyQueryTable < HoneyTable
     return kpi[:text] if kpi.key?(:text)
     return kpi[:count] if kpi.key?(:count)
     # filtered: true conta só o que os filtros deixam na lista (ex.: o mês escolhido).
-    return kpi[:value].call(kpi[:filtered] ? filtered : @scope) if kpi[:value].respond_to?(:call)
+    # Sem o select da lista: COUNT com várias colunas é SQL inválido no MySQL.
+    return kpi[:value].call((kpi[:filtered] ? filtered : @scope).except(:select)) if kpi[:value].respond_to?(:call)
 
     attr = @attrs[kpi[:col]] or return @scope.except(:select).count
     counts = (@counts ||= {})[attr] ||= @scope.except(:select).reorder(nil).group(attr).count.transform_keys(&:to_s)
