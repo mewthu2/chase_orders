@@ -30,7 +30,9 @@ class InvoiceEmitionsJob < ActiveJob::Base
                               .distinct(:order_correios_id)
     held = held_tiny_order_ids
     @invoice_emition.each do |att|
-      next if held.include?(att.tiny_order_id.to_s) # aguardando correção da nota no Tiny
+      # Aguardando correção da nota no Tiny: só volta a emitir quando alguém já autorizou a nota lá (a emissão
+      # registra o sucesso e libera a espera); senão repetiria o mesmo erro a cada execução.
+      next if held.include?(att.tiny_order_id.to_s) && !authorized_in_tiny?(att)
 
       one_emission(att)
     end
