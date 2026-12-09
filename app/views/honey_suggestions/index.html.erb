@@ -1,0 +1,71 @@
+<% content_for :title, 'Melhorias Honey' %>
+<% admin = current_user.admin? %>
+
+<%= hc_page_header 'Melhorias Honey', 'Viu algo que podia ser melhor? Mande o link da tela, um print e conte a ideia.', icon: 'fas fa-lightbulb', help: false %>
+
+<div class="hs-page">
+  <%= form_with model: @suggestion, url: honey_suggestions_path, local: true, multipart: true, class: 'panel pg-card pg-inline hs-form', id: 'pgForm' do |form| %>
+    <div class="hs-form__head">
+      <span class="hs-bulb"><i class="fas fa-lightbulb"></i></span>
+      <div>
+        <h3>Nova sugestão</h3>
+        <p class="pg-p">Os administradores leem todas e respondem por aqui.</p>
+      </div>
+    </div>
+
+    <% if @suggestion.errors.any? %>
+      <div class="form-error-box"><i class="fas fa-exclamation-triangle me-2"></i><%= @suggestion.errors.full_messages.to_sentence %></div>
+    <% end %>
+
+    <label class="field-label" for="hsLink">Link da tela</label>
+    <%= form.url_field :link, id: 'hsLink', class: 'field-input', placeholder: 'https://… (cole o endereço da tela que pode melhorar)', maxlength: 1000 %>
+
+    <label class="field-label mt-3" for="hsNotes">Observações</label>
+    <%= form.text_area :notes, id: 'hsNotes', class: 'field-input', rows: 4, placeholder: 'O que você mudaria? O que atrapalha hoje? Como ficaria melhor?' %>
+
+    <label class="field-label mt-3">Prints</label>
+    <%= render 'tickets/attachments_field', form: form, field_id: 'hsAttachments' %>
+
+    <div class="pg-inline-foot">
+      <button type="submit" class="btn btn-primary"><i class="fas fa-paper-plane"></i>Enviar sugestão</button>
+    </div>
+  <% end %>
+
+  <% total = @counts.values.sum %>
+  <%= hc_table_card(admin ? 'Sugestões da equipe' : 'Suas sugestões', icon: 'fas fa-list-check',
+                    meta: admin ? 'Só administradores veem esta lista e respondem.' : 'A resposta dos administradores aparece aqui.') do %>
+    <% if total.positive? %>
+      <div class="hs-chips">
+        <%= link_to honey_suggestions_path, class: "hs-chip#{' is-active' unless @status}" do %>Todas <b><%= total %></b><% end %>
+        <% HoneySuggestion::STATUSES.each do |key, info| %>
+          <%= link_to honey_suggestions_path(status: key), class: "hs-chip#{' is-active' if @status == key}", style: "--c: #{hc_tone(info[:tone])}" do %>
+            <i class="fas <%= info[:icon] %>"></i><%= info[:label] %> <b><%= @counts[key].to_i %></b>
+          <% end %>
+        <% end %>
+      </div>
+    <% end %>
+
+    <% if @suggestions.empty? %>
+      <%= @status ? hc_empty_filtered(honey_suggestions_path) : hc_empty('Nenhuma sugestão ainda', admin ? 'Quando alguém da equipe mandar uma ideia, ela aparece aqui.' : 'Mande a primeira ideia pelo formulário acima.') %>
+    <% else %>
+      <div class="hs-list">
+        <% @suggestions.each_with_index do |s, i| %>
+          <%= link_to honey_suggestion_path(s), class: 'hs-item', style: "--c: #{hc_tone(s.status_tone)}; --i: #{[i, 12].min}" do %>
+            <span class="hs-item__icon"><i class="fas <%= s.status_icon %>"></i></span>
+            <span class="hs-item__body">
+              <span class="hs-item__text"><%= s.notes.presence&.truncate(160) || s.link.presence || 'Só prints' %></span>
+              <span class="hs-item__meta">
+                <% if admin %><%= hc_person(s.user.name) %><% end %>
+                <span><i class="far fa-clock"></i><%= l(s.created_at, format: '%d/%m/%Y %H:%M') %></span>
+                <% if s.attachments.attached? %><span><i class="fas fa-image"></i><%= s.attachments.size %></span><% end %>
+                <% if s.link.present? %><span><i class="fas fa-link"></i>link</span><% end %>
+                <% if s.response.present? %><span class="hs-item__answered"><i class="fas fa-reply"></i>Respondida</span><% end %>
+              </span>
+            </span>
+            <%= hc_status(s.status_label, s.status_tone) %>
+          <% end %>
+        <% end %>
+      </div>
+    <% end %>
+  <% end %>
+</div>

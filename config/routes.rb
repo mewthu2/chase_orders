@@ -415,6 +415,9 @@ Rails.application.routes.draw do
   end
   resources :operation_natures, except: [:show]
 
+  # Melhorias Honey: sugestões do botão do cabeçalho (só admin vê todas e responde).
+  resources :honey_suggestions, path: 'melhorias', only: %i[index create show update]
+
   # Agente de pedidos e logística (IA que destrava pedidos parados).
   resources :agents, only: [:index]
   resource :ai_chat, only: %i[show create destroy]

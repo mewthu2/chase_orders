@@ -1,0 +1,99 @@
+<% content_for :title, "Melhoria ##{@suggestion.id}" %>
+
+<div class="users-container ticket-page hs-page">
+  <div class="page-header">
+    <div class="header-left">
+      <p class="page-subtitle mb-1">
+        <%= link_to honey_suggestions_path, class: 'text-muted-custom' do %><i class="fas fa-arrow-left me-1"></i>Melhorias Honey<% end %>
+        · #<%= @suggestion.id %>
+      </p>
+      <h1 class="page-title">Sugestão de <%= @suggestion.user.name %></h1>
+    </div>
+    <div class="header-actions"><%= hc_status(@suggestion.status_label, @suggestion.status_tone) %></div>
+  </div>
+
+  <div class="ticket-layout">
+    <div class="ticket-main">
+      <div class="ticket-msg ticket-msg--requester ticket-msg--opening">
+        <div class="ticket-msg__header">
+          <span class="ticket-msg__author"><%= @suggestion.user.name %></span>
+          <span class="ticket-msg__role">Sugeriu</span>
+          <span class="ticket-msg__time">em <%= l(@suggestion.created_at, format: '%d/%m/%Y %H:%M') %></span>
+        </div>
+        <% if @suggestion.link.present? %>
+          <p class="hs-link"><i class="fas fa-link"></i>
+            <% if @suggestion.safe_link %>
+              <%= link_to @suggestion.link, @suggestion.safe_link, target: '_blank', rel: 'noopener' %>
+            <% else %><%= @suggestion.link %><% end %>
+          </p>
+        <% end %>
+        <% if @suggestion.notes.present? %><div class="ticket-msg__body"><%= simple_format(@suggestion.notes) %></div><% end %>
+        <%= render 'tickets/attachments', attachments: @suggestion.attachments %>
+      </div>
+
+      <% if @suggestion.response.present? %>
+        <div class="ticket-msg hs-answer">
+          <div class="ticket-msg__header">
+            <span class="ticket-msg__author"><i class="fas fa-reply me-1"></i><%= @suggestion.responded_by&.name || 'Administrador' %></span>
+            <span class="ticket-msg__role">Resposta</span>
+            <% if @suggestion.responded_at %><span class="ticket-msg__time">em <%= l(@suggestion.responded_at, format: '%d/%m/%Y %H:%M') %></span><% end %>
+          </div>
+          <div class="ticket-msg__body"><%= simple_format(@suggestion.response) %></div>
+        </div>
+      <% elsif !current_user.admin? %>
+        <div class="ticket-deadline"><i class="fas fa-hourglass-half me-2"></i>Os administradores ainda não responderam.</div>
+      <% end %>
+
+      <% if current_user.admin? %>
+        <div class="form-section ticket-reply">
+          <div class="form-section-header">
+            <h5 class="form-section-title"><i class="fas fa-reply me-2"></i><%= @suggestion.response.present? ? 'Editar resposta' : 'Responder' %></h5>
+          </div>
+          <div class="form-section-body">
+            <%= form_with model: @suggestion, url: honey_suggestion_path(@suggestion), method: :patch, local: true do |form| %>
+              <% if @suggestion.errors.any? %>
+                <div class="form-error-box"><i class="fas fa-exclamation-triangle me-2"></i><%= @suggestion.errors.full_messages.to_sentence %></div>
+              <% end %>
+              <label class="field-label" for="hsStatus">Situação</label>
+              <%= form.select :status, HoneySuggestion::STATUSES.map { |k, v| [v[:label], k] }, {}, id: 'hsStatus', class: 'field-input mb-3' %>
+              <label class="field-label" for="hsResponse">Resposta para <%= @suggestion.user.name %></label>
+              <%= form.text_area :response, id: 'hsResponse', class: 'field-input', rows: 4, placeholder: 'Conte o que vai ser feito, quando, ou por que não' %>
+              <div class="form-actions"><%= form.submit 'Salvar resposta', class: 'btn-submit' %></div>
+            <% end %>
+          </div>
+        </div>
+      <% end %>
+    </div>
+
+    <aside class="ticket-side">
+      <div class="ticket-side__card">
+        <h6>Detalhes</h6>
+        <dl>
+          <dt>Quem sugeriu</dt><dd><%= @suggestion.user.name %></dd>
+          <dt>Enviada em</dt><dd><%= l(@suggestion.created_at, format: '%d/%m/%Y %H:%M') %></dd>
+          <dt>Situação</dt><dd><%= @suggestion.status_label %></dd>
+          <dt>Prints</dt><dd><%= @suggestion.attachments.size %></dd>
+        </dl>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<dialog class="ticket-lightbox" id="ticketLightbox">
+  <button type="button" class="ticket-lightbox__close" aria-label="Fechar">&times;</button>
+  <img alt="">
+</dialog>
+
+<script>
+  (function () {
+    var lightbox = document.getElementById('ticketLightbox');
+    document.querySelectorAll('[data-ticket-lightbox]').forEach(function (link) {
+      link.addEventListener('click', function (event) {
+        event.preventDefault();
+        lightbox.querySelector('img').src = link.href;
+        lightbox.showModal();
+      });
+    });
+    lightbox.addEventListener('click', function () { lightbox.close(); });
+  })();
+</script>
