@@ -143,6 +143,11 @@
           <label class="form-check-label text-main fw-bold">Receber notificações de chamados por e-mail</label>
         </div>
         <span class="text-muted-custom d-block mt-1">Desligado: a pessoa continua vendo os chamados no sistema, mas não recebe e-mails</span>
+        <div class="form-check form-switch mt-3">
+          <%= form.check_box :ai_super_powers, class: 'form-check-input', role: 'switch' %>
+          <label class="form-check-label text-main fw-bold"><i class="fas fa-bolt me-1" style="color:#e3b341"></i>Superpoderes no chat com o agente</label>
+        </div>
+        <span class="text-muted-custom d-block mt-1">Ligado: o que a pessoa pedir no chat do Agente de Completude de Pedidos a IA faz (corrigir endereço, emitir a nota, criar o pedido no Correios, enviar o XML, buscar o rastreio, mudar a situação no Tiny, gravar NCM, ensinar regra). Tudo fica registrado com o nome de quem pediu.</span>
       <% end %>
     </div>
   </div>

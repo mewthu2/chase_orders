@@ -3039,6 +3039,13 @@ tr.is-row-link { cursor: pointer; }
 .ai-chat-head > i { width: 30px; height: 30px; flex: none; border-radius: 10px; display: grid; place-items: center; color: #fff; font-size: 13px;
   background: linear-gradient(135deg, var(--blue), var(--purple)); }
 .ai-chat-head > div { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.ai-chat-powers { display: inline-flex; align-items: center; gap: 5px; margin-left: 6px; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+  color: #1a1206; background: linear-gradient(90deg, #f7d154, #e3b341, #f7d154); background-size: 200% 100%; animation: ai-powers-shine 3s linear infinite;
+  box-shadow: 0 0 10px rgba(227, 179, 65, .45); vertical-align: middle; }
+.ai-chat-powers i { animation: ai-powers-zap 1.6s ease-in-out infinite; }
+@keyframes ai-powers-shine { to { background-position: -200% 0; } }
+@keyframes ai-powers-zap { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.25) rotate(-8deg); } }
+@media (prefers-reduced-motion: reduce) { .ai-chat-powers, .ai-chat-powers i { animation: none; } }
 .ai-chat-head b { font-size: 14.5px; }
 .ai-chat-head small { color: var(--text-2); font-size: 12.5px; line-height: 1.45; }
 .ai-chat-new { white-space: nowrap; }

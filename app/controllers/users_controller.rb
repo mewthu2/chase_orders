@@ -109,7 +109,7 @@ class UsersController < ApplicationController
   end
 
   def admin_user_params
-    params.require(:user).permit(:name, :email, :phone, :password, :password_confirmation, :active, :ticket_notifications_enabled, :avatar, :remove_avatar, profile_ids: [])
+    params.require(:user).permit(:name, :email, :phone, :password, :password_confirmation, :active, :ticket_notifications_enabled, :ai_super_powers, :avatar, :remove_avatar, profile_ids: [])
   end
 
   def user_self_params

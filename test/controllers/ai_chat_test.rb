@@ -68,6 +68,29 @@ class AiChatTest < ActionDispatch::IntegrationTest
     assert_equal 0, @admin.ai_chat_messages.count
   end
 
+  test 'com superpoderes a IA recebe as ações e executa o que a pessoa pede; sem, só consulta' do
+    stub_request(:post, OPENAI).to_return(reply(content: 'Só consulto.'))
+    sign_in @admin
+    ask('Grave o NCM 61046200 no TAI-1435')
+    sent = nil
+    assert_requested(:post, OPENAI) { |req| sent = JSON.parse(req.body) }
+    assert_not_includes sent['tools'].map { |t| t.dig('function', 'name') }, 'gravar_ncm'
+    assert_includes sent['messages'].first['content'], 'Você não altera nada pelo chat'
+
+    WebMock.reset!
+    @admin.update!(ai_super_powers: true)
+    Product.create!(sku: 'TAI-1435-P')
+    call = { id: 'call_1', type: 'function', function: { name: 'gravar_ncm', arguments: { sku_ou_modelo: 'TAI-1435', ncm: '61046200' }.to_json } }
+    stub_request(:post, OPENAI).to_return(reply(tool_calls: [call]), reply(content: 'Pronto: NCM 61046200 gravado no TAI-1435-P.'))
+    get agents_path
+    assert_select '.ai-chat-powers'
+    data = ask('Grave o NCM 61046200 no TAI-1435')
+
+    assert_includes data['html'], 'NCM 61046200 gravado'
+    assert_equal '61046200', Product.find_by(sku: 'TAI-1435-P').ncm
+    assert_equal [@admin.id, 'gravar_ncm', true], AiChatAction.last.then { |a| [a.user_id, a.tool, a.ok] }
+  end
+
   test 'a IA consulta o pedido nas ferramentas (Honey, Tiny, Shopify) antes de responder' do
     Attempt.create!(kinds: :emission_invoice, status: :error, tiny_order_id: 921_083_189, message: 'O campo "Bairro" não foi preenchido')
     call = { id: 'call_1', type: 'function', function: { name: 'consultar_pedido_site', arguments: { referencia: '921083189' }.to_json } }

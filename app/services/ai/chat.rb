@@ -2,13 +2,14 @@ module Ai
   # Chat com o Agente de Completude de Pedidos (Geral › Agentes, no card do agente). A cada pergunta, monta um
   # retrato do que está parado agora (casos do Em ação, filas com os números dos pedidos, atacado, notas rejeitadas,
   # casos abertos e correções do dia) e a IA ainda consulta, nas ferramentas (ChatTools), tudo de um pedido, cliente
-  # ou produto no Honey, no Tiny, na Shopify e no Correios Log. Só consulta e responde: não altera nada.
+  # ou produto no Honey, no Tiny, na Shopify e no Correios Log. Só consulta e responde; quem tem superpoderes
+  # (users.ai_super_powers) também pode pedir que a IA faça (ChatActions), e cada ação fica em AiChatAction.
   #
   #   Ai::Chat.new(user).ask('Quais pedidos estão parados?') # grava a pergunta; o AiChatJob responde
   class Chat
     HISTORY = 10          # mensagens anteriores que vão junto, para a conversa ter contexto
     MAX_QUESTION = 1_000
-    MAX_ROUNDS = 6        # rodadas de consulta às ferramentas por pergunta
+    MAX_ROUNDS = 8        # rodadas de consulta (e de ação, com superpoderes) às ferramentas por pergunta
     MAX_ORDERS = 60       # pedidos listados por erro (o resto vira total)
 
     def initialize(user, agent = Agents::COMPLETUDE)
@@ -116,17 +117,23 @@ module Ai
         ultimas_corrigidas: scope.where(status: 'aplicada').order(id: :desc).limit(10).map { |f| fix_row(f) } }
     end
 
+    def super_powers? = @user.ai_super_powers?
+
     def run(convo)
       tools = ChatTools.new
+      actions = ChatActions.new(@user, @agent.key)
+      available = ChatTools.openai_tools + (super_powers? ? ChatActions.openai_tools : [])
       MAX_ROUNDS.times do
-        reply = OpenAi.chat(messages: convo, tools: ChatTools.openai_tools)
+        reply = OpenAi.chat(messages: convo, tools: available)
         calls = Array(reply['tool_calls'])
         return reply['content'].to_s.strip if calls.empty?
 
         convo << { role: 'assistant', content: reply['content'], tool_calls: calls }
         calls.each do |call|
           args = (JSON.parse(call.dig('function', 'arguments').to_s) rescue {})
-          convo << { role: 'tool', tool_call_id: call['id'], content: tools.call(call.dig('function', 'name'), args) }
+          name = call.dig('function', 'name')
+          result = ChatActions.action?(name) ? actions.call(name, args) : tools.call(name, args)
+          convo << { role: 'tool', tool_call_id: call['id'], content: result }
         end
       end
       OpenAi.chat(messages: convo + [{ role: 'system', content: 'Responda agora com o que já consultou.' }])['content'].to_s.strip
@@ -151,10 +158,33 @@ module Ai
         - "Indisponível para faturamento ou já faturado" é a espera normal dos Correios: não é problema, não peça ação.
         - Dê o máximo de informação útil: sempre cite os números dos pedidos (estão em "pedidos" de cada erro) e
           o erro de cada um. Se a lista for longa, agrupe por erro e liste todos os números do grupo numa linha.
-        - Você não altera nada pelo chat. Se pedirem para corrigir, explique onde fazer: Em ação, Correções
-          ("Sugerir correção" ensina o agente) ou na própria tela do pedido.
+        #{super_powers? ? super_powers_rules : read_only_rule}
         - Formato: texto simples; pode usar **negrito** e listas com "- ". Sem tabelas, sem títulos com #.
       PROMPT
+    end
+
+    def read_only_rule
+      <<~RULE.strip
+        - Você não altera nada pelo chat. Se pedirem para corrigir, explique onde fazer: Em ação, Correções
+          ("Sugerir correção" ensina o agente) ou na própria tela do pedido.
+      RULE
+    end
+
+    def super_powers_rules
+      <<~RULE.strip
+        - SUPERPODERES: #{@user.name} pode pedir que você FAÇA. Você tem ferramentas de ação (corrigir endereço do
+          pedido, liberar a nota corrigida no Tiny, emitir a nota, criar o pedido no Correios, enviar o XML, buscar o
+          rastreio, mudar a situação no Tiny, gravar NCM, ensinar regra). Quando a pessoa pedir uma ação, consulte o
+          pedido se precisar e EXECUTE: não mande a pessoa fazer o que a ferramenta faz. Encadeie as etapas quando
+          fizer sentido (ex.: corrigir o endereço e criar o pedido no Correios).
+        - Se a ação não foi pedida, só sugerida por você, pergunte antes ("Quer que eu faça?"). Se o pedido for
+          ambíguo (qual pedido, qual valor), pergunte antes de agir.
+        - Depois de agir, diga o que fez e o resultado real que a ferramenta devolveu (inclusive erro). Nunca diga
+          que fez algo que a ferramenta não confirmou.
+        - Limite do Tiny: a API não exclui, não altera e não cria outra nota de um pedido. Nesse caso faça o que der
+          (ex.: grave o endereço certo no Honey), diga exatamente o que digitar na nota no Tiny e ofereça liberar a
+          nota e emitir de novo assim que a pessoa avisar que corrigiu.
+      RULE
     end
   end
 end
