@@ -20,6 +20,14 @@ module InvoiceEmissionAddressHold
     AddressCorrection.awaiting_tiny_fix.pluck(:tiny_order_id)
   end
 
+  # A nota do pedido em espera já foi autorizada direto no Tiny (corrigida e emitida lá)?
+  def authorized_in_tiny?(att)
+    att.id_nota_fiscal.present? && Tiny::Invoices.authorized?(Tiny::Invoices.obtain_invoice(att.id_nota_fiscal, ENV.fetch('TOKEN_TINY3_PRODUCTION')))
+  rescue StandardError => e
+    Rails.logger.warn("[InvoiceEmissionAddressHold] nota #{att.id_nota_fiscal}: #{e.message}")
+    false
+  end
+
   # Depois de uma emissão com erro: se for erro de endereço e houver correção com valor para o
   # campo, coloca o pedido em espera e troca a mensagem da tentativa. Devolve true se colocou.
   def hold_on_address_error(attempt, att, error_text)
