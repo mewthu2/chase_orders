@@ -1,0 +1,29 @@
+<%# Painel lateral do cliente (aberto no pedido de atacado). Quem só pode ver o cadastro vê os campos travados. %>
+<% can_edit = screen_can?(:clients, :edit) %>
+<%= form_with model: client, url: client_path(client), method: :patch, local: true, id: 'clientDrawerForm', class: 'client-drawer-form', data: { client_id: client.id } do |f| %>
+  <div class="drawer-body">
+    <div class="client-drawer-summary">
+      <div class="client-drawer-avatar"><%= client.display_name.to_s.strip.first&.upcase || '?' %></div>
+      <div>
+        <b><%= client.display_name %></b>
+        <small><%= [client.cnpj_formatted.presence, [client.city, client.state].compact_blank.join('/').presence].compact.join(' · ') %></small>
+      </div>
+      <% orders = B2bOrder.where(client_id: client.id).count %>
+      <span class="client-drawer-chip"><i class="fas fa-box"></i><%= orders %> <%= orders == 1 ? 'pedido' : 'pedidos' %></span>
+    </div>
+    <div class="client-drawer-errors" hidden></div>
+    <% unless can_edit %>
+      <p class="client-drawer-note"><i class="fas fa-lock"></i>Seu perfil só permite ver o cadastro de clientes.</p>
+    <% end %>
+    <fieldset <%= 'disabled' unless can_edit %>>
+      <%= render 'clients/fields', f: f, client: client %>
+    </fieldset>
+  </div>
+  <div class="drawer-foot">
+    <%= link_to edit_client_path(client), target: '_blank', class: 'btn btn-ghost me-auto' do %><i class="fas fa-up-right-from-square"></i>Abrir cadastro<% end %>
+    <button type="button" class="btn btn-ghost" data-close>Fechar</button>
+    <% if can_edit %>
+      <button type="submit" class="btn btn-primary"><i class="fas fa-check"></i>Salvar cliente</button>
+    <% end %>
+  </div>
+<% end %>
