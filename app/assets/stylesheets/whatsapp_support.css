@@ -372,6 +372,8 @@
 }
 
 /* ================= Atendimento: visual do WhatsApp Web ================= */
+/* Base maior para o atendimento: o painel fixa 13px em tudo (* { font-size: 13px }). */
+#wa-inbox, #wa-inbox * { font-size: 15px; }
 #wa-inbox {
   --wa-accent: #00a884;
   --wa-accent-2: #06cf9c;
@@ -464,7 +466,7 @@
   border-radius: 50%;
   background: transparent;
   color: var(--wa-icon);
-  font-size: 1.05rem;
+  font-size: 1.26rem;
   cursor: pointer;
   transition: background 0.15s, color 0.15s, transform 0.15s;
 }
@@ -493,7 +495,7 @@
   border-radius: 999px;
   background: var(--wa-side);
   color: var(--wa-text);
-  font-size: 0.82rem;
+  font-size: 0.98rem;
   font-weight: 500;
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s, color 0.15s;
@@ -542,7 +544,7 @@
 }
 #wa-inbox .wa-side-head h2 {
   margin: 0;
-  font-size: 1.4rem;
+  font-size: 1.68rem;
   font-weight: 700;
   color: var(--wa-text);
 }
@@ -565,7 +567,7 @@
   top: 50%;
   transform: translateY(-50%);
   color: var(--wa-text-2);
-  font-size: 0.85rem;
+  font-size: 1.02rem;
   pointer-events: none;
 }
 #wa-inbox .wa-search-box .form-control {
@@ -574,7 +576,7 @@
   background: var(--wa-search);
 }
 #wa-inbox #wa-number {
-  font-size: 0.82rem;
+  font-size: 0.98rem;
   padding-block: 6px;
   background-color: var(--wa-search);
   border-radius: 999px;
@@ -595,7 +597,7 @@
   border-radius: 999px;
   background-color: var(--wa-chip);
   color: var(--wa-chip-text);
-  font-size: 0.85rem;
+  font-size: 1.02rem;
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
   user-select: none;
@@ -673,17 +675,17 @@
   white-space: nowrap;
 }
 #wa-inbox .wa-thread strong {
-  font-size: 1rem;
+  font-size: 1.2rem;
   font-weight: 400;
   color: var(--wa-text);
 }
 #wa-inbox .wa-thread small {
-  font-size: 0.86rem;
+  font-size: 1.03rem;
   color: var(--wa-text-2);
 }
 #wa-inbox .wa-thread time {
   flex-shrink: 0;
-  font-size: 0.75rem;
+  font-size: 0.9rem;
   color: var(--wa-text-2);
 }
 #wa-inbox .wa-thread.has-unread time {
@@ -698,7 +700,7 @@
 }
 #wa-inbox .wa-thread-number {
   font-style: normal;
-  font-size: 0.7rem;
+  font-size: 0.84rem;
   color: var(--wa-text-2);
   opacity: 0.8;
   overflow: hidden;
@@ -715,7 +717,7 @@
   border-radius: 999px;
   background: var(--wa-accent);
   color: #111b21;
-  font-size: 0.72rem;
+  font-size: 0.86rem;
   font-weight: 700;
   animation: wa-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
@@ -729,7 +731,7 @@
   border-radius: 12px;
   color: var(--wa-text-2);
   text-align: center;
-  font-size: 0.88rem;
+  font-size: 1.06rem;
 }
 #wa-inbox .wa-more {
   margin: 10px auto;
@@ -748,19 +750,19 @@
   background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.22), rgba(0, 0, 0, 0.12));
   color: #fff;
   font-weight: 600;
-  font-size: 1.05rem;
+  font-size: 1.26rem;
   letter-spacing: 0.02em;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
 }
 #wa-inbox .wa-chat-header .wa-avatar {
   width: 40px;
   height: 40px;
-  font-size: 0.92rem;
+  font-size: 1.1rem;
 }
 #wa-inbox .wa-avatar-lg {
   width: 120px;
   height: 120px;
-  font-size: 2.6rem;
+  font-size: 3.12rem;
   margin: 0 auto 14px;
   box-shadow: 0 0 0 6px var(--wa-selected);
 }
@@ -800,13 +802,13 @@
 #wa-inbox .wa-chat-title strong {
   display: block;
   color: var(--wa-text);
-  font-size: 1rem;
+  font-size: 1.2rem;
   font-weight: 500;
 }
 #wa-inbox .wa-chat-title small {
   display: block;
   color: var(--wa-text-2);
-  font-size: 0.78rem;
+  font-size: 0.94rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -825,7 +827,7 @@
   width: auto;
   max-width: 190px;
   border-radius: 999px;
-  font-size: 0.82rem;
+  font-size: 0.98rem;
   background-color: var(--wa-side);
 }
 #wa-inbox .wa-history {
@@ -868,7 +870,7 @@
   border-radius: 8px;
   background: var(--wa-chip);
   color: var(--wa-chip-text);
-  font-size: 0.75rem;
+  font-size: 0.9rem;
   text-transform: uppercase;
   letter-spacing: 0.02em;
   box-shadow: var(--wa-shadow);
@@ -881,7 +883,7 @@
   border-radius: 8px;
   background: var(--wa-in);
   color: var(--wa-text);
-  font-size: 0.93rem;
+  font-size: 1.12rem;
   line-height: 1.38;
   box-shadow: var(--wa-shadow);
   overflow-wrap: anywhere;
@@ -921,7 +923,7 @@
   display: block;
   margin-bottom: 2px;
   color: var(--wa-accent);
-  font-size: 0.78rem;
+  font-size: 0.94rem;
   font-weight: 600;
 }
 #wa-inbox[data-wa-theme="light"] .wa-author {
@@ -935,12 +937,12 @@
   gap: 3px;
   margin: 8px 0 -4px 12px;
   color: var(--wa-meta);
-  font-size: 0.69rem;
+  font-size: 0.83rem;
   line-height: 1;
   white-space: nowrap;
 }
 #wa-inbox .wa-tick {
-  font-size: 0.78rem;
+  font-size: 0.94rem;
 }
 #wa-inbox .wa-tick.is-read {
   color: var(--wa-read);
@@ -973,7 +975,7 @@
   gap: 6px;
   margin-top: 4px;
   color: var(--wa-read);
-  font-size: 0.85rem;
+  font-size: 1.02rem;
   text-decoration: none;
 }
 #wa-inbox .wa-bubble .wa-video {
@@ -1009,7 +1011,7 @@
 }
 #wa-inbox .wa-doc-card > i {
   grid-row: 1 / 3;
-  font-size: 1.8rem;
+  font-size: 2.16rem;
   color: #f15c6d;
   transition: transform 0.3s;
 }
@@ -1021,13 +1023,13 @@
 }
 #wa-inbox .wa-doc-card > span {
   overflow: hidden;
-  font-size: 0.88rem;
+  font-size: 1.06rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 #wa-inbox .wa-doc-card > small {
   color: var(--wa-read);
-  font-size: 0.75rem;
+  font-size: 0.9rem;
 }
 #wa-inbox .wa-bubble img:hover {
   filter: brightness(1.06);
@@ -1114,7 +1116,7 @@
   border-radius: 6px;
   background: rgba(241, 92, 109, 0.12);
   color: var(--wa-danger);
-  font-size: 0.8rem;
+  font-size: 0.96rem;
 }
 #wa-inbox .wa-bubble .btn {
   margin: 6px 6px 0 0;
@@ -1123,7 +1125,7 @@
   border-radius: 999px;
   background: transparent;
   color: var(--wa-text);
-  font-size: 0.76rem;
+  font-size: 0.91rem;
 }
 #wa-inbox .wa-bubble .btn:hover {
   border-color: var(--wa-accent);
@@ -1175,12 +1177,12 @@
   padding: 10px 14px;
   border-radius: 10px;
   resize: none;
-  font-size: 0.95rem;
+  font-size: 1.14rem;
   line-height: 1.4;
 }
 #wa-inbox .wa-compose .wa-icon-btn {
   height: 42px;
-  font-size: 1.2rem;
+  font-size: 1.44rem;
 }
 #wa-inbox #wa-record.is-recording {
   background: var(--wa-danger);
@@ -1197,7 +1199,7 @@
   border-radius: 50%;
   background: var(--wa-accent);
   color: #fff;
-  font-size: 1rem;
+  font-size: 1.2rem;
   cursor: pointer;
   transition: transform 0.15s, background 0.15s, box-shadow 0.2s;
 }
@@ -1215,7 +1217,7 @@
   margin-top: 4px;
   padding-left: 52px;
   color: var(--wa-text-2);
-  font-size: 0.7rem;
+  font-size: 0.84rem;
 }
 #wa-inbox .wa-file-chip {
   display: flex;
@@ -1228,7 +1230,7 @@
   border-radius: 999px;
   background: var(--wa-input);
   color: var(--wa-text);
-  font-size: 0.82rem;
+  font-size: 0.98rem;
   animation: wa-pop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 #wa-inbox .wa-file-chip:has(#wa-file-name:empty) {
@@ -1246,7 +1248,7 @@
 #wa-inbox .wa-file-chip .wa-icon-btn {
   width: 28px;
   height: 28px;
-  font-size: 0.85rem;
+  font-size: 1.02rem;
 }
 
 /* ---------- Tela inicial (nenhuma conversa aberta) ---------- */
@@ -1280,7 +1282,7 @@
   border-radius: 50%;
   background: radial-gradient(circle, rgba(0, 168, 132, 0.25), rgba(0, 168, 132, 0.04) 70%);
   color: var(--wa-accent);
-  font-size: 4.2rem;
+  font-size: 5.04rem;
   animation: wa-float 4s ease-in-out infinite;
 }
 #wa-inbox .wa-empty-art::after {
@@ -1294,17 +1296,17 @@
 #wa-inbox .wa-empty h2 {
   margin: 0;
   color: var(--wa-text);
-  font-size: 1.9rem;
+  font-size: 2.28rem;
   font-weight: 300;
 }
 #wa-inbox .wa-empty p {
   margin: 0;
-  font-size: 0.88rem;
+  font-size: 1.06rem;
   line-height: 1.6;
 }
 #wa-inbox .wa-empty small {
   margin-top: 28px;
-  font-size: 0.78rem;
+  font-size: 0.94rem;
 }
 
 /* ---------- Dados do contato ---------- */
@@ -1325,7 +1327,7 @@
 }
 #wa-inbox .wa-contact-head h2 {
   margin: 0;
-  font-size: 1rem;
+  font-size: 1.2rem;
   font-weight: 500;
   color: var(--wa-text);
 }
@@ -1337,7 +1339,7 @@
 #wa-inbox .wa-contact-card p {
   margin: 0;
   color: var(--wa-text);
-  font-size: 1.05rem;
+  font-size: 1.26rem;
 }
 #wa-inbox .wa-contact-section {
   display: grid;
@@ -1350,7 +1352,7 @@
 }
 #wa-inbox .wa-contact-section label {
   color: var(--wa-accent);
-  font-size: 0.82rem;
+  font-size: 0.98rem;
   font-weight: 600;
 }
 #wa-inbox .wa-contact-section p {
@@ -1362,7 +1364,7 @@
 }
 #wa-inbox .wa-contact-section small {
   color: var(--wa-text-2);
-  font-size: 0.75rem;
+  font-size: 0.9rem;
 }
 #wa-inbox .wa-contact-section .wa-pill {
   justify-self: start;
@@ -1402,11 +1404,11 @@
 }
 #wa-inbox dialog h2 {
   margin: 0 0 14px;
-  font-size: 1.2rem;
+  font-size: 1.44rem;
 }
 #wa-inbox dialog label {
   color: var(--wa-text-2);
-  font-size: 0.82rem;
+  font-size: 0.98rem;
 }
 #wa-inbox dialog .form-control,
 #wa-inbox dialog .form-select {
@@ -1548,7 +1550,7 @@
   gap: 4px;
   padding: 0 7px;
   border-radius: 999px;
-  font-size: 0.66rem;
+  font-size: 0.79rem;
   font-weight: 600;
   line-height: 1.6;
 }
@@ -1570,7 +1572,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 0.66rem;
+  font-size: 0.79rem;
   font-weight: 600;
 }
 #wa-inbox .wa-human-flag { color: var(--wa-danger); }
@@ -1605,7 +1607,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.78rem;
+  font-size: 0.94rem;
   color: var(--wa-text-2);
 }
 #wa-inbox .wa-agent-head strong { color: var(--wa-text); font-weight: 600; }
@@ -1618,14 +1620,14 @@
   border-radius: 50%;
   background: var(--wa-agent);
   color: #fff;
-  font-size: 0.7rem;
+  font-size: 0.84rem;
 }
 #wa-inbox .wa-agent.is-thinking .wa-agent-bot,
 #wa-inbox .wa-agent.is-draft .wa-agent-bot { animation: wa-bob 1.6s ease-in-out infinite; }
 #wa-inbox .wa-agent-text {
   margin: 6px 0 8px;
   color: var(--wa-text);
-  font-size: 0.88rem;
+  font-size: 1.06rem;
   white-space: pre-wrap;
   max-height: 140px;
   overflow: auto;
@@ -1635,13 +1637,13 @@
   border-radius: 8px;
   background: var(--wa-out);
 }
-#wa-inbox .wa-agent.is-idle .wa-agent-text { margin: 3px 0 5px; color: var(--wa-text-2); font-size: 0.8rem; }
+#wa-inbox .wa-agent.is-idle .wa-agent-text { margin: 3px 0 5px; color: var(--wa-text-2); font-size: 0.96rem; }
 #wa-inbox .wa-agent-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
-#wa-inbox .wa-agent .wa-pill { padding: 4px 12px; font-size: 0.78rem; }
+#wa-inbox .wa-agent .wa-pill { padding: 4px 12px; font-size: 0.94rem; }
 #wa-inbox .wa-agent-send {
   display: inline-flex;
   align-items: center;
@@ -1651,7 +1653,7 @@
   border-radius: 999px;
   background: var(--wa-agent);
   color: #fff;
-  font-size: 0.78rem;
+  font-size: 0.94rem;
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
@@ -2096,14 +2098,14 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.9rem;
+  font-size: 1.08rem;
   font-weight: 600;
   white-space: nowrap;
 }
 #wa-inbox .wa-number-name i { color: #25d366; }
 #wa-inbox .wa-number-tab small {
   grid-area: phone;
-  font-size: 0.72rem;
+  font-size: 0.86rem;
   color: var(--wa-text-2);
   white-space: nowrap;
 }
@@ -2118,12 +2120,12 @@
   border-radius: 999px;
   background: #e3b341;
   color: #111b21;
-  font-size: 0.72rem;
+  font-size: 0.86rem;
   font-weight: 700;
   animation: wa-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 #wa-inbox .wa-number-count.is-human { background: var(--wa-danger); color: #fff; }
-#wa-inbox .wa-number-none { padding: 10px 6px; color: var(--wa-text-2); font-size: 0.85rem; }
+#wa-inbox .wa-number-none { padding: 10px 6px; color: var(--wa-text-2); font-size: 1.02rem; }
 #wa-inbox .wa-number-tabs + .wa-workspace { border-top-left-radius: 0; }
 @media (max-width: 700px) {
   #wa-inbox .wa-number-tab { min-width: 140px; padding: 6px 10px 7px; }
@@ -2148,7 +2150,7 @@
   border-radius: 50%;
   background: var(--wa-side);
   color: var(--wa-accent);
-  font-size: 0.85rem;
+  font-size: 1.02rem;
   cursor: pointer;
   opacity: 0;
   transform: translateY(-50%) scale(0.8);
@@ -2208,7 +2210,7 @@
   padding: 1px 8px;
   border-radius: 999px;
   border: 1px solid transparent;
-  font-size: 0.66rem;
+  font-size: 0.79rem;
   font-weight: 600;
   line-height: 1.6;
   text-decoration: none;
@@ -2225,7 +2227,7 @@
   #wa-inbox .wa-number-tab-wrap .wa-number-tab { min-width: 170px; }
   #wa-inbox .wa-number-agent span { display: none; }
 }
-#wa-inbox .wa-number-agent, #wa-inbox .wa-number-agent * { font-size: 11px; }
+#wa-inbox .wa-number-agent, #wa-inbox .wa-number-agent * { font-size: 13px; }
 #wa-inbox .wa-number-agent { bottom: 6px; padding: 0 7px; line-height: 17px; }
 #wa-inbox .wa-number-tab-wrap .wa-number-tab { min-width: 250px; padding-bottom: 10px; }
 #wa-inbox .wa-number-tab-wrap .wa-number-count { margin-top: 1px; }
@@ -2256,7 +2258,7 @@
 #wa-inbox .wa-agent-typing em {
   margin-left: 8px;
   font-style: normal;
-  font-size: 0.8rem;
+  font-size: 0.96rem;
   color: var(--wa-text-2);
 }
 #wa-inbox .wa-agent.is-thinking .wa-agent-bot { animation: wa-bob 1s ease-in-out infinite; }
@@ -2266,7 +2268,7 @@
   border-radius: 8px;
   background: rgba(241, 92, 109, 0.12);
   color: var(--wa-danger);
-  font-size: 0.8rem;
+  font-size: 0.96rem;
 }
 #wa-inbox .wa-agent.is-draft.is-unsure { background: linear-gradient(90deg, rgba(241, 92, 109, 0.08), var(--wa-panel) 60%); }
 @keyframes wa-typing {
@@ -2319,7 +2321,7 @@
   border-radius: 50%;
   background: radial-gradient(circle at 70% 30%, var(--wa-out) 55%, transparent 75%);
   color: var(--wa-meta);
-  font-size: 0.72rem;
+  font-size: 0.86rem;
   opacity: 0;
   transform: translateY(-3px) scale(0.8);
   transition: opacity 0.15s ease, transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.15s;
@@ -2375,7 +2377,7 @@
   border: 0;
   background: transparent;
   color: var(--wa-text);
-  font-size: 0.88rem;
+  font-size: 1.06rem;
   text-align: left;
   cursor: pointer;
   transition: background 0.12s, padding-left 0.15s;
@@ -2449,7 +2451,7 @@
 #wa-inbox .wa-msg-editor-hint {
   margin: 6px auto 0 0;
   color: var(--wa-meta);
-  font-size: 0.7rem;
+  font-size: 0.84rem;
 }
 
 /* Mensagem apagada e marca de editada. */
@@ -2460,7 +2462,7 @@
 }
 #wa-inbox .wa-deleted i {
   margin-right: 2px;
-  font-size: 0.8rem;
+  font-size: 0.96rem;
 }
 @keyframes wa-fade-in {
   from {
