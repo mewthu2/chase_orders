@@ -8,7 +8,7 @@ class WhatsappAgentTest < ActiveSupport::TestCase
   setup do
     setup_whatsapp
     @automation = @a.automations.create!(name: 'Resposta automática', enabled: true, mode: 'approve', instructions: 'Seja cordial.')
-    @automation.rules.create!(trigger: 'quiser trocar', response: 'mande o link https://chasebrasil.troque.app.br/')
+    @automation.rules.create!(trigger: 'quiser trocar', response: 'mande o link https://podetrocar.chasebrasil.com/')
   end
 
   def decision(action, reply: '', question: '')
@@ -24,7 +24,7 @@ class WhatsappAgentTest < ActiveSupport::TestCase
   test 'prompt carries instructions, numbered commands and the never-invent rules' do
     prompt = Whatsapp::Agent.new(@automation).system_prompt('Maria')
     assert_includes prompt, 'Seja cordial.'
-    assert_includes prompt, "1. QUANDO: quiser trocar\n   FAÇA: mande o link https://chasebrasil.troque.app.br/"
+    assert_includes prompt, "1. QUANDO: quiser trocar\n   FAÇA: mande o link https://podetrocar.chasebrasil.com/"
     assert_includes prompt, 'Nunca invente'
     assert_includes prompt, '"Maria"'
   end
