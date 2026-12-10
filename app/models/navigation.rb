@@ -37,7 +37,7 @@ module Navigation
                path: ->(v) { v.whatsapp_connections_path }, perm: 'whatsapp_manage', active: ctrl('whatsapp/connections'))
         ]),
         link('geral-agentes', 'Agentes', 'fas fa-robot', 'Agentes de IA: converse com eles, veja no que estão atuando e as regras que seguem.',
-             path: ->(v) { v.agents_path }, perm: Ai::Agents::ALL.map(&:screen), active: ctrl('agents', 'ai_agents', 'ai_rules', 'ai_radars', 'ai_fixes'))
+             path: ->(v) { v.agents_path }, perm: Ai::Agents::ALL.filter_map(&:screen), active: ctrl('agents', 'ai_agents', 'ai_rules', 'ai_radars', 'ai_fixes'))
       ]),
 
       area('loja', [
