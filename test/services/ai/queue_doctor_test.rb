@@ -8,6 +8,12 @@ class Ai::QueueDoctorTest < ActiveSupport::TestCase
 
   def setup
     WebMock.reset_executed_requests!
+    begin
+      keys = $redis.keys('ai_queue_check:*')
+      $redis.del(*keys) if keys.any?
+    rescue StandardError
+      nil
+    end
     AiRule.import_docs!
     @env = ENV.to_h.slice('OPENAI_API_KEY', 'TOKEN_TINY3_PRODUCTION')
     ENV['OPENAI_API_KEY'] = 'sk-test'
@@ -186,5 +192,56 @@ class Ai::QueueDoctorTest < ActiveSupport::TestCase
     cases = Ai::Radar.new.queue_cases
     assert_equal ['Emissão da nota (site) · pedido Tiny 921043578'], cases.map(&:title)
     assert_equal 'aguardando', cases.first.state
+  end
+
+  # Pedido parado em que a rotina parou de tentar (última tentativa há 5 horas).
+  def stopped(kind, text, tiny_order_id: 921_075_805, id_nota_fiscal: nil)
+    4.times do |i|
+      Attempt.create!(kinds: kind, status: :error, tiny_order_id:, order_correios_id: nil, message: text, id_nota_fiscal:,
+                      created_at: (8 - i).hours.ago)
+    end
+  end
+
+  def with_tiny(pedido, nota: nil, &block)
+    Tiny::Orders.stub(:obtain_order, ->(*) { { pedido: } }) do
+      Tiny::Invoices.stub(:obtain_invoice, ->(*) { nota }, &block)
+    end
+  end
+
+  test 'pedido cancelado no Tiny sai do radar e o caso aberto vira superado' do
+    stopped(:create_correios_order, 'Produto(s) informado(s) não existe(m) no estoque: TAI-1435-P')
+    fix = AiFix.create!(kind: 'fila', status: 'sem_alteracao', subject: 'Criação no Correios (site) · pedido Tiny 921075805', summary: 'x')
+
+    with_tiny({ situacao: 'Cancelado', numero_ecommerce: '76887' }) do
+      assert_empty Ai::Radar.new.queue_cases
+    end
+    assert_equal 'superado', fix.reload.status
+  end
+
+  test 'nota de outra nota vinculada ao pedido já autorizada no Tiny: não precisa de alguém' do
+    stopped(:emission_invoice, 'Erro estranho do Tiny', id_nota_fiscal: 111)
+    with_tiny({ situacao: 'Faturado', id_nota_fiscal: '222' }, nota: { numero: '037784', situacao: '6' }) do
+      Tiny::Invoices.stub(:authorized?, true) { assert_empty Ai::QueueDoctor.new.stuck(skip_tried: false) }
+    end
+  end
+
+  test 'pedido cancelado na Shopify sai do radar' do
+    stopped(:create_correios_order, 'Erro estranho do Correios')
+    doctor = Ai::QueueDoctor.new
+    with_tiny({ situacao: 'Aprovado', numero_ecommerce: '76887' }) do
+      doctor.stub(:shopify_state, { 'cancelledAt' => '2026-12-07T19:52:05Z' }) do
+        assert_empty doctor.stuck(skip_tried: false)
+      end
+    end
+  end
+
+  test 'pedido parado de verdade continua no radar depois da conferência' do
+    stopped(:create_correios_order, 'Erro estranho do Correios')
+    doctor = Ai::QueueDoctor.new
+    with_tiny({ situacao: 'Aprovado', numero_ecommerce: '76887' }) do
+      doctor.stub(:shopify_state, { 'cancelledAt' => nil, 'displayFulfillmentStatus' => 'UNFULFILLED' }) do
+        assert_equal 1, doctor.stuck(skip_tried: false).size
+      end
+    end
   end
 end
