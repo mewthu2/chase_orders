@@ -1,0 +1,27 @@
+<%# Card do Agente de Estoque em Geral › Agentes: chat (com planilha/PDF anexados) e o que está reservado agora. %>
+<% reserved = StockReservation.group(:account).distinct.count(:tiny_order_id) %>
+<% pieces = StockReservation.group(:account).sum(:quantity) %>
+<article class="panel pg-card ai-agent-card" style="--i: <%= i %>">
+  <div class="ai-agent-card-head">
+    <span class="ai-radar-dot<%= ' is-off' unless @configured %>"><span></span><i class="<%= agent.icon %>"></i></span>
+    <div class="ai-agent-card-name">
+      <b><%= agent.name %></b>
+      <small><%= agent.description %></small>
+    </div>
+    <%= hc_status(@configured ? 'Pronto' : 'Sem chave da OpenAI', @configured ? 'green' : 'gray') %>
+  </div>
+
+  <%= render 'ai_chats/panel', agent: agent, messages: @chats[agent.key] %>
+
+  <div class="ai-agent-card-stats">
+    <%= link_to b2b_stock_reservations_path, class: 'ai-stat is-blue' do %><b><%= reserved['b2b'].to_i %></b><span>pedidos reservando o Log02 (ainda não criados no Correios)</span><% end %>
+    <%= link_to b2b_stock_reservations_path, class: 'ai-stat' do %><b><%= pieces['b2b'].to_f.round %></b><span>peças reservadas no Log02</span><% end %>
+    <%= link_to b2c_stock_reservations_path, class: 'ai-stat is-purple' do %><b><%= reserved['b2c'].to_i %></b><span>pedidos reservando o Log03</span><% end %>
+    <%= link_to stock_entries_path, class: 'ai-stat is-green' do %><b><%= StockEntry.where('issued_at > ?', 30.days.ago).count %></b><span>notas de entrada em 30 dias</span><% end %>
+  </div>
+
+  <div class="ai-agent-card-foot">
+    <span class="ai-areas"><% agent.areas.each do |a| %><span class="hc-chip"><%= a %></span><% end %></span>
+    <small>Só consulta: não altera estoque. Visível só para admins.</small>
+  </div>
+</article>

@@ -1,15 +1,18 @@
-<%# Chat com o agente, dentro do card dele: pergunte o que quiser; ele resume com os dados do Honey agora. %>
-<% powers = current_user.ai_super_powers? %>
-<% suggestions = ['Quais pedidos estão parados agora?', 'O que precisa de alguém hoje?', 'Resuma o que você fez hoje', 'Tem algum erro novo nas filas?'] %>
-<section class="ai-chat" id="chat-<%= agent.key %>" data-controller="ai-chat" data-ai-chat-url-value="<%= ai_chat_path(agent: agent.key, format: :json) %>">
+<%# Chat com o agente, dentro do card dele: pergunte o que quiser. O botão de minimizar recolhe a conversa (a escolha fica
+    guardada neste navegador, por agente). %>
+<% powers = agent.key == 'completude' && current_user.ai_super_powers? %>
+<% suggestions = agent.suggestions.presence || [] %>
+<% waits = { 'estoque' => 420_000 } %>
+<section class="ai-chat" id="chat-<%= agent.key %>" data-controller="ai-chat" data-ai-chat-url-value="<%= ai_chat_path(agent: agent.key, format: :json) %>"
+         data-ai-chat-key-value="<%= agent.key %>" data-ai-chat-wait-value="<%= waits.fetch(agent.key, 120_000) %>">
   <header class="ai-chat-head">
     <i class="fas fa-comments"></i>
     <div>
-      <b>Converse com este agente<% if powers %> <span class="ai-chat-powers" title="Superpoderes ligados no seu usuário"><i class="fas fa-bolt"></i>Superpoderes</span><% end %></b>
+      <b>Converse com este agente<% if powers %> <span class="ai-chat-powers" title="Superpoderes ligados no seu usuário"><i class="fas fa-bolt"></i>Superpoderes</span><% end %><span class="ai-chat-count" data-ai-chat-target="count" hidden></span></b>
       <% if powers %>
-        <small>Peça e ele faz: corrigir o endereço, liberar e emitir a nota, criar o pedido no Correios, enviar o XML, buscar o rastreio, mudar a situação no Tiny, gravar NCM e ensinar regras. Tudo fica registrado com o seu nome. Só não exclui nem altera nota no Tiny, porque a API do Tiny não deixa.</small>
+        <small class="ai-chat-hint">Peça e ele faz: corrigir o endereço, liberar e emitir a nota, criar o pedido no Correios, enviar o XML, buscar o rastreio, mudar a situação no Tiny, gravar NCM e ensinar regras. Tudo fica registrado com o seu nome. Só não exclui nem altera nota no Tiny, porque a API do Tiny não deixa.</small>
       <% else %>
-        <small>Pergunte o que quiser, principalmente sobre os pedidos parados. Ele consulta tudo do pedido e do cliente no Honey, no Tiny, na Shopify e no Correios Log e resume. Só consulta, não altera nada.</small>
+        <small class="ai-chat-hint"><%= agent.chat_hint %></small>
       <% end %>
     </div>
     <% if messages.any? %>
@@ -17,21 +20,27 @@
         <i class="fas fa-rotate-left"></i>Nova conversa
       <% end %>
     <% end %>
+    <button type="button" class="btn btn-ghost btn-sm ai-chat-min" data-action="ai-chat#toggle" data-ai-chat-target="toggle"
+            aria-expanded="true" aria-controls="chat-body-<%= agent.key %>" data-tip="Minimizar a conversa">
+      <i class="fas fa-chevron-up"></i><span>Minimizar</span>
+    </button>
   </header>
 
-  <div class="ai-chat-log<%= ' is-empty' if messages.empty? %>" data-ai-chat-target="log" aria-live="polite">
-    <%= render partial: 'ai_chats/message', collection: messages, as: :message %>
-  </div>
+  <div class="ai-chat-body" id="chat-body-<%= agent.key %>" data-ai-chat-target="body">
+    <div class="ai-chat-log<%= ' is-empty' if messages.empty? %>" data-ai-chat-target="log" aria-live="polite">
+      <%= render partial: 'ai_chats/message', collection: messages, as: :message %>
+    </div>
 
-  <div class="ai-chat-chips">
-    <% suggestions.each do |s| %>
-      <button type="button" class="ai-chat-chip" data-action="ai-chat#suggest" data-question="<%= s %>"><i class="fas fa-wand-magic-sparkles"></i><%= s %></button>
+    <div class="ai-chat-chips">
+      <% suggestions.each do |s| %>
+        <button type="button" class="ai-chat-chip" data-action="ai-chat#suggest" data-question="<%= s %>"><i class="fas fa-wand-magic-sparkles"></i><%= s %></button>
+      <% end %>
+    </div>
+
+    <%= form_with url: ai_chat_path(agent: agent.key), method: :post, local: true, class: 'ai-chat-form', data: { ai_chat_target: 'form', action: 'submit->ai-chat#send' } do %>
+      <textarea name="question" rows="1" maxlength="1000" class="field-input" placeholder="Pergunte a este agente… (Enter envia, Shift+Enter quebra a linha)"
+                data-ai-chat-target="input" data-action="keydown->ai-chat#key input->ai-chat#grow" aria-label="Pergunta para o <%= agent.name %>" required></textarea>
+      <button type="submit" class="btn btn-primary" data-ai-chat-target="send" aria-label="Enviar"><i class="fas fa-paper-plane"></i></button>
     <% end %>
   </div>
-
-  <%= form_with url: ai_chat_path(agent: agent.key), method: :post, local: true, class: 'ai-chat-form', data: { ai_chat_target: 'form', action: 'submit->ai-chat#send' } do %>
-    <textarea name="question" rows="1" maxlength="1000" class="field-input" placeholder="Pergunte a este agente… (Enter envia, Shift+Enter quebra a linha)"
-              data-ai-chat-target="input" data-action="keydown->ai-chat#key input->ai-chat#grow" aria-label="Pergunta para o <%= agent.name %>" required></textarea>
-    <button type="submit" class="btn btn-primary" data-ai-chat-target="send" aria-label="Enviar"><i class="fas fa-paper-plane"></i></button>
-  <% end %>
 </section>

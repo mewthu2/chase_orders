@@ -994,6 +994,11 @@ textarea { font-size: inherit; }
   .ai-chat-bubble { font-size: 16px; }
   .ai-chat-bubble small { font-size: 13px; }
   .ai-chat-chip { font-size: 14.5px; }
+  .ai-chat-count { font-size: 13px; }
+  .ai-chat-file > i:first-child { font-size: 20px; }
+  .ai-chat-file > i:last-child { font-size: 14px; }
+  .ai-chat-file b { font-size: 14.5px; }
+  .ai-chat-bubble .ai-chat-file small { font-size: 13px; }
   .ai-agent-card-foot > small { font-size: 14px; }
   .ai-tab, .ai-tabs-back { font-size: 15px; }
   .ai-bell-count { font: 700 12.5px/1 var(--font); }

@@ -1,10 +1,20 @@
 module Ai
-  # Os agentes de IA do Honey, listados na tela ADM › Agentes. Hoje há um; um agente novo entra nesta lista
-  # com as telas dele (em ação, regras, correções).
+  # Os agentes de IA do Honey, listados na tela Geral › Agentes. Um agente novo entra nesta lista; o chat dele usa
+  # a classe em `chat` (Ai::Chat é o do Agente de Completude).
   module Agents
     # screen: a permissão do agente em Perfis e Permissões (Screen). Admin vê todos.
-    Agent = Struct.new(:key, :name, :short, :description, :icon, :areas, :screen, keyword_init: true) do
-      def can?(user, action = 'V') = user.present? && user.can?(screen, action)
+    # admin_only: só admins veem (agente ainda sem permissão própria).
+    # chat: classe do chat; chat_hint: o texto abaixo de "Converse com este agente"; suggestions: atalhos de pergunta.
+    Agent = Struct.new(:key, :name, :short, :description, :icon, :areas, :screen, :admin_only, :chat, :chat_hint, :suggestions,
+                       keyword_init: true) do
+      def can?(user, action = 'V')
+        return false if user.blank?
+        return user.admin? if admin_only
+
+        user.can?(screen, action)
+      end
+
+      def chat_class = (chat || 'Ai::Chat').constantize
     end
 
     COMPLETUDE = Agent.new(
@@ -15,10 +25,31 @@ module Ai
                    'recusou e resolve notas rejeitadas pela SEFAZ, seguindo as regras que você define.',
       icon: 'fas fa-robot',
       areas: %w[NCM CEP Nota\ fiscal],
-      screen: 'agent_completude'
+      screen: 'agent_completude',
+      chat_hint: 'Pergunte o que quiser, principalmente sobre os pedidos parados. Ele consulta tudo do pedido e do cliente no ' \
+                 'Honey, no Tiny, na Shopify e no Correios Log e resume. Só consulta, não altera nada.',
+      suggestions: ['Quais pedidos estão parados agora?', 'O que precisa de alguém hoje?', 'Resuma o que você fez hoje', 'Tem algum erro novo nas filas?']
     ).freeze
 
-    ALL = [COMPLETUDE].freeze
+    ESTOQUE = Agent.new(
+      key: 'estoque',
+      name: 'Agente de Estoque - Saldos e movimentações',
+      short: 'Estoque',
+      description: 'Responde qualquer pergunta sobre estoque: saldo nos Correios Log02 (B2B) e Log03 (B2C) descontando os pedidos que ' \
+                   'ainda não foram criados lá, reservas, entradas, retiradas, correções, transferências e saídas. Monta planilha e PDF.',
+      icon: 'fas fa-boxes-stacked',
+      areas: %w[Log02 Log03 Reservas Movimentações Planilha\ e\ PDF],
+      admin_only: true,
+      chat: 'Ai::StockChat',
+      chat_hint: 'Pergunte qualquer coisa sobre estoque e movimentações. Ele consulta o Correios Log na hora e o banco do Honey ' \
+                 '(só leitura) e, se você pedir, devolve em planilha (Excel/CSV) ou PDF para baixar. Por enquanto só admins veem.',
+      suggestions: ['Estoque do Correios 02 (B2B) descontando os pedidos ainda não criados lá, em planilha',
+                    'Quais pedidos estão reservando estoque no Log02 agora?',
+                    'Entradas de mercadoria dos últimos 30 dias, em PDF',
+                    'Retiradas e correções de estoque deste mês']
+    ).freeze
+
+    ALL = [COMPLETUDE, ESTOQUE].freeze
 
     def self.visible_to(user) = ALL.select { |agent| agent.can?(user) }
     def self.find(key) = ALL.find { |agent| agent.key == key.to_s }

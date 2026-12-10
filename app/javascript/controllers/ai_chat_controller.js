@@ -1,13 +1,47 @@
 import { Controller } from "@hotwired/stimulus"
 
 // Chat com um agente (no card dele em Geral › Agentes): envia a pergunta, mostra o "digitando…" enquanto o job
-// consulta e responde, e coloca a resposta, que o servidor devolve já em HTML.
+// consulta e responde, e coloca a resposta, que o servidor devolve já em HTML. "Minimizar" recolhe a conversa; a
+// escolha fica guardada neste navegador, por agente.
 export default class extends Controller {
-  static targets = ["log", "form", "input", "send"]
-  static values = { url: String }
+  static targets = ["log", "form", "input", "send", "body", "toggle", "count"]
+  static values = { url: String, key: String, wait: { type: Number, default: 120000 } }
 
   connect() {
+    this.minimize(this.stored() === "1", false)
     this.scroll()
+  }
+
+  toggle() {
+    this.minimize(!this.element.classList.contains("is-min"), true)
+  }
+
+  minimize(min, remember) {
+    this.element.classList.toggle("is-min", min)
+    if (this.hasBodyTarget) this.bodyTarget.hidden = min
+    if (this.hasToggleTarget) {
+      this.toggleTarget.setAttribute("aria-expanded", String(!min))
+      this.toggleTarget.dataset.tip = min ? "Abrir a conversa" : "Minimizar a conversa"
+      this.toggleTarget.querySelector("i").className = `fas fa-chevron-${min ? "down" : "up"}`
+      this.toggleTarget.querySelector("span").textContent = min ? "Abrir" : "Minimizar"
+    }
+    if (this.hasCountTarget) {
+      const total = this.logTarget.querySelectorAll(".ai-chat-msg:not(.is-typing)").length
+      this.countTarget.textContent = total ? `${total} mensage${total === 1 ? "m" : "ns"}` : ""
+      this.countTarget.hidden = !min || !total
+    }
+    if (remember) {
+      try { localStorage.setItem(this.storageKey, min ? "1" : "0") } catch (_) { /* sem localStorage */ }
+    }
+    if (!min) this.scroll()
+  }
+
+  stored() {
+    try { return localStorage.getItem(this.storageKey) } catch (_) { return null }
+  }
+
+  get storageKey() {
+    return `honey:ai-chat:min:${this.keyValue || "agente"}`
   }
 
   key(event) {
@@ -71,10 +105,11 @@ export default class extends Controller {
     }
   }
 
-  // O job responde em segundo plano (consulta Tiny, Shopify, Correios): pergunta a cada 1,5s, por até 2 minutos.
+  // O job responde em segundo plano (consulta Tiny, Shopify, Correios): pergunta a cada 1,5s, pelo tempo do agente
+  // (2 minutos; o de estoque varre o Correios inteiro e espera mais).
   async wait(url) {
     const started = Date.now()
-    while (Date.now() - started < 120000) {
+    while (Date.now() - started < this.waitValue) {
       await new Promise((resolve) => setTimeout(resolve, 1500))
       try {
         const response = await fetch(url, { headers: { "Accept": "application/json" } })
@@ -104,7 +139,7 @@ export default class extends Controller {
     const wrap = document.createElement("div")
     wrap.className = "ai-chat-msg is-agent is-typing"
     wrap.innerHTML = '<span class="ai-chat-ava"><i class="fas fa-robot"></i></span>' +
-      '<div class="ai-chat-bubble"><span class="ai-chat-dots"><i></i><i></i><i></i></span><small>consultando Honey, Tiny, Shopify e Correios…</small></div>'
+      `<div class="ai-chat-bubble"><span class="ai-chat-dots"><i></i><i></i><i></i></span><small>${this.keyValue === "estoque" ? "consultando o estoque no Correios e no Honey… (o estoque inteiro leva 1 a 2 minutos)" : "consultando Honey, Tiny, Shopify e Correios…"}</small></div>`
     this.logTarget.appendChild(wrap)
     this.scroll()
     return wrap

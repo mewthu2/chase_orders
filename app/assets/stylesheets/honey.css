@@ -3101,8 +3101,35 @@ tr.is-row-link { cursor: pointer; }
 .ai-chat-form { display: flex; gap: 8px; align-items: flex-end; }
 .ai-chat-form textarea { flex: 1 1 auto; resize: none; min-height: 42px; max-height: 160px; line-height: 1.45; }
 .ai-chat-form .btn { height: 42px; min-width: 46px; }
+/* Minimizar a conversa: fica só o cabeçalho, com o número de mensagens. */
+.ai-chat-body { display: flex; flex-direction: column; gap: 10px; }
+.ai-chat-body[hidden] { display: none; }
+.ai-chat-min { white-space: nowrap; }
+.ai-chat-min i { transition: transform var(--t) var(--ease); }
+.ai-chat-min:hover i { transform: translateY(-2px); }
+.ai-chat.is-min .ai-chat-min:hover i { transform: translateY(2px); }
+.ai-chat.is-min { padding-block: 10px; }
+.ai-chat.is-min .ai-chat-hint { display: none; }
+.ai-chat-count { display: inline-flex; margin-left: 8px; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; color: var(--blue);
+  background: color-mix(in srgb, var(--blue) 12%, transparent); animation: fadeUp .3s var(--ease-out) both; }
+.ai-chat-count[hidden] { display: none; }
+/* Planilhas e PDFs que o agente anexou à resposta. */
+.ai-chat-files { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+.ai-chat-file { --c: var(--green); display: inline-flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; text-decoration: none; color: var(--text);
+  background: color-mix(in srgb, var(--c) 10%, var(--surface)); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent);
+  transition: transform var(--t-fast) var(--ease), box-shadow var(--t) var(--ease); animation: ai-file-pop .45s var(--ease-out) both; }
+.ai-chat-file.is-pdf { --c: var(--red, #e5484d); }
+.ai-chat-file.is-csv { --c: var(--blue); }
+.ai-chat-file > i:first-child { font-size: 20px; color: var(--c); }
+.ai-chat-file > i:last-child { font-size: 12px; color: var(--text-3); transition: transform var(--t) var(--ease), color var(--t) var(--ease); }
+.ai-chat-file span { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ai-chat-file b { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 280px; }
+.ai-chat-bubble .ai-chat-file small { align-self: flex-start; font-size: 11px; }
+.ai-chat-file:hover { transform: translateY(-2px); box-shadow: 0 6px 18px color-mix(in srgb, var(--c) 25%, transparent); }
+.ai-chat-file:hover > i:last-child { color: var(--c); transform: translateY(2px); }
+@keyframes ai-file-pop { from { opacity: 0; transform: scale(.92) translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .ai-chat::before, .ai-chat-msg, .ai-chat-dots i { animation: none; }
+  .ai-chat::before, .ai-chat-msg, .ai-chat-dots i, .ai-chat-file, .ai-chat-count { animation: none; }
 }
 .ai-agent-card-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ai-agent-card-foot > small { flex: 1 1 auto; color: var(--text-3); font-size: 12px; }
