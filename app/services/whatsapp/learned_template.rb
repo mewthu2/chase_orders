@@ -14,7 +14,7 @@ module Whatsapp
       ['A cliente só cumprimenta, ou manda "Olá! Posso ter mais informações sobre isso?" (mensagem automática de quem clicou num anúncio).',
        'Cumprimente, diga que é um prazer ajudar e pergunte sobre qual produto ou assunto ela gostaria de saber mais.'],
       ['A cliente quer trocar ou devolver uma compra feita no site (ficou pequeno, grande, não gostou, quer outro modelo).',
-       "Explique o passo a passo:\n1) Acesse https://chasebrasil.troque.app.br/\n2) Informe o número do pedido e o e-mail cadastrado na compra\n3) Siga as orientações do site. O código de postagem dos Correios é gerado automaticamente\n4) Todas as atualizações são enviadas para o e-mail cadastrado"],
+       "Explique o passo a passo:\n1) Acesse https://podetrocar.chasebrasil.com/\n2) Informe o número do pedido e o e-mail cadastrado na compra\n3) Siga as orientações do site. O código de postagem dos Correios é gerado automaticamente\n4) Todas as atualizações são enviadas para o e-mail cadastrado"],
       ['A cliente quer ajuda para escolher modelo, tamanho ou montar um look, ou quer falar com a personal shopper.',
        'Diga que o atendimento de personal shopper é feito em outro número: +55 31 98731-5661.'],
       ['A cliente quer falar com uma loja física ou fazer troca numa loja física.',
