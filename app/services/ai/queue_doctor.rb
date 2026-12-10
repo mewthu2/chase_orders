@@ -37,7 +37,7 @@ module Ai
     HISTORY = 30.days
     # Chave do pedido na fila, igual a order_key (order_correios_id, senão tiny_order_id, senão b2b_order_id).
     KEY_SQL = 'COALESCE(attempts.order_correios_id, attempts.tiny_order_id, attempts.b2b_order_id)'.freeze
-    COLUMNS = %i[id kinds status error message order_correios_id tiny_order_id b2b_order_id created_at].freeze
+    COLUMNS = %i[id kinds status error message order_correios_id tiny_order_id b2b_order_id id_nota_fiscal created_at].freeze
 
     Case = Struct.new(:kind, :key, :tiny_order_id, :b2b_order_id, :text, :tries, :since, keyword_init: true) do
       def label = QUEUES.dig(kind, 0)
@@ -126,6 +126,7 @@ module Ai
           c = Case.new(kind:, key:, tiny_order_id: list.filter_map(&:tiny_order_id).last, b2b_order_id: list.filter_map(&:b2b_order_id).last,
                        text:, tries: streak.size, since: streak.last.created_at)
           next if c.tiny_order_id.nil? && c.b2b_order_id.nil?
+          next if resolved_elsewhere!(c, last, now)
           next if skip_tried && (tried.include?(c.subject) || self.class.waiting_on_routine?(c.subject))
 
           c
@@ -169,6 +170,84 @@ module Ai
     private
 
     def order_key(a) = a.order_correios_id.presence || a.tiny_order_id || a.b2b_order_id
+
+    # A rotina parou de tentar há horas: o pedido pode ter saído da fila porque se resolveu por outro caminho.
+    # Antes de dizer que precisa de alguém, o agente confere o pedido inteiro (Tiny, nota vinculada e Shopify).
+    # Resolvido não é caso: sai do radar e o caso aberto vira "superado".
+    STOPPED_AFTER = 3.hours
+    CHECK_TTL = 1.hour
+    OPEN = 'aberto'.freeze
+
+    def resolved_elsewhere!(c, last, now)
+      return false unless c.tiny_order_id && c.token && last.created_at < now - STOPPED_AFTER
+
+      reason = cached_check(c) { resolution(c, last) }
+      return false if reason.blank? || reason == OPEN
+
+      Rails.logger.info("[Ai::QueueDoctor] #{c.subject}: resolvido fora da fila (#{reason})")
+      AiFix.supersede!(kind: 'fila', subject: c.subject)
+      true
+    end
+
+    # Por que o pedido não está mais travado, ou OPEN. nil quando não deu para conferir (tenta de novo depois).
+    def resolution(c, last)
+      token = ENV.fetch(c.token)
+      pedido = Tiny::Orders.obtain_order(token, c.tiny_order_id)&.dig(:pedido)
+      return nil unless pedido.is_a?(Hash)
+
+      situation = pedido[:situacao].to_s
+      return "cancelado no Tiny" if situation.casecmp?('cancelado')
+      return "#{situation.downcase} no Tiny" if %w[enviado entregue].include?(situation.downcase)
+
+      if c.note? && pedido[:id_nota_fiscal].to_i.positive?
+        note = Tiny::Invoices.obtain_invoice(pedido[:id_nota_fiscal], token)
+        if Tiny::Invoices.authorized?(note)
+          other = last.id_nota_fiscal.present? && last.id_nota_fiscal.to_s != pedido[:id_nota_fiscal].to_s
+          return "#{other ? 'outra nota vinculada' : 'nota'} #{note[:numero]} autorizada no Tiny"
+        end
+      end
+
+      shopify = c.token == 'TOKEN_TINY3_PRODUCTION' && pedido[:numero_ecommerce].present? ? shopify_state(pedido[:numero_ecommerce]) : nil
+      return 'cancelado na Shopify' if shopify&.dig('cancelledAt').present?
+      return 'enviado pela Shopify' if shopify&.dig('displayFulfillmentStatus') == 'FULFILLED'
+
+      OPEN
+    end
+
+    SHOPIFY_STATE = <<~GRAPHQL.freeze
+      query QueueOrder($query: String!) { orders(first: 1, query: $query) { nodes { cancelledAt displayFulfillmentStatus } } }
+    GRAPHQL
+
+    def shopify_state(number)
+      session = ShopifyAPI::Auth::Session.new(shop: Ai::ChatTools::SHOP, access_token: ENV.fetch('CHASE_ORDERS_TOKEN'))
+      response = ShopifyAPI::Clients::Graphql::Admin.new(session:)
+                                                     .query(query: SHOPIFY_STATE, variables: { query: "name:##{number.to_s.delete('#')}" })
+      response.body.dig('data', 'orders', 'nodes', 0)
+    rescue StandardError => e
+      Rails.logger.warn("[Ai::QueueDoctor] Shopify #{number}: #{e.message}")
+      nil
+    end
+
+    def cached_check(c)
+      key = "ai_queue_check:#{c.subject}"
+      cached = begin
+        $redis.get(key)
+      rescue StandardError
+        nil
+      end
+      return cached if cached
+
+      value = yield
+      begin
+        $redis.set(key, value, ex: CHECK_TTL.to_i) if value.present?
+      rescue StandardError
+        nil
+      end
+      value
+    rescue StandardError => e
+      Rails.logger.warn("[Ai::QueueDoctor] conferência do #{c.ref}: #{e.message}")
+      nil
+    end
 
     # Regra: endereço incompleto se completa pelo CEP (o mesmo que a rotina faz na criação no Correios).
     def address!(c)
