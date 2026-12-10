@@ -1,17 +1,17 @@
 # Chat com um agente, no card dele em Geral › Agentes. Quem vê o agente (a permissão dele em Perfis e Permissões)
-# conversa; o agente só consulta e responde, não altera nada. A resposta sai num job (AiChatJob) e a tela pergunta
+# conversa (o de estoque, só admins). A resposta pode trazer arquivos (planilha/PDF) anexados à mensagem. A resposta sai num job (AiChatJob) e a tela pergunta
 # por ela (show) até chegar.
 class AiChatsController < ApplicationController
   before_action :set_agent
 
   # A resposta da pergunta `after` já chegou?
   def show
-    answers = scope.where('id > ?', params[:after].to_i).where(role: 'assistant').chronological.to_a
+    answers = scope.where('id > ?', params[:after].to_i).where(role: 'assistant').with_attached_files.chronological.to_a
     render json: { done: answers.any?, html: render_to_string(partial: 'ai_chats/message', collection: answers, as: :message, formats: [:html]) }
   end
 
   def create
-    question = Ai::Chat.new(current_user, @agent).ask(params[:question].to_s)
+    question = @agent.chat_class.new(current_user, @agent).ask(params[:question].to_s)
     respond_to do |format|
       format.json do
         render json: { after: question.id, poll: ai_chat_path(agent: @agent.key, after: question.id, format: :json),
@@ -28,6 +28,7 @@ class AiChatsController < ApplicationController
 
   # "Nova conversa": apaga a conversa do usuário com esse agente.
   def destroy
+    scope.joins(:files_attachments).distinct.each { |m| m.files.purge_later } # planilhas/PDFs da conversa
     scope.delete_all
     redirect_to agents_path(anchor: "chat-#{@agent.key}")
   end

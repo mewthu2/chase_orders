@@ -2,6 +2,18 @@
   <% if message.assistant? %><span class="ai-chat-ava"><i class="fas fa-robot"></i></span><% end %>
   <div class="ai-chat-bubble">
     <%= message.assistant? ? ai_chat_format(message.content) : simple_format(h(message.content), {}, wrapper_tag: 'p') %>
+    <% if message.assistant? && message.files.attached? %>
+      <div class="ai-chat-files">
+        <% message.files.each do |file| %>
+          <% ext = file.filename.extension_without_delimiter.downcase %>
+          <%= link_to rails_blob_path(file, disposition: 'attachment'), class: "ai-chat-file is-#{ext}", download: file.filename.to_s do %>
+            <i class="fas <%= { 'pdf' => 'fa-file-pdf', 'csv' => 'fa-file-csv' }.fetch(ext, 'fa-file-excel') %>"></i>
+            <span><b><%= file.filename %></b><small><%= ext.upcase %> · <%= number_to_human_size(file.byte_size) %> · baixar</small></span>
+            <i class="fas fa-download"></i>
+          <% end %>
+        <% end %>
+      </div>
+    <% end %>
     <small><%= l(message.created_at, format: '%d/%m %H:%M') %></small>
   </div>
 </div>

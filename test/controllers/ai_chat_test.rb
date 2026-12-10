@@ -184,6 +184,47 @@ class AiChatTest < ActionDispatch::IntegrationTest
     get agents_path
     assert_redirected_to root_path
   end
+
+  test 'Agente de Estoque: só admins veem; responde com as ferramentas de estoque e anexa a planilha pedida' do
+    Product.create!(sku: 'LEG-1-P', shopify_product_name: 'Legging Um')
+    StockReservation.create!(account: :b2b, tiny_order_id: 'H10', sku: 'LEG-1-P', quantity: 3, source: 'sale')
+    %w[CORREIOS_ESTOQUE CORREIOS_CARTAO_POSTAGEM_2 TOKEN_LOG_PRODUCTION2].each { |k| ENV[k] ||= k == 'CORREIOS_ESTOQUE' ? 'https://apps.correios.com.br/efulfillment/v1/produtos/' : 'x' }
+    stub_request(:get, %r{/produtos/LEG-1-P/estoque}).to_return(status: 200, body: { total: 10, reservado: 0, disponivel: 10 }.to_json)
+    stock = { id: 'c1', type: 'function', function: { name: 'estoque_correios', arguments: { conta: 'b2b', skus: [], filtro: '', so_com_saldo: true }.to_json } }
+    file = { id: 'c2', type: 'function', function: { name: 'gerar_arquivo', arguments: { formato: 'xlsx', titulo: 'Estoque Log02', conjunto: 'ds1', colunas: [], linhas: [], observacao: '' }.to_json } }
+    stub_request(:post, OPENAI).to_return(reply(tool_calls: [stock]), reply(tool_calls: [file]), reply(content: 'Disponível real no Log02: **7 peças**. A planilha está anexada.'))
+    sign_in @admin
+
+    get agents_path
+    assert_select '#chat-estoque[data-ai-chat-key-value=estoque] .ai-chat-min', 1 # dá para minimizar
+    assert_select '#chat-completude .ai-chat-min', 1
+    assert_select '#chat-estoque .ai-chat-chip', minimum: 3
+    data = ask('Estoque do Correios 02 descontando os pedidos não criados, em planilha', agent: 'estoque')
+
+    assert_includes data['html'], '<strong>7 peças</strong>'
+    assert_select Nokogiri::HTML(data['html']), 'a.ai-chat-file.is-xlsx[download]', 1
+    answer = @admin.ai_chat_messages.where(agent: 'estoque').last
+    assert_equal 1, answer.files.count
+    assert_match(/\.xlsx\z/, answer.files.first.filename.to_s)
+    first = nil
+    assert_requested(:post, OPENAI, times: 3)
+    WebMock::RequestRegistry.instance.requested_signatures.hash.keys.each { |sig| first ||= JSON.parse(sig.body) if sig.uri.to_s.include?('openai') }
+    assert_includes first['tools'].map { |t| t.dig('function', 'name') }, 'consultar_banco'
+    assert_includes first['messages'].first['content'], 'Agente de Estoque'
+
+    delete ai_chat_path(agent: 'estoque') # nova conversa apaga também os arquivos
+    assert_equal 0, ActiveStorage::Attachment.where(record_type: 'AiChatMessage').count
+
+    profile = Profile.create!(name: 'Operação estoque')
+    ScreenPermission.create!(profile:, screen_key: 'agent_completude', actions: 'VEX')
+    user = User.create!(name: 'Op Estoque', email: 'op_estoque@example.com', password: 'password123')
+    user.profiles << profile
+    sign_in user
+    get agents_path
+    assert_select '#chat-estoque', 0
+    post ai_chat_path(agent: 'estoque', format: :json), params: { question: 'Oi' }, as: :json
+    assert_response :forbidden
+  end
 end
 
 # Nos testes, a Shopify não é chamada: devolve o pedido dado.

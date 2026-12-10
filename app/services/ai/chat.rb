@@ -36,7 +36,7 @@ module Ai
                *history.map { |m| { role: m.assistant? ? 'assistant' : 'user', content: m.content.truncate(3_000) } },
                { role: 'user', content: question_message.content }]
       text = run(convo)
-      messages.create!(role: 'assistant', content: text.presence || 'Não consegui montar uma resposta. Tente de novo.')
+      messages.create!(role: 'assistant', content: text.presence || 'Não consegui montar uma resposta. Tente de novo.').tap { |m| attach_files(m) }
     rescue OpenAi::Failure => e
       messages.create!(role: 'assistant', content: "Não consegui responder agora: #{e.message}")
     end
@@ -119,11 +119,22 @@ module Ai
 
     def super_powers? = @user.ai_super_powers?
 
-    def run(convo)
+    # Ferramentas que a IA pode chamar: [definições no formato da OpenAI, ->(nome, args) { resultado em JSON }].
+    def toolbox
       tools = ChatTools.new
       actions = ChatActions.new(@user, @agent.key)
       available = ChatTools.openai_tools + (super_powers? ? ChatActions.openai_tools : [])
-      MAX_ROUNDS.times do
+      [available, ->(name, args) { ChatActions.action?(name) ? actions.call(name, args) : tools.call(name, args) }]
+    end
+
+    # Arquivos gerados durante a resposta (o chat de estoque anexa planilhas e PDFs).
+    def attach_files(_message); end
+
+    def max_rounds = MAX_ROUNDS
+
+    def run(convo)
+      available, call_tool = toolbox
+      max_rounds.times do
         reply = OpenAi.chat(messages: convo, tools: available)
         calls = Array(reply['tool_calls'])
         return reply['content'].to_s.strip if calls.empty?
@@ -131,8 +142,7 @@ module Ai
         convo << { role: 'assistant', content: reply['content'], tool_calls: calls }
         calls.each do |call|
           args = (JSON.parse(call.dig('function', 'arguments').to_s) rescue {})
-          name = call.dig('function', 'name')
-          result = ChatActions.action?(name) ? actions.call(name, args) : tools.call(name, args)
+          result = call_tool.call(call.dig('function', 'name'), args)
           convo << { role: 'tool', tool_call_id: call['id'], content: result }
         end
       end
