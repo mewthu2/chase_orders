@@ -539,6 +539,14 @@ textarea { font-size: inherit; }
   #layers .drawer-head .page-icon { font-size: 16px; }
   #layers .drawer-head h2 { font-size: 17px; }
   #layers .drawer-head p { font-size: 15px; }
+  .client-edit-btn { font-size: 14px; }
+  .client-saved-hint { font-size: 14px; }
+  #layers .client-drawer-summary b { font-size: 16.5px; }
+  #layers .client-drawer-summary small { font-size: 14px; }
+  #layers .client-drawer-avatar { font-size: 18px; }
+  #layers .client-drawer-chip { font-size: 14px; }
+  #layers .client-drawer-note { font-size: 15px; }
+  #layers .client-drawer-errors { font-size: 15px; }
   #layers .help-sec h4 { font-size: 14px; }
   #layers .steps li::before { font-size: 14px; }
   #layers .def { font-size: 15px; }
@@ -950,6 +958,72 @@ textarea { font-size: inherit; }
   .order-more__caret { font-size: 12px; }
   .order-more__item { font-size: 15.5px; }
   .order-more__item small { font-size: 13.5px; }
+  .ai-head h3 { font-size: 16px; }
+  .ai-count { font-size: 14.5px; }
+  .ai-switch.is-main b { font-size: 15.5px; }
+  .ai-corrector .ai-txt small { font-size: 14px; }
+  .ai-hint { font-size: 13.5px; }
+  .ai-mono { font-size: 14.5px; }
+  .ai-rule > summary > b { font-size: 15.5px; }
+  .ai-rule > summary small { font-size: 14px; }
+  .ai-rule-foot > span { font-size: 14px; }
+  .ai-pick span { font-size: 14.5px; }
+  .ai-pulse-txt b { font-size: 16.5px; }
+  .ai-pulse-txt small { font-size: 14.5px; }
+  .ai-state-pill { font-size: 14px; }
+  .ai-state-pill b { font-size: 15px; }
+  .ai-lane-head small { font-size: 14px; }
+  .ai-lane-empty { font-size: 15px; }
+  .ai-case-top small { font-size: 13.5px; }
+  .ai-case-state { font-size: 13.5px; }
+  .ai-case-title { font-size: 15.5px; }
+  .ai-case-detail { font-size: 14.5px; }
+  .ai-case-fix { font-size: 14px; }
+  .ai-tl-dot { font-size: 14px; }
+  .ai-tl-top small { font-size: 13.5px; }
+  .ai-tl-body p { font-size: 14.5px; }
+  .ai-agent-card-name b { font-size: 17px; }
+  .ai-agent-card-name small { font-size: 15px; }
+  .ai-stat b { font-size: 24px; }
+  .ai-stat span { font-size: 14px; }
+  .ai-chat-head > i { font-size: 15px; }
+  .ai-chat-powers { font-size: 13px; }
+  .ai-chat-head b { font-size: 16.25px; }
+  .ai-chat-head small { font-size: 14.5px; }
+  .ai-chat-ava { font-size: 16px; }
+  .ai-chat-bubble { font-size: 16px; }
+  .ai-chat-bubble small { font-size: 13px; }
+  .ai-chat-chip { font-size: 14.5px; }
+  .ai-agent-card-foot > small { font-size: 14px; }
+  .ai-tab, .ai-tabs-back { font-size: 15px; }
+  .ai-bell-count { font: 700 12.5px/1 var(--font); }
+  .ai-bell-head b { font-size: 15.5px; }
+  .ai-bell-head small { font-size: 14px; }
+  .ai-alert-ic { font-size: 14px; }
+  .ai-alert-txt b { font-size: 15px; }
+  .ai-alert-txt small { font-size: 14px; }
+  .ai-alert-txt em { font-size: 13px; }
+  .ai-alert-empty { font-size: 15px; }
+  .ai-bell-foot { font-size: 14.5px; }
+  .ai-recipients-head b { font-size: 15.5px; }
+  .ai-recipients-head small { font-size: 14px; }
+  .ai-pick .fa-crown { font-size: 12px; }
+  .ai-wa-ic { font-size: 16.5px; }
+  .ai-wa-who b { font-size: 14.5px; }
+  .ai-wa-who small { font-size: 13px; }
+  .ai-wa-state { font-size: 13px; }
+  .ai-wa-msg { font-size: 14.5px; }
+  .ai-wa-msg small { font-size: 12.5px; }
+  .ai-wa-empty { font-size: 14px; }
+  .ai-wa-open { font-size: 14px; }
+  .ai-follow-dot { font-size: 13px; }
+  .ai-follow-txt b { font-size: 12.5px; }
+  .ai-follow-txt small { font-size: 12px; }
+  .help-btn .hs-top-count { font: 700 12.5px/1 var(--font); }
+  .hs-bulb { font-size: 20px; }
+  .hs-chip { font-size: 14.5px; }
+  .hs-item__text { font-size: 15.5px; }
+  .hs-item__meta { font-size: 14px; }
   /* whatsapp_support */
   .wa-server { font-size: 0.82rem; }
   .wa-steps strong { font-size: 0.95rem; }
@@ -966,66 +1040,67 @@ textarea { font-size: inherit; }
   .wa-number-card details summary { font-size: 0.85rem; }
   .wa-connections-page .wa-provider-info { font-size: 0.85rem; }
   .wa-app .btn-sm { font-size: 0.8rem; }
-  #wa-inbox .wa-icon-btn { font-size: 1.05rem; }
+  #wa-inbox, #wa-inbox * { font-size: 16.5px; }
+  #wa-inbox .wa-icon-btn { font-size: 1.26rem; }
   #wa-inbox .wa-pill,
 #wa-inbox .wa-more,
-#wa-inbox .wa-older { font-size: 0.82rem; }
+#wa-inbox .wa-older { font-size: 0.98rem; }
   #wa-inbox .wa-pill i { font-size: 0.8em; }
-  #wa-inbox .wa-side-head h2 { font-size: 1.4rem; }
-  #wa-inbox .wa-search-box > i { font-size: 0.85rem; }
-  #wa-inbox #wa-number { font-size: 0.82rem; }
+  #wa-inbox .wa-side-head h2 { font-size: 1.68rem; }
+  #wa-inbox .wa-search-box > i { font-size: 1.02rem; }
+  #wa-inbox #wa-number { font-size: 0.98rem; }
   #wa-inbox .wa-chip,
-#wa-inbox .wa-chip-select { font-size: 0.85rem; }
-  #wa-inbox .wa-thread strong { font-size: 1rem; }
-  #wa-inbox .wa-thread small { font-size: 0.86rem; }
-  #wa-inbox .wa-thread time { font-size: 0.75rem; }
-  #wa-inbox .wa-thread-number { font-size: 0.7rem; }
-  #wa-inbox .wa-badge { font-size: 0.72rem; }
-  #wa-inbox .wa-threads > .wa-empty { font-size: 0.88rem; }
-  #wa-inbox .wa-avatar { font-size: 1.05rem; }
-  #wa-inbox .wa-chat-header .wa-avatar { font-size: 0.92rem; }
-  #wa-inbox .wa-avatar-lg { font-size: 2.6rem; }
-  #wa-inbox .wa-chat-title strong { font-size: 1rem; }
-  #wa-inbox .wa-chat-title small { font-size: 0.78rem; }
-  #wa-inbox .wa-actions .form-select { font-size: 0.82rem; }
-  #wa-inbox .wa-message[data-day]::before { font-size: 0.75rem; }
-  #wa-inbox .wa-bubble { font-size: 0.93rem; }
-  #wa-inbox .wa-author { font-size: 0.78rem; }
-  #wa-inbox .wa-meta { font-size: 0.69rem; }
-  #wa-inbox .wa-tick { font-size: 0.78rem; }
-  #wa-inbox .wa-bubble a { font-size: 0.85rem; }
-  #wa-inbox .wa-doc-card > i { font-size: 1.8rem; }
-  #wa-inbox .wa-doc-card > span { font-size: 0.88rem; }
-  #wa-inbox .wa-doc-card > small { font-size: 0.75rem; }
+#wa-inbox .wa-chip-select { font-size: 1.02rem; }
+  #wa-inbox .wa-thread strong { font-size: 1.2rem; }
+  #wa-inbox .wa-thread small { font-size: 1.03rem; }
+  #wa-inbox .wa-thread time { font-size: 0.9rem; }
+  #wa-inbox .wa-thread-number { font-size: 0.84rem; }
+  #wa-inbox .wa-badge { font-size: 0.86rem; }
+  #wa-inbox .wa-threads > .wa-empty { font-size: 1.06rem; }
+  #wa-inbox .wa-avatar { font-size: 1.26rem; }
+  #wa-inbox .wa-chat-header .wa-avatar { font-size: 1.1rem; }
+  #wa-inbox .wa-avatar-lg { font-size: 3.12rem; }
+  #wa-inbox .wa-chat-title strong { font-size: 1.2rem; }
+  #wa-inbox .wa-chat-title small { font-size: 0.94rem; }
+  #wa-inbox .wa-actions .form-select { font-size: 0.98rem; }
+  #wa-inbox .wa-message[data-day]::before { font-size: 0.9rem; }
+  #wa-inbox .wa-bubble { font-size: 1.12rem; }
+  #wa-inbox .wa-author { font-size: 0.94rem; }
+  #wa-inbox .wa-meta { font-size: 0.83rem; }
+  #wa-inbox .wa-tick { font-size: 0.94rem; }
+  #wa-inbox .wa-bubble a { font-size: 1.02rem; }
+  #wa-inbox .wa-doc-card > i { font-size: 2.16rem; }
+  #wa-inbox .wa-doc-card > span { font-size: 1.06rem; }
+  #wa-inbox .wa-doc-card > small { font-size: 0.9rem; }
   #wa-inbox .wa-bubble a::before { font-size: 0.8em; }
-  #wa-inbox .wa-send-warning { font-size: 0.8rem; }
-  #wa-inbox .wa-bubble .btn { font-size: 0.76rem; }
-  #wa-inbox .wa-compose textarea { font-size: 0.95rem; }
-  #wa-inbox .wa-compose .wa-icon-btn { font-size: 1.2rem; }
-  #wa-inbox .wa-send { font-size: 1rem; }
-  #wa-inbox .wa-compose > small { font-size: 0.7rem; }
-  #wa-inbox .wa-file-chip { font-size: 0.82rem; }
-  #wa-inbox .wa-file-chip .wa-icon-btn { font-size: 0.85rem; }
-  #wa-inbox .wa-empty-art { font-size: 4.2rem; }
-  #wa-inbox .wa-empty h2 { font-size: 1.9rem; }
-  #wa-inbox .wa-empty p { font-size: 0.88rem; }
-  #wa-inbox .wa-empty small { font-size: 0.78rem; }
-  #wa-inbox .wa-contact-head h2 { font-size: 1rem; }
-  #wa-inbox .wa-contact-card p { font-size: 1.05rem; }
-  #wa-inbox .wa-contact-section label { font-size: 0.82rem; }
-  #wa-inbox .wa-contact-section small { font-size: 0.75rem; }
-  #wa-inbox dialog h2 { font-size: 1.2rem; }
-  #wa-inbox dialog label { font-size: 0.82rem; }
-  #wa-inbox .wa-stage { font-size: 0.66rem; }
+  #wa-inbox .wa-send-warning { font-size: 0.96rem; }
+  #wa-inbox .wa-bubble .btn { font-size: 0.91rem; }
+  #wa-inbox .wa-compose textarea { font-size: 1.14rem; }
+  #wa-inbox .wa-compose .wa-icon-btn { font-size: 1.44rem; }
+  #wa-inbox .wa-send { font-size: 1.2rem; }
+  #wa-inbox .wa-compose > small { font-size: 0.84rem; }
+  #wa-inbox .wa-file-chip { font-size: 0.98rem; }
+  #wa-inbox .wa-file-chip .wa-icon-btn { font-size: 1.02rem; }
+  #wa-inbox .wa-empty-art { font-size: 5.04rem; }
+  #wa-inbox .wa-empty h2 { font-size: 2.28rem; }
+  #wa-inbox .wa-empty p { font-size: 1.06rem; }
+  #wa-inbox .wa-empty small { font-size: 0.94rem; }
+  #wa-inbox .wa-contact-head h2 { font-size: 1.2rem; }
+  #wa-inbox .wa-contact-card p { font-size: 1.26rem; }
+  #wa-inbox .wa-contact-section label { font-size: 0.98rem; }
+  #wa-inbox .wa-contact-section small { font-size: 0.9rem; }
+  #wa-inbox dialog h2 { font-size: 1.44rem; }
+  #wa-inbox dialog label { font-size: 0.98rem; }
+  #wa-inbox .wa-stage { font-size: 0.79rem; }
   #wa-inbox .wa-human-flag,
-#wa-inbox .wa-draft-flag { font-size: 0.66rem; }
+#wa-inbox .wa-draft-flag { font-size: 0.79rem; }
   #wa-inbox .wa-chip-human i { font-size: 0.8em; }
-  #wa-inbox .wa-agent-head { font-size: 0.78rem; }
-  #wa-inbox .wa-agent-bot { font-size: 0.7rem; }
-  #wa-inbox .wa-agent-text { font-size: 0.88rem; }
-  #wa-inbox .wa-agent.is-idle .wa-agent-text { font-size: 0.8rem; }
-  #wa-inbox .wa-agent .wa-pill { font-size: 0.78rem; }
-  #wa-inbox .wa-agent-send { font-size: 0.78rem; }
+  #wa-inbox .wa-agent-head { font-size: 0.94rem; }
+  #wa-inbox .wa-agent-bot { font-size: 0.84rem; }
+  #wa-inbox .wa-agent-text { font-size: 1.06rem; }
+  #wa-inbox .wa-agent.is-idle .wa-agent-text { font-size: 0.96rem; }
+  #wa-inbox .wa-agent .wa-pill { font-size: 0.94rem; }
+  #wa-inbox .wa-agent-send { font-size: 0.94rem; }
   .wa-auto-step p { font-size: 0.84rem; }
   .wa-auto-number-head h2 { font-size: 1.1rem; }
   .wa-auto-card-body small { font-size: 0.78rem; }
@@ -1052,22 +1127,22 @@ textarea { font-size: inherit; }
   .wa-sim-msg { font-size: 0.86rem; }
   .wa-sim-msg small { font-size: 0.7rem; }
   .wa-auto :is(p, small, label, .wa-auto-rule-text, .wa-auto-hint, .wa-auto-gap-q) :is(b, a, strong, code) { font-size: inherit; }
-  #wa-inbox .wa-number-name { font-size: 0.9rem; }
-  #wa-inbox .wa-number-tab small { font-size: 0.72rem; }
-  #wa-inbox .wa-number-count { font-size: 0.72rem; }
-  #wa-inbox .wa-number-none { font-size: 0.85rem; }
-  #wa-inbox .wa-thread-finish { font-size: 0.85rem; }
-  #wa-inbox .wa-number-agent { font-size: 0.66rem; }
-  #wa-inbox .wa-number-agent, #wa-inbox .wa-number-agent * { font-size: 13px; }
-  #wa-inbox .wa-agent-typing em { font-size: 0.8rem; }
-  #wa-inbox .wa-agent-warn { font-size: 0.8rem; }
+  #wa-inbox .wa-number-name { font-size: 1.08rem; }
+  #wa-inbox .wa-number-tab small { font-size: 0.86rem; }
+  #wa-inbox .wa-number-count { font-size: 0.86rem; }
+  #wa-inbox .wa-number-none { font-size: 1.02rem; }
+  #wa-inbox .wa-thread-finish { font-size: 1.02rem; }
+  #wa-inbox .wa-number-agent { font-size: 0.79rem; }
+  #wa-inbox .wa-number-agent, #wa-inbox .wa-number-agent * { font-size: 15px; }
+  #wa-inbox .wa-agent-typing em { font-size: 0.96rem; }
+  #wa-inbox .wa-agent-warn { font-size: 0.96rem; }
   .wa-auto-cap header small { font-size: 14px; }
   .wa-sim-msg.is-tool { font-size: 0.85rem; }
-  #wa-inbox .wa-msg-toggle { font-size: 0.72rem; }
-  #wa-inbox .wa-msg-item { font-size: 0.88rem; }
+  #wa-inbox .wa-msg-toggle { font-size: 0.86rem; }
+  #wa-inbox .wa-msg-item { font-size: 1.06rem; }
   #wa-inbox .wa-msg-editor textarea { font: inherit; }
-  #wa-inbox .wa-msg-editor-hint { font-size: 0.7rem; }
-  #wa-inbox .wa-deleted i { font-size: 0.8rem; }
+  #wa-inbox .wa-msg-editor-hint { font-size: 0.84rem; }
+  #wa-inbox .wa-deleted i { font-size: 0.96rem; }
   #wa-inbox .wa-chip-group i { font-size: 0.8em; }
   #wa-inbox .wa-avatar.is-group i { font-size: 0.95em; }
   /* estilos inline das telas */
