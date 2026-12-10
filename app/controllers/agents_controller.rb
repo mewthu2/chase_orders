@@ -9,8 +9,9 @@ class AgentsController < ApplicationController
     @radar = Ai::Radar.new
     @configured = Ai::OpenAi.configured?
     @today = AiFix.where('created_at > ?', Time.zone.now.beginning_of_day).group(:status).count
-    @rules = AiRule.group(:active).count
-    @learned = AiRule.where(source: 'aprendido').count
+    @rules = AiRule.completude.group(:active).count
+    @stock_rules = AiRule.stock.active.count
+    @learned = AiRule.completude.where(source: 'aprendido').count
     @last_action = AiFix.maximum(:created_at)
     @chats = @agents.to_h { |agent| [agent.key, AiChatMessage.for_user(current_user, agent: agent.key)] }
   end

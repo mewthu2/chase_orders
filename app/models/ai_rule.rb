@@ -5,6 +5,12 @@ class AiRule < ApplicationRecord
     'geral' => 'Geral', 'ncm' => 'NCM do produto', 'endereco' => 'Endereço / CEP', 'nota_fiscal' => 'Nota fiscal',
     'fila' => 'Filas (Correios, nota e XML)'
   }.freeze
+  # Parâmetros do Agente Especialista do Honey (estoque): mesma tabela, áreas com prefixo "estoque". Não entram nas
+  # regras do Agente de Completude e vice-versa.
+  STOCK_AREAS = {
+    'estoque' => 'Geral', 'estoque_calculo' => 'Cálculo de estoque', 'estoque_relatorio' => 'Planilhas e relatórios',
+    'estoque_resposta' => 'Jeito de responder'
+  }.freeze
   SOURCES = {
     'sistema' => ['Regra inicial', 'gray'], 'equipe' => ['Escrita pela equipe', 'blue'], 'aprendido' => ['Aprendida', 'purple']
   }.freeze
@@ -20,6 +26,8 @@ class AiRule < ApplicationRecord
 
   scope :active, -> { where(active: true) }
   scope :ordered, -> { order(:position, :id) }
+  scope :stock, -> { where('areas LIKE ?', 'estoque%') }
+  scope :completude, -> { where.not('areas LIKE ?', 'estoque%') }
 
   def area_list = areas.to_s.split(',').map(&:strip).compact_blank
   def area_list=(list)
@@ -27,6 +35,9 @@ class AiRule < ApplicationRecord
   end
 
   def learned? = source == 'aprendido'
+  def stock? = area_list.any? && (area_list - STOCK_AREAS.keys).empty?
+  def area_labels = area_list.map { |a| AREAS[a] || STOCK_AREAS[a] || a }
+
 
   # Regras ativas das áreas pedidas (as gerais sempre entram).
   def self.for_areas(*areas)
@@ -54,6 +65,8 @@ class AiRule < ApplicationRecord
   private
 
   def known_areas
-    errors.add(:areas, 'inválida') if area_list.empty? || (area_list - AREAS.keys).any?
+    return if area_list.any? && ((area_list - AREAS.keys).empty? || (area_list - STOCK_AREAS.keys).empty?)
+
+    errors.add(:areas, 'inválida')
   end
 end
