@@ -37,9 +37,17 @@
       <div class="od-panel" data-od-panel="cliente">
         <div class="form-grid">
           <div class="form-col-7" id="clientSection">
-            <label class="field-label" for="clientSearchInput">Cliente</label>
+            <div class="client-label-row">
+              <label class="field-label" for="clientSearchInput">Cliente</label>
+              <% if screen_can?(:clients, :view) %>
+                <button type="button" class="client-edit-btn" id="clientEditBtn" data-pg-layer="clientDrawerHolder" <%= 'hidden' if @b2b_order.client_id.blank? %>>
+                  <i class="fas fa-user-pen"></i><%= screen_can?(:clients, :edit) ? 'Ver / editar cliente' : 'Ver cliente' %>
+                </button>
+              <% end %>
+            </div>
             <input type="text" id="clientSearchInput" class="field-input" placeholder="Buscar cliente do Honey por nome/CNPJ..." value="<%= @b2b_order.client&.display_name %>">
             <div id="clientSearchResults" class="list-group mt-2"></div>
+            <span class="client-saved-hint" id="clientSavedHint" hidden><i class="fas fa-circle-check"></i>Cadastro do cliente atualizado</span>
             <span class="text-muted-custom d-block mt-1">Só clientes cadastrados no Honey. <%= link_to 'Cadastrar cliente', new_client_path, target: '_blank' %></span>
             <%= form.hidden_field :client_id, id: 'clientIdField' %>
           </div>
@@ -391,6 +399,21 @@
       <i class="fas fa-check"></i><span>Salvar</span>
     </button>
   </div>
+<% end %>
+
+<%# Painel lateral do cliente: ver e editar o cadastro sem sair do pedido (o conteúdo vem de clients#show?drawer=1). %>
+<% if @b2b_order.sale? && screen_can?(:clients, :view) %>
+<div id="clientDrawerHolder" hidden>
+  <div class="backdrop" data-close></div>
+  <aside class="drawer is-wide client-drawer" role="dialog" aria-label="Cliente do pedido">
+    <div class="drawer-head">
+      <div class="page-icon"><i class="fas fa-user-tie"></i></div>
+      <div><h2>Cliente do pedido</h2><p>As alterações valem para o cadastro do cliente no Honey</p></div>
+      <button type="button" class="icon-btn" data-close aria-label="Fechar"><i class="fas fa-times"></i></button>
+    </div>
+    <div id="clientDrawerContent" class="client-drawer-content"></div>
+  </aside>
+</div>
 <% end %>
 
 <% content_for :scripts do %>
@@ -790,6 +813,84 @@ document.addEventListener('DOMContentLoaded', function () {
     clientSearchGeneration++;
     document.getElementById('clientIdField').value = id;
     document.getElementById('clientSearchInput').value = name;
+    var editBtn = document.getElementById('clientEditBtn');
+    if (editBtn) editBtn.hidden = !id;
+  }
+
+  // Painel lateral do cliente: carrega o cadastro ao abrir e salva sem recarregar o pedido.
+  var clientEditBtn = document.getElementById('clientEditBtn');
+  var clientDrawerContent = document.getElementById('clientDrawerContent');
+  if (clientEditBtn && clientDrawerContent) {
+    var drawerMessage = function (icon, text) {
+      clientDrawerContent.innerHTML = '<div class="drawer-body"><div class="client-drawer-loading"><i class="' + icon + '"></i><span></span></div></div>';
+      clientDrawerContent.querySelector('span').textContent = text;
+    };
+
+    clientEditBtn.addEventListener('click', function () {
+      var id = document.getElementById('clientIdField').value;
+      if (!id) { drawerMessage('fas fa-user-slash', 'Escolha um cliente primeiro.'); return; }
+      drawerMessage('fas fa-spinner fa-spin', 'Carregando o cadastro...');
+      fetch('<%= clients_path %>/' + encodeURIComponent(id) + '?drawer=1', { headers: { 'Accept': 'text/html' } })
+        .then(function (r) {
+          if (!r.ok || r.redirected) throw new Error('sem acesso');
+          return r.text();
+        })
+        .then(function (html) { clientDrawerContent.innerHTML = html; })
+        .catch(function () { drawerMessage('fas fa-triangle-exclamation', 'Não foi possível abrir o cadastro do cliente.'); });
+    });
+
+    // CEP: completa rua, bairro, cidade e UF vazios pelo ViaCEP.
+    clientDrawerContent.addEventListener('focusout', function (e) {
+      if (e.target.id !== 'client-cep-input') return;
+      var cep = e.target.value.replace(/\D/g, '');
+      if (cep.length !== 8) return;
+      fetch('https://viacep.com.br/ws/' + cep + '/json/')
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (data.erro) return;
+          var fill = function (sel, value) { var el = clientDrawerContent.querySelector(sel); if (el && !el.value && value) el.value = value; };
+          fill('#client-street-input', data.logradouro);
+          fill('#client-neighbourhood-input', data.bairro);
+          fill('#client-city-input', data.localidade);
+          fill('#client-state-input', data.uf);
+        })
+        .catch(function () {});
+    });
+
+    clientDrawerContent.addEventListener('submit', function (e) {
+      var drawerForm = e.target.closest('#clientDrawerForm');
+      if (!drawerForm) return;
+      e.preventDefault();
+      var submitBtn = drawerForm.querySelector('[type="submit"]');
+      var errorsBox = drawerForm.querySelector('.client-drawer-errors');
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>Salvando...'; }
+      fetch(drawerForm.action, {
+        method: 'POST',
+        headers: { 'Accept': 'application/json', 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content },
+        body: new FormData(drawerForm)
+      })
+        .then(function (r) { return r.json().catch(function () { return { success: false, errors: ['Não foi possível salvar (sem permissão ou erro no servidor).'] }; }); })
+        .then(function (result) {
+          if (result.success) {
+            if (String(result.client.id) === document.getElementById('clientIdField').value) {
+              document.getElementById('clientSearchInput').value = result.client.display_name;
+            }
+            var flash = document.getElementById('clientSavedHint');
+            if (flash) { flash.hidden = false; clearTimeout(flash._t); flash._t = setTimeout(function () { flash.hidden = true; }, 4000); }
+            document.querySelector('#layers [data-close]')?.click();
+            return;
+          }
+          errorsBox.hidden = false;
+          errorsBox.innerHTML = '<i class="fas fa-exclamation-triangle me-2"></i><ul class="mb-0 mt-1"></ul>';
+          (result.errors || ['Erro ao salvar.']).forEach(function (msg) {
+            var li = document.createElement('li'); li.textContent = msg; errorsBox.querySelector('ul').appendChild(li);
+          });
+          errorsBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        })
+        .finally(function () {
+          if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = '<i class="fas fa-check"></i>Salvar cliente'; }
+        });
+    });
   }
 
   function photoCellHtml(sku, imageUrl) {
