@@ -748,6 +748,29 @@ a.text-main:hover { color: var(--brand-300); }
 #layers .drawer-head .icon-btn { margin-left: auto; }
 #layers .drawer-body { flex: 1; overflow-y: auto; padding: 18px 20px 28px; }
 #layers .drawer-foot { padding: 14px 20px; border-top: 1px solid var(--border); display: flex; gap: 10px; justify-content: flex-end; }
+/* Pedido de atacado: painel lateral do cliente (ver e editar o cadastro sem sair do pedido). */
+.client-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.client-edit-btn { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 6px; padding: 3px 10px; border: 1px solid var(--border-2); border-radius: 999px; background: var(--brand-bg); color: var(--brand-600); font-size: 12px; font-weight: 600; cursor: pointer; transition: transform 160ms var(--ease-out), box-shadow 160ms, background 160ms; }
+.client-edit-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 14px var(--brand-glow); }
+.client-edit-btn:hover i { animation: float 1.2s ease-in-out infinite; }
+.client-edit-btn[hidden] { display: none; }
+.client-saved-hint { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--green); font-size: 12px; font-weight: 600; animation: fadeUp 320ms var(--ease-out) both; }
+.client-saved-hint[hidden] { display: none; }
+#layers .client-drawer-content, #layers .client-drawer-form { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#layers .client-drawer-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+#layers .client-drawer-form fieldset[disabled] .field-input { opacity: .75; cursor: not-allowed; }
+#layers .client-drawer-summary { display: flex; align-items: center; gap: 12px; padding: 14px; margin-bottom: 16px; border: 1px solid var(--border); border-radius: 14px; background: linear-gradient(120deg, var(--brand-bg), var(--surface-2)); animation: fadeUp 380ms var(--ease-out) both; }
+#layers .client-drawer-summary b { display: block; font-size: 15px; }
+#layers .client-drawer-summary small { color: var(--text-3); font-size: 12px; }
+#layers .client-drawer-avatar { flex: none; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; background: var(--brand-500); color: #fff; font-weight: 700; font-size: 18px; box-shadow: 0 0 0 4px var(--brand-glow); }
+#layers .client-drawer-chip { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border-2); font-size: 12px; color: var(--text-2); white-space: nowrap; }
+#layers .client-drawer-note { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--yellow-bg); color: var(--text-2); font-size: 13px; }
+#layers .client-drawer-errors { margin-bottom: 14px; padding: 10px 12px; border-radius: 10px; background: var(--red-bg); color: var(--red); font-size: 13px; }
+#layers .client-drawer-errors[hidden] { display: none; }
+#layers .client-drawer-loading { display: flex; align-items: center; gap: 10px; padding: 40px 0; justify-content: center; color: var(--text-3); }
+#layers .client-drawer .form-section { animation: fadeUp 420ms var(--ease-out) both; }
+#layers .client-drawer .form-section:nth-of-type(2) { animation-delay: 60ms; }
+#layers .client-drawer .form-section:nth-of-type(3) { animation-delay: 120ms; }
 #layers .help-sec { margin-bottom: 22px; animation: fadeUp 420ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 60ms); }
 #layers .help-sec h4 { margin: 0 0 10px; font-size: 12px; letter-spacing: .07em; text-transform: uppercase; color: var(--text-3); display: flex; gap: 8px; align-items: center; }
 #layers .help-sec h4 i { color: var(--brand-300); }

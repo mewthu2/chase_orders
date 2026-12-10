@@ -11,7 +11,12 @@ class ClientsController < ApplicationController
                    B2bCatalogOrder.where.not(client_id: nil).distinct.pluck(:client_id) + OrderPdv.where.not(client_id: nil).distinct.pluck(:client_id)).to_set
   end
 
-  def show; end
+  # Com ?drawer=1 devolve só o painel lateral (pedido de atacado: ver/editar o cliente sem sair do pedido).
+  def show
+    return render partial: 'clients/drawer_form', locals: { client: @client } if params[:drawer].present?
+
+    redirect_to edit_client_path(@client)
+  end
 
   def new
     @client = Client.new
@@ -36,9 +41,15 @@ class ClientsController < ApplicationController
 
   def update
     if @client.update(client_params)
-      redirect_to clients_path, notice: 'Cliente atualizado com sucesso.'
+      respond_to do |format|
+        format.html { redirect_to clients_path, notice: 'Cliente atualizado com sucesso.' }
+        format.json { render json: { success: true, client: client_json(@client) } }
+      end
     else
-      render :edit, status: :unprocessable_entity
+      respond_to do |format|
+        format.html { render :edit, status: :unprocessable_entity }
+        format.json { render json: { success: false, errors: @client.errors.full_messages }, status: :unprocessable_entity }
+      end
     end
   end
 
