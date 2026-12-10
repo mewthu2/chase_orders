@@ -210,7 +210,7 @@ class AiChatTest < ActionDispatch::IntegrationTest
     assert_requested(:post, OPENAI, times: 3)
     WebMock::RequestRegistry.instance.requested_signatures.hash.keys.each { |sig| first ||= JSON.parse(sig.body) if sig.uri.to_s.include?('openai') }
     assert_includes first['tools'].map { |t| t.dig('function', 'name') }, 'consultar_banco'
-    assert_includes first['messages'].first['content'], 'Agente de Estoque'
+    assert_includes first['messages'].first['content'], 'Agente Especialista do Honey'
 
     delete ai_chat_path(agent: 'estoque') # nova conversa apaga também os arquivos
     assert_equal 0, ActiveStorage::Attachment.where(record_type: 'AiChatMessage').count

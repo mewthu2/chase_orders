@@ -31,22 +31,26 @@ module Ai
       suggestions: ['Quais pedidos estão parados agora?', 'O que precisa de alguém hoje?', 'Resuma o que você fez hoje', 'Tem algum erro novo nas filas?']
     ).freeze
 
+    # Chave "estoque" mantida (as conversas já gravadas continuam com ela).
     ESTOQUE = Agent.new(
       key: 'estoque',
-      name: 'Agente de Estoque - Saldos e movimentações',
-      short: 'Estoque',
-      description: 'Responde qualquer pergunta sobre estoque: saldo nos Correios Log02 (B2B) e Log03 (B2C) descontando os pedidos que ' \
-                   'ainda não foram criados lá, reservas, entradas, retiradas, correções, transferências e saídas. Monta planilha e PDF.',
+      name: 'Agente Especialista do Honey - Estoque e movimentações',
+      short: 'Especialista do Honey',
+      description: 'Sabe tudo do Honey: telas, fluxos, regras e dados. Especialista em estoque: saldo nos Correios Log02 (B2B) e Log03 ' \
+                   '(B2C) descontando os pedidos ainda não criados lá, escadinha de reservas, lojas físicas, histórico de cada SKU, ' \
+                   'entradas, retiradas, correções, transferências e vendas. Monta planilha e PDF.',
       icon: 'fas fa-boxes-stacked',
-      areas: %w[Log02 Log03 Reservas Movimentações Planilha\ e\ PDF],
+      areas: %w[Log02 Log03 Lojas Reservas Movimentações Telas\ e\ regras Planilha\ e\ PDF],
       admin_only: true,
       chat: 'Ai::StockChat',
-      chat_hint: 'Pergunte qualquer coisa sobre estoque e movimentações. Ele consulta o Correios Log na hora e o banco do Honey ' \
-                 '(só leitura) e, se você pedir, devolve em planilha (Excel/CSV) ou PDF para baixar. Por enquanto só admins veem.',
+      chat_hint: 'Pergunte qualquer coisa do Honey, principalmente de estoque e movimentações. Ele consulta o Correios Log e a Shopify ' \
+                 'na hora, o banco do Honey (só leitura) e o manual das telas e, se você pedir, devolve em planilha (Excel/CSV) ou PDF. ' \
+                 'Por enquanto só admins veem.',
       suggestions: ['Estoque do Correios 02 (B2B) descontando os pedidos ainda não criados lá, em planilha',
-                    'Quais pedidos estão reservando estoque no Log02 agora?',
-                    'Entradas de mercadoria dos últimos 30 dias, em PDF',
-                    'Retiradas e correções de estoque deste mês']
+                    'Quanto posso vender no atacado do TAI-1435?',
+                    'Histórico completo do SKU LEG-1754-M',
+                    'Quais SKUs falharam na última sincronização com o site?',
+                    'Como faço uma transferência entre lojas?']
     ).freeze
 
     ALL = [COMPLETUDE, ESTOQUE].freeze

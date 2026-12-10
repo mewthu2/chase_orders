@@ -15,7 +15,7 @@ class AiRulesController < ApplicationController
   end
 
   def update
-    rule = AiRule.find(params[:id])
+    rule = AiRule.completude.find(params[:id])
     rule.assign_attributes(rule_params)
     rule.area_list = params.dig(:ai_rule, :area_list) if params.dig(:ai_rule, :area_list)
     if rule.save
@@ -26,7 +26,7 @@ class AiRulesController < ApplicationController
   end
 
   def destroy
-    rule = AiRule.find(params[:id])
+    rule = AiRule.completude.find(params[:id])
     rule.destroy!
     redirect_to ai_agent_path, notice: "Regra \"#{rule.title}\" excluída."
   end

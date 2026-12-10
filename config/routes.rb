@@ -427,6 +427,9 @@ Rails.application.routes.draw do
   resource :ai_agent, only: [:show, :update]
   resource :ai_radar, only: [:show]
   resources :ai_rules, only: [:create, :update, :destroy]
+  # Agente Especialista do Honey (estoque): Em ação e Parâmetros (só admins).
+  resource :ai_stock_agent, path: 'agente_estoque', only: [:show]
+  resources :ai_stock_rules, path: 'agente_estoque/parametros', only: [:index, :create, :update, :destroy]
   resources :ai_fixes, only: [:index] do
     member do
       post :feedback

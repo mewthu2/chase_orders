@@ -7,7 +7,7 @@ class AiAgentsController < ApplicationController
 
   def show
     @setting = AiAgentSetting.current
-    @rules = AiRule.ordered.includes(:user).to_a
+    @rules = AiRule.completude.ordered.includes(:user).to_a
     @configured = Ai::OpenAi.configured?
     @stats = AiFix.where('created_at > ?', 30.days.ago).group(:status).count
     @feedback = AiFix.where.not(feedback: nil).group(:feedback).count

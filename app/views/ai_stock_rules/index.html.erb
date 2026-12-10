@@ -1,0 +1,48 @@
+<% content_for :title, "Parâmetros · #{@agent.short}" %>
+<%= hc_page_header @agent.name, 'Parâmetros: o que a equipe define e o agente segue em toda resposta (como calcular, o que mostrar, como montar as planilhas).', icon: @agent.icon %>
+
+<%= render 'agents/tabs', agent: @agent %>
+
+<div class="pg-blocks ai-agent">
+  <section class="panel pg-card ai-section">
+    <header class="ai-head">
+      <h3><i class="fas fa-sliders"></i>Parâmetros do agente</h3>
+      <span class="ai-count"><b><%= @rules.count(&:active) %></b> ligados de <%= @rules.size %></span>
+    </header>
+    <p class="pg-p">Escreva como explicaria para alguém novo na equipe. Os parâmetros ligados vão em toda pergunta e <b>valem mais</b> que o jeito padrão do agente. Também dá para pedir no chat: <em>“a partir de agora, considere estoque baixo abaixo de 10 peças”</em> — ele grava aqui.</p>
+
+    <details class="ai-rule is-new"<%= ' open' if @rules.empty? %>>
+      <summary><i class="fas fa-plus"></i><b>Novo parâmetro</b><small>Ensine algo novo ao agente</small></summary>
+      <%= render 'ai_agents/rule_form', rule: AiRule.new(areas: 'estoque'), url: ai_stock_rules_path, method: :post, areas: AiRule::STOCK_AREAS, noun: 'parâmetro' %>
+    </details>
+
+    <div class="ai-rules">
+      <% if @rules.empty? %>
+        <div class="ai-lane-empty"><i class="fas fa-seedling"></i>Nenhum parâmetro ainda. Exemplos: “Estoque baixo = menos de 10 peças no disponível real”, “Planilhas sempre ordenadas por SKU”, “Ignore SKUs que começam com BRINDE”.</div>
+      <% end %>
+      <% @rules.each_with_index do |rule, i| %>
+        <% source_label, source_tone = AiRule::SOURCES[rule.source] %>
+        <details class="ai-rule<%= ' is-off' unless rule.active %>" id="regra-<%= rule.id %>" style="--i: <%= i %>">
+          <summary>
+            <i class="fas fa-sliders"></i>
+            <b><%= rule.title %></b>
+            <span class="ai-areas"><% rule.area_labels.each do |a| %><span class="hc-chip"><%= a %></span><% end %></span>
+            <%= hc_status(source_label, source_tone) %>
+            <% unless rule.active %><%= hc_status('Desligado', 'gray') %><% end %>
+          </summary>
+          <%= render 'ai_agents/rule_form', rule: rule, url: ai_stock_rule_path(rule), method: :patch, areas: AiRule::STOCK_AREAS, noun: 'parâmetro' %>
+          <div class="ai-rule-foot">
+            <span><%= [rule.user&.name && "por #{rule.user.name}", "atualizado em #{l(rule.updated_at, format: '%d/%m/%Y %H:%M')}"].compact.join(' · ') %></span>
+            <%= button_to ai_stock_rule_path(rule), method: :patch, params: { ai_rule: { active: !rule.active } }, class: 'btn btn-sm btn-secondary', form: { style: 'display:inline' } do %>
+              <i class="fas fa-power-off"></i><%= rule.active ? 'Desligar' : 'Ligar' %>
+            <% end %>
+            <%= button_to ai_stock_rule_path(rule), method: :delete, class: 'btn btn-sm btn-ghost is-danger',
+                          form: { style: 'display:inline', data: { hc_confirm: { title: "Excluir o parâmetro \"#{rule.title}\"?", text: 'O agente deixa de usar este parâmetro. Para só pausar, use Desligar.', ok: 'Excluir', danger: true }.to_json } } do %>
+              <i class="fas fa-trash"></i>Excluir
+            <% end %>
+          </div>
+        </details>
+      <% end %>
+    </div>
+  </section>
+</div>

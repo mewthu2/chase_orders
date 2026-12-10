@@ -7,7 +7,7 @@
     <div class="form-group pg-fg ai-wide">
       <label class="field-label">Quando vale</label>
       <div class="ai-area-picks">
-        <% AiRule::AREAS.each do |key, label| %>
+        <% (local_assigns[:areas] || AiRule::AREAS).each do |key, label| %>
           <label class="ai-pick"><%= check_box_tag 'ai_rule[area_list][]', key, rule.area_list.include?(key), id: nil %><span><%= label %></span></label>
         <% end %>
       </div>
@@ -18,5 +18,5 @@
                       placeholder: "Ex.: Todo produto com \"Micro Chip\" no nome é de poliamida com elastano: tops → `61143000`, leggings e shorts → `61046300`." %>
     </div>
   </div>
-  <div class="ai-actions"><button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-floppy-disk"></i><%= rule.persisted? ? 'Salvar regra' : 'Criar regra' %></button></div>
+  <div class="ai-actions"><button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-floppy-disk"></i><% noun = local_assigns[:noun] || 'regra' %><%= rule.persisted? ? "Salvar #{noun}" : "Criar #{noun}" %></button></div>
 <% end %>

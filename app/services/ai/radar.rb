@@ -105,12 +105,13 @@ module Ai
     def queue_cases
       stuck = QueueDoctor.new.stuck(skip_tried: false)
       fixes = AiFix.where(kind: 'fila', subject: stuck.map(&:subject)).order(:id).index_by(&:subject)
+      orders = B2bOrder.where(id: stuck.map(&:b2b_order_id).compact).index_by(&:id)
       stuck.map do |c|
         fix = fixes[c.subject]
         Case.new(area: 'fila', ref: c.key, title: "#{c.label} · #{c.ref}",
                  detail: "#{c.text.truncate(200)} (#{c.tries} tentativa#{'s' if c.tries != 1})",
                  state: FIX_STATE[fix&.status] || 'aguardando', fix: fix, since: c.since,
-                 link: c.tiny_order_id ? [:attempts, c.tiny_order_id] : [:order, c.b2b_order_id])
+                 link: c.tiny_order_id ? [:attempts, c.tiny_order_id] : (orders[c.b2b_order_id.to_i] && [:order, orders[c.b2b_order_id.to_i]]))
       end
     rescue StandardError => e
       Rails.logger.warn("[Ai::Radar] filas: #{e.message}")

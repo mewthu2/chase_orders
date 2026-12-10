@@ -194,6 +194,18 @@ class Ai::QueueDoctorTest < ActiveSupport::TestCase
     assert_equal 'aguardando', cases.first.state
   end
 
+  test 'pedido do atacado parado na fila liga para o pedido (antes o radar dava 500 com o id solto)' do
+    user = User.create!(name: 'U', email: "u#{SecureRandom.hex(3)}@example.com", password: 'password123')
+    order = B2bOrder.new(kind: :stock_transfer, user:, client: Client.create!(responsible_name: 'Cliente'))
+    order.b2b_order_items.build(sku: 'S', quantity: 1, price: 1)
+    order.save!(validate: false)
+    failing(:create_correios_order_honey, 'Correios 500: detached entity', tiny_order_id: nil, order_correios_id: nil)
+    Attempt.where(kinds: :create_correios_order_honey).update_all(b2b_order_id: order.id)
+
+    link = Ai::Radar.new.queue_cases.first.link
+    assert_equal [:order, order], link
+  end
+
   # Pedido parado em que a rotina parou de tentar (última tentativa há 5 horas).
   def stopped(kind, text, tiny_order_id: 921_075_805, id_nota_fiscal: nil)
     4.times do |i|
