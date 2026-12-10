@@ -1,0 +1,161 @@
+<% content_for :title, "Em ação · #{@agent.short}" %>
+<% snap = @snapshot.to_h %>
+<% reservas = snap[:reservas_de_pedidos_ainda_nao_criados_no_correios].to_h %>
+<% escada = snap[:escadinha_de_reservas_agora].to_h %>
+<% sync = snap[:sincronizacao_log03_para_shopify].to_h %>
+<% last_sync = sync[:ultima_rodada] %>
+<% auto = sync[:automatica] %>
+<% vendas = snap[:vendas_shopify_importadas].to_h %>
+<% movs = snap[:movimentacoes_ultimos_30_dias].to_h %>
+<% log02 = snap[:pedidos_log02_honey].to_h %>
+
+<%= hc_page_header @agent.name, 'Em ação: o retrato de estoque que o agente lê antes de cada resposta e as últimas perguntas da equipe. A página se atualiza sozinha a cada minuto.', icon: @agent.icon do %>
+  <%= link_to agents_path(anchor: "chat-#{@agent.key}"), class: 'btn btn-export' do %><i class="fas fa-comments"></i>Conversar<% end %>
+  <%= link_to ai_stock_rules_path, class: 'btn btn-secondary' do %><i class="fas fa-sliders"></i>Parâmetros<% end %>
+<% end %>
+
+<%= render 'agents/tabs', agent: @agent %>
+
+<div class="pg-blocks ai-radar">
+  <section class="panel pg-card ai-pulse-bar<%= ' is-off' unless @configured %>">
+    <span class="ai-radar-dot"><span></span><i class="<%= @agent.icon %>"></i></span>
+    <div class="ai-pulse-txt">
+      <b><%= @configured ? 'Agente pronto para responder' : 'Sem a chave da OpenAI' %></b>
+      <small>
+        <% if @last_answer %>Última resposta há <%= time_ago_in_words(@last_answer) %> (<%= l(@last_answer, format: '%d/%m %H:%M') %>).<% else %>Ainda não respondeu nenhuma pergunta.<% end %>
+        Só consulta: não altera estoque, pedido nem cadastro.
+      </small>
+    </div>
+    <div class="ai-pulse-states">
+      <span class="ai-state-pill" style="--c: <%= hc_tone('blue') %>"><i class="fas fa-comments"></i><b><%= @today %></b>perguntas hoje</span>
+      <span class="ai-state-pill" style="--c: <%= hc_tone('green') %>"><i class="fas fa-file-excel"></i><b><%= @files %></b>arquivos gerados</span>
+      <%= link_to ai_stock_rules_path, class: 'ai-state-pill', style: "--c: #{hc_tone('purple')}; text-decoration: none" do %><i class="fas fa-sliders"></i><b><%= @rules %></b>parâmetros ligados<% end %>
+    </div>
+  </section>
+
+  <div class="ai-lanes">
+    <section class="panel pg-card ai-lane" style="--i: 0">
+      <header class="ai-lane-head">
+        <span class="ai-ic"><i class="fas fa-hand-holding"></i></span>
+        <div><b>Reservas do Honey</b><small>Pedidos que ainda não foram criados no Correios e já seguram estoque.</small></div>
+      </header>
+      <% if reservas.empty? %>
+        <div class="ai-lane-empty"><i class="fas fa-mug-hot"></i>Nada reservado agora.</div>
+      <% else %>
+        <div class="ai-cases">
+          <% reservas.each_with_index do |(label, r), i| %>
+            <% r = r.to_h %>
+            <article class="ai-case" style="--i: <%= i %>; --c: <%= hc_tone(r[:pedidos].to_i.positive? ? 'blue' : 'gray') %>">
+              <div class="ai-case-top">
+                <span class="ai-case-state"><i class="fas fa-warehouse"></i><%= label %></span>
+                <small><%= r[:atualizado_em] ? "atualizado #{r[:atualizado_em]}" : 'sem atualização' %><%= " · #{r[:situacao_da_atualizacao]}" if r[:situacao_da_atualizacao] %></small>
+              </div>
+              <b class="ai-case-title"><%= r[:pedidos].to_i %> pedido(s) · <%= r[:pecas_por_origem].to_h.values.sum.to_i %> peça(s)</b>
+              <% if r[:pecas_por_origem].present? %>
+                <p class="ai-case-detail"><%= r[:pecas_por_origem].map { |origem, q| "#{origem}: #{q}" }.join(' · ') %></p>
+              <% end %>
+              <% if escada[label].present? %>
+                <p class="ai-case-detail"><i class="fas fa-stairs"></i> <%= escada[label].join(' → ') %></p>
+              <% end %>
+            </article>
+          <% end %>
+        </div>
+      <% end %>
+      <%= link_to 'Ver reservas do Log02', b2b_stock_reservations_path, class: 'btn btn-sm btn-secondary' %>
+    </section>
+
+    <section class="panel pg-card ai-lane" style="--i: 1">
+      <header class="ai-lane-head">
+        <span class="ai-ic"><i class="fas fa-arrows-rotate"></i></span>
+        <div><b>Sincronização Log03 → site</b><small>O que o site vende, copiado do Correios 03 menos as reservas.</small></div>
+      </header>
+      <% if last_sync %>
+        <% failures = last_sync[:skus_com_falha_por_etapa].to_h %>
+        <article class="ai-case" style="--c: <%= hc_tone(failures.values.sum.positive? ? 'yellow' : 'green') %>">
+          <div class="ai-case-top">
+            <span class="ai-case-state"><i class="fas fa-clock"></i>Última rodada</span>
+            <small><%= last_sync[:quando] %> · <%= last_sync[:situacao] %></small>
+          </div>
+          <b class="ai-case-title"><%= link_to last_sync[:mensagem].presence || "Rodada #{last_sync[:attempt_id]}", last_sync[:tela_com_os_skus_que_falharam] %></b>
+          <p class="ai-case-detail"><%= failures.any? ? failures.map { |etapa, n| "#{n} SKU(s) com falha em #{etapa}" }.join(' · ') : 'Sem SKUs com falha.' %></p>
+          <% Array(last_sync[:motivos_mais_comuns]).first(3).each do |m| %>
+            <div class="ai-case-fix is-wait"><i class="fas fa-triangle-exclamation"></i><span><%= m[:vezes] %>× “<%= m[:exemplo_exato].to_s.truncate(160) %>”</span></div>
+          <% end %>
+        </article>
+      <% else %>
+        <div class="ai-lane-empty"><i class="fas fa-mug-hot"></i>Nenhuma rodada ainda.</div>
+      <% end %>
+      <p class="ai-case-detail">
+        <% if auto.is_a?(Hash) %>
+          Automática <%= auto[:ligada] ? 'ligada' : 'desligada' %><%= " · #{Array(auto[:dias]).join(', ')}" if auto[:dias].present? %><%= " · #{Array(auto[:horas]).join(', ')}h" if auto[:horas].present? %>.
+        <% else %>
+          Automática <%= auto || 'não configurada' %>.
+        <% end %>
+      </p>
+    </section>
+
+    <section class="panel pg-card ai-lane" style="--i: 2">
+      <header class="ai-lane-head">
+        <span class="ai-ic"><i class="fas fa-chart-line"></i></span>
+        <div><b>Movimentações e vendas</b><small>O que entrou e saiu nos últimos 30 dias e a importação das vendas da Shopify.</small></div>
+      </header>
+      <div class="ai-agent-card-stats">
+        <%= link_to stock_entries_path, class: 'ai-stat is-green' do %><b><%= movs[:notas_de_entrada].to_i %></b><span>notas de entrada</span><% end %>
+        <div class="ai-stat is-yellow"><b><%= movs[:retiradas].to_i %></b><span>retiradas nas lojas</span></div>
+        <div class="ai-stat is-blue"><b><%= movs[:correcoes].to_i %></b><span>correções de estoque</span></div>
+        <div class="ai-stat is-purple"><b><%= movs[:transferencias_entre_lojas].to_i %></b><span>transferências entre lojas</span></div>
+        <div class="ai-stat"><b><%= log02[:reservando_estoque].to_i %></b><span>pedidos do Log02 reservando</span></div>
+        <div class="ai-stat"><b><%= log02[:aguardando_xml].to_i %></b><span>Log02 aguardando XML</span></div>
+      </div>
+      <% if vendas[:aviso] %>
+        <div class="ai-case-fix is-wait"><i class="fas fa-triangle-exclamation"></i><span><%= vendas[:aviso] %></span></div>
+      <% end %>
+      <p class="ai-case-detail">Última venda da Shopify importada: <%= vendas[:ultimo_pedido_importado] || '—' %><%= " · média de #{vendas[:media_por_dia_antes]} pedidos/dia" if vendas[:media_por_dia_antes] %>.</p>
+    </section>
+  </div>
+
+  <section class="panel pg-card ai-feed" id="historico">
+    <header class="ai-lane-head">
+      <span class="ai-ic"><i class="fas fa-wave-square"></i></span>
+      <div><b>Últimas perguntas da equipe</b><small>As 15 mais recentes, com a resposta e os arquivos que o agente montou.</small></div>
+    </header>
+    <% if @questions.empty? %>
+      <div class="ai-lane-empty"><i class="fas fa-seedling"></i>Ninguém perguntou nada ainda. Converse com ele em Agentes.</div>
+    <% else %>
+      <ol class="ai-timeline">
+        <% @questions.each_with_index do |q, i| %>
+          <% answer = @answers[q.id] %>
+          <li style="--i: <%= i %>; --c: <%= hc_tone(answer ? 'green' : 'blue') %>">
+            <span class="ai-tl-dot"><i class="fas <%= answer ? 'fa-check' : 'fa-hourglass-half' %>"></i></span>
+            <div class="ai-tl-body">
+              <div class="ai-tl-top"><b><%= q.content.truncate(140) %></b><%= hc_status(answer ? 'Respondida' : 'Respondendo', answer ? 'green' : 'blue') %><small><%= q.user&.name %> · <%= l(q.created_at, format: '%d/%m %H:%M') %></small></div>
+              <% if answer %>
+                <p><%= answer.content.gsub(/\*\*/, '').truncate(320) %></p>
+                <% if answer.files.attached? %>
+                  <div class="ai-chat-files">
+                    <% answer.files.each do |file| %>
+                      <% ext = file.filename.extension_without_delimiter.downcase %>
+                      <%= link_to rails_blob_path(file, disposition: 'attachment'), class: "ai-chat-file is-#{ext}", download: file.filename.to_s do %>
+                        <i class="fas <%= { 'pdf' => 'fa-file-pdf', 'csv' => 'fa-file-csv' }.fetch(ext, 'fa-file-excel') %>"></i>
+                        <span><b><%= file.filename %></b><small><%= ext.upcase %> · <%= number_to_human_size(file.byte_size) %> · baixar</small></span>
+                        <i class="fas fa-download"></i>
+                      <% end %>
+                    <% end %>
+                  </div>
+                <% end %>
+              <% end %>
+            </div>
+          </li>
+        <% end %>
+      </ol>
+    <% end %>
+  </section>
+</div>
+
+<script>
+  // Atualiza o painel a cada minuto, só com a aba visível.
+  (function () {
+    var timer = setInterval(function () { if (document.visibilityState === 'visible') window.location.reload(); }, 60000);
+    window.addEventListener('pagehide', function () { clearInterval(timer); });
+  })();
+</script>
