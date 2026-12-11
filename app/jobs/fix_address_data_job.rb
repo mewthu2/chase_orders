@@ -26,7 +26,7 @@ class FixAddressDataJob < ActiveJob::Base
     # Conversas do agente com os clientes: mensagem que não saiu, pedido com a nota emitida (conclui o caso),
     # etapa travada. Sem isso só rodariam no botão "Rodar agora".
     Ai::CustomerContact.sweep! if AiAgentSetting.current.enabled
-    AiRun.sweep! # tarefas de agente paradas no meio voltam a rodar; as antigas do WhatsApp saem
+    AiRun.sweep! # tarefas de agente paradas no meio voltam a rodar
     # Pedidos parados na criação, na emissão da nota ou no envio do XML (site e B2B).
     Ai::QueueDoctor.run_pending
   end
