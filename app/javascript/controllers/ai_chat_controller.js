@@ -87,7 +87,7 @@ export default class extends Controller {
 
       mine.insertAdjacentHTML("afterend", data.html)
       mine.remove()
-      const html = await this.wait(data.poll)
+      const html = await this.wait(data.poll, typing)
       typing.remove()
       if (html) {
         this.logTarget.insertAdjacentHTML("beforeend", html)
@@ -106,18 +106,51 @@ export default class extends Controller {
   }
 
   // O job responde em segundo plano (consulta Tiny, Shopify, Correios): pergunta a cada 1,5s, pelo tempo do agente
-  // (2 minutos; o de estoque varre o Correios inteiro e espera mais).
-  async wait(url) {
+  // (2 minutos; o de estoque varre o Correios inteiro e espera mais). Enquanto a tarefa anda (plano em passos ou
+  // esperando aprovação), mostra o andamento no lugar do "digitando…" e continua esperando (até 1 hora).
+  async wait(url, typing) {
     const started = Date.now()
-    while (Date.now() - started < this.waitValue) {
+    let open = false
+    while (Date.now() - started < (open ? 3600000 : this.waitValue)) {
       await new Promise((resolve) => setTimeout(resolve, 1500))
       try {
         const response = await fetch(url, { headers: { "Accept": "application/json" } })
         const data = await response.json()
         if (data.done) return data.html
+        open = Boolean(data.open)
+        if (data.progress && typing) this.progress(typing, data.progress)
       } catch (_) { /* tenta de novo */ }
     }
     return null
+  }
+
+  progress(typing, html) {
+    let box = typing.querySelector(".ai-chat-run")
+    if (!box) {
+      box = document.createElement("div")
+      box.className = "ai-chat-run"
+      typing.querySelector(".ai-chat-bubble").appendChild(box)
+    }
+    if (box.dataset.html === html) return
+    box.dataset.html = html
+    box.innerHTML = html
+    this.scroll()
+  }
+
+  // Aprovar / Recusar a ação que a tarefa pediu, sem sair do chat.
+  async decide(event) {
+    event.preventDefault()
+    const form = event.target
+    form.querySelectorAll("button").forEach((b) => { b.disabled = true })
+    try {
+      const token = document.querySelector("meta[name='csrf-token']")?.content
+      const response = await fetch(form.action, { method: "POST", headers: { "Accept": "application/json", "X-CSRF-Token": token } })
+      const data = await response.json().catch(() => ({}))
+      const box = form.closest(".ai-run-approval")
+      if (box) box.innerHTML = response.ok ? '<i class="fas fa-spinner fa-spin"></i><div><b>Certo, seguindo…</b></div>' : `<div>${data.error || "Não consegui registrar."}</div>`
+    } catch (_) {
+      form.querySelectorAll("button").forEach((b) => { b.disabled = false })
+    }
   }
 
   bubble(who, text) {

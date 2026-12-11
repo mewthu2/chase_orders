@@ -7,7 +7,10 @@ class AiChatsController < ApplicationController
   # A resposta da pergunta `after` já chegou?
   def show
     answers = scope.where('id > ?', params[:after].to_i).where(role: 'assistant').with_attached_files.chronological.to_a
-    render json: { done: answers.any?, html: render_to_string(partial: 'ai_chats/message', collection: answers, as: :message, formats: [:html]) }
+    run = AiRun.find_by(subject_type: 'AiChatMessage', subject_id: params[:after].to_i) if answers.empty?
+    render json: { done: answers.any?, html: render_to_string(partial: 'ai_chats/message', collection: answers, as: :message, formats: [:html]),
+                   open: run&.open?, waiting: run&.waiting?,
+                   progress: run && render_to_string(partial: 'ai_runs/progress', locals: { run: }, formats: [:html]) }
   end
 
   def create
@@ -39,7 +42,7 @@ class AiChatsController < ApplicationController
 
   def set_agent
     @agent = Ai::Agents.find(params[:agent].presence || Ai::Agents::COMPLETUDE.key)
-    return if @agent&.can?(current_user)
+    return if @agent&.chat? && @agent.can?(current_user)
 
     respond_to do |format|
       format.json { render json: { error: 'Você não tem acesso a este agente.' }, status: :forbidden }

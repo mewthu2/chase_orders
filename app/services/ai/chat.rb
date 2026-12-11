@@ -1,5 +1,5 @@
 module Ai
-  # Chat com o Agente de Completude de Pedidos (Geral › Agentes, no card do agente). A cada pergunta, monta um
+  # Chat com o Agente de Completude de Pedidos (a execução é o grafo Graphs::ChatGraph) (Geral › Agentes, no card do agente). A cada pergunta, monta um
   # retrato do que está parado agora (casos do Em ação, filas com os números dos pedidos, atacado, notas rejeitadas,
   # casos abertos e correções do dia) e a IA ainda consulta, nas ferramentas (ChatTools), tudo de um pedido, cliente
   # ou produto no Honey, no Tiny, na Shopify e no Correios Log. Só consulta e responde; quem tem superpoderes
@@ -9,7 +9,6 @@ module Ai
   class Chat
     HISTORY = 10          # mensagens anteriores que vão junto, para a conversa ter contexto
     MAX_QUESTION = 1_000
-    MAX_ROUNDS = 8        # rodadas de consulta (e de ação, com superpoderes) às ferramentas por pergunta
     MAX_ORDERS = 60       # pedidos listados por erro (o resto vira total)
 
     def initialize(user, agent = Agents::COMPLETUDE)
@@ -23,23 +22,22 @@ module Ai
     def ask(question)
       question = question.to_s.strip.first(MAX_QUESTION)
       raise ArgumentError, 'Escreva uma pergunta.' if question.blank?
+      raise ArgumentError, 'Este agente está desligado em Agentes › Configuração.' unless chat_on?
 
       messages.create!(role: 'user', content: question).tap { |m| AiChatJob.perform_later(m.id) }
     end
 
-    # Responde a pergunta (no job): a IA lê o retrato do Honey e pode consultar pedidos, clientes e produtos
-    # nas ferramentas (ChatTools) quantas vezes precisar, até MAX_ROUNDS.
+    # Responde a pergunta (no job): roda o grafo do chat (Graphs::ChatGraph), que consulta as ferramentas, planeja
+    # em passos quando o pedido é complexo, pausa para aprovação e grava a resposta. Devolve a tarefa (AiRun).
     def answer!(question_message)
-      history = messages.where('id < ?', question_message.id).order(id: :desc).limit(HISTORY).to_a.reverse
-      convo = [{ role: 'system', content: system_prompt },
-               { role: 'system', content: "DADOS DO HONEY AGORA (JSON):\n#{JSON.generate(snapshot)}" },
-               *history.map { |m| { role: m.assistant? ? 'assistant' : 'user', content: m.content.truncate(3_000) } },
-               { role: 'user', content: question_message.content }]
-      text = run(convo)
-      messages.create!(role: 'assistant', content: text.presence || 'Não consegui montar uma resposta. Tente de novo.').tap { |m| attach_files(m) }
-    rescue OpenAi::Failure => e
-      messages.create!(role: 'assistant', content: "Não consegui responder agora: #{e.message}")
+      Graphs::ChatGraph.start_for!(question_message)
     end
+
+    # O chat aceita perguntas? (o Completude sempre conversa; o liga/desliga dele é o das correções automáticas)
+    def chat_on? = @agent.key == 'completude' || AiAgentConfig.for(@agent).enabled
+
+    # Planilhas e PDFs montados nas ferramentas desde a última chamada ({ io:, filename:, content_type: }).
+    def take_files = []
 
     # O que a IA enxerga: o estado do Honey agora (só leitura).
     def snapshot
@@ -125,28 +123,6 @@ module Ai
       actions = ChatActions.new(@user, @agent.key)
       available = ChatTools.openai_tools + (super_powers? ? ChatActions.openai_tools : [])
       [available, ->(name, args) { ChatActions.action?(name) ? actions.call(name, args) : tools.call(name, args) }]
-    end
-
-    # Arquivos gerados durante a resposta (o chat de estoque anexa planilhas e PDFs).
-    def attach_files(_message); end
-
-    def max_rounds = MAX_ROUNDS
-
-    def run(convo)
-      available, call_tool = toolbox
-      max_rounds.times do
-        reply = OpenAi.chat(messages: convo, tools: available)
-        calls = Array(reply['tool_calls'])
-        return reply['content'].to_s.strip if calls.empty?
-
-        convo << { role: 'assistant', content: reply['content'], tool_calls: calls }
-        calls.each do |call|
-          args = (JSON.parse(call.dig('function', 'arguments').to_s) rescue {})
-          result = call_tool.call(call.dig('function', 'name'), args)
-          convo << { role: 'tool', tool_call_id: call['id'], content: result }
-        end
-      end
-      OpenAi.chat(messages: convo + [{ role: 'system', content: 'Responda agora com o que já consultou.' }])['content'].to_s.strip
     end
 
     def system_prompt

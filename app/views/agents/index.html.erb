@@ -1,5 +1,8 @@
 <% content_for :title, "Agentes" %>
-<%= hc_page_header 'Agentes', 'Os agentes de IA do Honey: converse com cada um, veja no que está atuando e as regras que segue', icon: 'fas fa-robot' %>
+<%= hc_page_header 'Agentes', 'Os agentes de IA do Honey: converse com cada um, veja no que está atuando, as tarefas e as regras que segue', icon: 'fas fa-robot' do %>
+  <%= link_to ai_runs_path, class: 'btn btn-secondary' do %><i class="fas fa-diagram-project"></i>Tarefas<% end %>
+  <% if current_user.admin? %><%= link_to ai_settings_path, class: 'btn btn-export' do %><i class="fas fa-gear"></i>Configuração<% end %><% end %>
+<% end %>
 
 <% on = @setting.enabled && ENV['AI_DOCTOR'] != 'off' && @configured %>
 <div class="pg-blocks ai-hub">

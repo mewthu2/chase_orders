@@ -1,0 +1,6 @@
+# Worker dos agentes de IA (processo "agents" no Heroku): chat e tarefas em passos dos agentes. Separado do worker de
+# pedidos para que uma tarefa longa nunca atrase a criação no Correios, as notas ou o estoque.
+:concurrency: 4
+:queues:
+  - ai_chat
+  - agents

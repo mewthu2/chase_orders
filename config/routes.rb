@@ -420,6 +420,15 @@ Rails.application.routes.draw do
 
   # Agente de pedidos e logística (IA que destrava pedidos parados).
   resources :agents, only: [:index]
+  # Motor de tarefas dos agentes: Tarefas (cada execução, passo a passo, com aprovar/recusar) e a configuração única.
+  resources :ai_runs, path: 'agentes/tarefas', only: %i[index show] do
+    member do
+      post :approve
+      post :reject
+      post :cancel
+    end
+  end
+  resource :ai_settings, path: 'agentes/configuracao', only: %i[show update]
   resource :ai_chat, only: %i[show create destroy]
   resources :ai_alerts, only: [] do
     collection { post :read }
