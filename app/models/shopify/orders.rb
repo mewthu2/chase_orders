@@ -2,6 +2,8 @@ class Shopify::Orders
   require 'shopify_api'
   extend ApplicationHelper
 
+  IMPORT_SUBJECT = 'Importação de vendas da Shopify'.freeze
+
   class << self
     def build_shopify_order(retorno)
       query = <<~QUERY
@@ -588,14 +590,11 @@ class Shopify::Orders
     end
 
     def sync_shopify_orders_to_rails(limit: 250, status: 'any', time_range: :all, from_date: nil)
-      session = ShopifyAPI::Auth::Session.new(
-        shop: 'chasebrasil.myshopify.com',
-        access_token: ENV.fetch('CHASE_ORDERS_TOKEN')
-      )
-
-      client = ShopifyAPI::Clients::Rest::Admin.new(session:)
+      client = ShopifyAPI::Clients::Rest::Admin.new(session: orders_session)
 
       total = 0
+      failed = 0
+      @last_import_error = nil
 
       created_at_min =
         if from_date.present?
@@ -628,7 +627,7 @@ class Shopify::Orders
 
       loop do
         response.body['orders'].each do |shopify_order|
-          create_or_update_order_from_shopify(shopify_order)
+          failed += 1 unless create_or_update_order_from_shopify(shopify_order)
           total += 1
 
           sleep 1
@@ -646,7 +645,27 @@ class Shopify::Orders
         )
       end
 
-      Rails.logger.info "[Shopify::Orders] Sincronizados #{total} pedidos"
+      Rails.logger.info "[Shopify::Orders] Sincronizados #{total} pedidos (#{failed} com erro)"
+      report_import!(total:, failed:)
+    end
+
+    # Os pedidos (vendas) da Shopify entram no Honey com o token do app Chase Orders (CHASE_ORDERS_TOKEN).
+    def orders_session
+      ShopifyAPI::Auth::Session.new(shop: 'chasebrasil.myshopify.com', access_token: ENV.fetch('CHASE_ORDERS_TOKEN'))
+    end
+
+    # Metade ou mais dos pedidos da rodada sem entrar no Honey vira aviso no sino (uma vez a cada 24h, ver AiAlert);
+    # rodada sem erro fecha o aviso aberto.
+    def report_import!(total:, failed:)
+      return if total.zero?
+
+      if failed.zero?
+        AiFix.supersede!(kind: 'fila', subject: IMPORT_SUBJECT)
+      elsif failed * 2 >= total
+        AiFix.log!(kind: 'fila', status: 'falhou', subject: IMPORT_SUBJECT,
+                   summary: "#{failed} de #{total} pedidos da Shopify não entraram no Honey na última rodada da importação de vendas.",
+                   reasoning: "Último erro: #{@last_import_error}")
+      end
     end
 
     def find_or_create_customer_from_shopify(shopify_order)
@@ -655,13 +674,8 @@ class Shopify::Orders
 
       shopify_customer_id = customer_stub['id'].to_s
 
-      session = ShopifyAPI::Auth::Session.new(
-        shop: 'chasebrasil.myshopify.com',
-        access_token: ENV.fetch('BH_SHOPPING_TOKEN_APP')
-      )
-
       shopify_customer = ShopifyAPI::Customer.find(
-        session:,
+        session: orders_session,
         id: shopify_customer_id
       )
 
@@ -719,13 +733,8 @@ class Shopify::Orders
     end
 
     def fetch_shopify_order_by_id(shopify_order_id)
-      session = ShopifyAPI::Auth::Session.new(
-        shop: 'chasebrasil.myshopify.com',
-        access_token: ENV.fetch('BH_SHOPPING_TOKEN_APP')
-      )
-
       shopify_order = ShopifyAPI::Order.find(
-        session:,
+        session: orders_session,
         id: shopify_order_id
       )
 
@@ -776,7 +785,13 @@ class Shopify::Orders
           Location.find_by(slug: 'log+')
         end
 
-      customer = find_or_create_customer_from_shopify(shopify_order)
+      # Sem o cliente o pedido entra assim mesmo (a rotina sync_customers_from_orders completa depois).
+      customer = begin
+        find_or_create_customer_from_shopify(shopify_order)
+      rescue StandardError => e
+        Rails.logger.error "[Shopify::Orders] Cliente do pedido #{shopify_order_id} não veio da Shopify: #{e.message}"
+        nil
+      end
 
       order = Order.find_or_initialize_by(
         shopify_order_id: shopify_order_id
@@ -834,6 +849,7 @@ class Shopify::Orders
       order
 
     rescue StandardError => e
+      @last_import_error = "pedido #{shopify_order_id}: #{e.message.to_s.first(300)}"
       Rails.logger.error "[Shopify::Orders] Erro ao processar pedido #{shopify_order_id}: #{e.message}"
       Rails.logger.error e.backtrace.join("\n")
       nil
