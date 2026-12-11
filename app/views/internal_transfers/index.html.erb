@@ -85,7 +85,7 @@
                 <tr style="--i: <%= i %>" data-controller="row-link" data-row-link-url-value="<%= entry %>" data-action="click->row-link#open">
                   <%= hc_td 'Pedido', type: :num, sub: @requester_names[transfer.requested_by_id] do %><%= link_to hc_num(transfer.id), entry, class: 'text-main t' %><% end %>
                   <%= hc_td 'Destino' do %><%= hc_location(transfer.destination_location.name, key: transfer.destination_location.slug) %><% end %>
-                  <%= hc_td 'Origens' do %><% transfer.shipments.map(&:origin_location).uniq.each do |origin| %><%= hc_location(origin.name, key: origin.slug) %><% end %><% end %>
+                  <%= hc_td 'Origens' do %><% origins = transfer.shipments.map(&:origin_location).uniq %><% if origins.empty? %>—<% end %><% origins.each do |origin| %><%= hc_location(origin.name, key: origin.slug) %><% end %><% end %>
                   <%= hc_td 'Peças', type: :qty do %><%= hc_qty(transfer.total_quantity) %><% end %>
                   <%= hc_td 'Etapa' do %><%= hc_steps(at, 5, error: error) %><% end %>
                   <%= hc_td 'Nota fiscal' do %><%= render 'note_pills', transfer: transfer, url: (editable ? edit_internal_transfer_path(transfer, tab: 'nota') : internal_transfer_path(transfer)) %><% end %>
