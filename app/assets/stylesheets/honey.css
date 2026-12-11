@@ -3300,3 +3300,21 @@ tr.is-row-link { cursor: pointer; }
 .ai-run-filters .hc-chip.is-active { background: var(--blue); color: #fff; border-color: var(--blue); }
 .ai-run-filters-sep { width: 1px; height: 18px; background: var(--border-2); margin: 0 4px; }
 @keyframes ai-pulse-soft { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--yellow) 18%, transparent); } }
+
+/* Tarefa do agente do WhatsApp: conversa com o cliente, sugestão para validar e resposta. */
+#ai-run-wa .ai-wa-body { max-height: 420px; }
+#ai-run-wa.is-busy { opacity: .7; pointer-events: none; }
+.ai-run-wa-draft { margin: 0; padding: 10px 12px; border-top: 1px solid var(--border); background: linear-gradient(110deg, rgba(124, 92, 255, .12), transparent 70%); animation: ai-rise .35s var(--ease-out) both; }
+.ai-run-wa-draft.is-unsure { background: linear-gradient(110deg, rgba(245, 180, 0, .16), transparent 70%); }
+.ai-run-wa-draft-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; }
+.ai-run-wa-draft-top i { color: var(--brand-400); animation: ai-run-wa-glow 1.8s ease-in-out infinite; }
+.ai-run-wa-draft-top small { flex-basis: 100%; color: var(--text-3); font-size: 11.5px; }
+.ai-run-wa-draft p { margin: 6px 0 8px; padding: 8px 10px; border-radius: 12px; border-top-right-radius: 4px; background: rgba(37, 211, 102, .1); border: 1px dashed rgba(37, 211, 102, .45); font-size: 12.5px; line-height: 1.45; }
+.ai-run-wa-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.ai-run-wa-compose { display: flex; gap: 8px; align-items: flex-end; padding: 10px; border-top: 1px solid var(--border); }
+.ai-run-wa-compose textarea { flex: 1; resize: vertical; min-height: 40px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: inherit; font: inherit; font-size: 13px; }
+.ai-run-wa-compose textarea:focus { outline: none; border-color: #25d366; box-shadow: 0 0 0 3px rgba(37, 211, 102, .18); }
+.ai-run-wa-hint { margin: 0; padding: 0 10px 8px; font-size: 11px; color: var(--text-3); }
+.ai-run-wa-error { margin: 0 10px 8px; padding: 6px 10px; border-radius: 8px; font-size: 12px; background: rgba(239, 68, 68, .12); color: #ef4444; }
+@keyframes ai-run-wa-glow { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.18); opacity: .7; } }
+@media (prefers-reduced-motion: reduce) { .ai-run-wa-draft, .ai-run-wa-draft-top i { animation: none !important; } }

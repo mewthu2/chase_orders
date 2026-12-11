@@ -1,0 +1,119 @@
+<%# Tarefa do agente do WhatsApp: a conversa com o cliente, a sugestão do agente para validar e o campo para responder. %>
+<% messages = conversation.messages.includes(:user).order(sent_at: :desc, id: :desc).limit(40).to_a.reverse %>
+<% contact = conversation.contact %>
+<% connected = conversation.connection.connected? %>
+<% draft = conversation.agent_draft %>
+<section class="panel pg-card ai-lane" id="ai-run-wa"
+         data-send-url="<%= whatsapp_conversation_messages_path(conversation, format: :json) %>"
+         data-update-url="<%= whatsapp_conversation_path(conversation, format: :json) %>">
+  <header class="ai-lane-head"><span class="ai-ic"><i class="fab fa-whatsapp"></i></span><div><b>Conversa com o cliente</b><small>As últimas mensagens do atendimento. Valide a sugestão do agente ou escreva uma resposta.</small></div></header>
+  <div class="ai-wa">
+    <div class="ai-wa-head">
+      <span class="ai-wa-ic"><i class="fab fa-whatsapp"></i></span>
+      <span class="ai-wa-who"><b><%= contact.display_name %></b><small><%= contact.phone.presence || '—' %> · <%= conversation.connection.name %></small></span>
+      <span class="ai-wa-state" style="--c: <%= hc_tone(conversation.state == 'open' ? 'green' : 'gray') %>"><i class="fas <%= conversation.state == 'open' ? 'fa-comments' : 'fa-check' %>"></i><%= conversation.state == 'open' ? 'Aberta' : 'Finalizada' %><%= ' · agente pausado' if conversation.agent_paused? %></span>
+    </div>
+    <div class="ai-wa-body ai-run-wa-body">
+      <% if messages.any? %>
+        <% messages.each_with_index do |m, i| %>
+          <div class="ai-wa-msg is-<%= m.direction == 'incoming' ? 'in' : 'out' %>" style="--i: <%= [i - messages.size + 8, 0].max %>">
+            <p><%= simple_format(h(m.deleted? ? 'Mensagem apagada' : (m.body.presence || "[#{m.preview}]")), {}, wrapper_tag: 'span') %></p>
+            <small>
+              <%= m.direction == 'incoming' ? contact.display_name : (m.author_name || 'Equipe') %> ·
+              <%= l(m.sent_at, format: '%d/%m %H:%M') %>
+              <% if m.direction == 'outgoing' %><i class="fas <%= { 'queued' => 'fa-clock', 'sending' => 'fa-clock', 'failed' => 'fa-circle-exclamation', 'uncertain' => 'fa-circle-question' }[m.state] || (m.receipt_rank.to_i >= 3 ? 'fa-check-double is-read' : 'fa-check') %>"></i><% end %>
+            </small>
+          </div>
+        <% end %>
+      <% else %>
+        <div class="ai-wa-empty">Sem mensagens nesta conversa.</div>
+      <% end %>
+    </div>
+
+    <% unless draft.nil? %>
+      <div class="ai-run-wa-draft<%= ' is-unsure' if conversation.needs_human? %>">
+        <div class="ai-run-wa-draft-top"><i class="fas fa-wand-magic-sparkles"></i><b>Sugestão do agente</b><% if conversation.needs_human? %><small><%= conversation.agent_note.presence || 'O agente não tem certeza: confira antes de enviar.' %></small><% end %></div>
+        <% if draft.present? %>
+          <p><%= simple_format(h(draft), {}, wrapper_tag: 'span') %></p>
+        <% else %>
+          <p>O agente sugere finalizar esta conversa.</p>
+        <% end %>
+        <div class="ai-run-wa-actions">
+          <% if draft.present? %>
+            <button type="button" class="btn btn-primary" data-wa-send-draft="<%= draft %>" <%= 'disabled' unless connected %>><i class="fas fa-paper-plane"></i><%= conversation.agent_draft_finish? ? 'Validar e enviar (finaliza)' : 'Validar e enviar' %></button>
+            <button type="button" class="btn btn-secondary" data-wa-edit-draft="<%= draft %>"><i class="fas fa-pen"></i>Editar</button>
+          <% elsif current_user.can?('whatsapp_attend', 'E') %>
+            <button type="button" class="btn btn-primary" data-wa-op="close"><i class="fas fa-check"></i>Finalizar conversa</button>
+          <% end %>
+          <% if current_user.can?('whatsapp_attend', 'E') %>
+            <button type="button" class="btn btn-ghost is-danger" data-wa-op="discard_draft"><i class="fas fa-xmark"></i>Descartar</button>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+
+    <form class="ai-run-wa-compose" data-wa-compose>
+      <textarea name="body" rows="2" maxlength="10000" placeholder="<%= connected ? 'Escreva uma mensagem para o cliente…' : 'Este número está desconectado: conecte em Atendimento WhatsApp para enviar.' %>" <%= 'disabled' unless connected %>></textarea>
+      <button type="submit" class="btn btn-primary" <%= 'disabled' unless connected %>><i class="fas fa-paper-plane"></i>Enviar</button>
+    </form>
+    <p class="ai-run-wa-hint">Mensagem escrita pela equipe pausa o agente nesta conversa; a sugestão validada mantém o agente ligado.</p>
+    <p class="ai-run-wa-error" data-wa-error hidden></p>
+    <%= link_to whatsapp_conversations_path(c: conversation.id), class: 'ai-wa-open', target: '_blank', rel: 'noopener' do %>Abrir no Atendimento WhatsApp<i class="fas fa-arrow-up-right-from-square"></i><% end %>
+  </div>
+</section>
+
+<script>
+  (function () {
+    var root = document.getElementById('ai-run-wa');
+    if (!root) return;
+    var body = root.querySelector('.ai-run-wa-body');
+    if (body) body.scrollTop = body.scrollHeight;
+    var form = root.querySelector('[data-wa-compose]');
+    var text = form.querySelector('textarea');
+    var errorBox = root.querySelector('[data-wa-error]');
+    var fromDraft = false;
+    var busy = false;
+    var token = (document.querySelector('meta[name="csrf-token"]') || {}).content;
+
+    function nonce() {
+      if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+      return 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 12);
+    }
+    function fail(msg) { errorBox.textContent = msg; errorBox.hidden = false; busy = false; root.classList.remove('is-busy'); }
+    function call(url, method, data) {
+      if (busy) return;
+      busy = true; errorBox.hidden = true; root.classList.add('is-busy');
+      fetch(url, { method: method, body: data, credentials: 'same-origin', headers: { 'X-CSRF-Token': token, 'Accept': 'application/json' } })
+        .then(function (r) {
+          if (r.ok) { window.location.reload(); return; }
+          if (r.status === 403) return fail('Você não tem permissão no Atendimento WhatsApp para isso.');
+          return r.json().then(function (j) { fail(j.error || 'Não deu para concluir.'); }, function () { fail('Não deu para concluir (erro ' + r.status + ').'); });
+        })
+        .catch(function () { fail('Sem conexão. Tente de novo.'); });
+    }
+    function send(message, draft) {
+      if (!message.trim()) return fail('Escreva uma mensagem.');
+      var data = new FormData();
+      data.set('client_nonce', nonce());
+      data.set('body', message);
+      data.set('from_draft', draft ? '1' : '0');
+      call(root.dataset.sendUrl, 'POST', data);
+    }
+
+    form.addEventListener('submit', function (e) { e.preventDefault(); send(text.value, fromDraft); });
+    text.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); form.requestSubmit(); } });
+    root.querySelectorAll('[data-wa-send-draft]').forEach(function (b) {
+      b.addEventListener('click', function () { send(b.dataset.waSendDraft, true); });
+    });
+    root.querySelectorAll('[data-wa-edit-draft]').forEach(function (b) {
+      b.addEventListener('click', function () { text.value = b.dataset.waEditDraft; fromDraft = true; text.focus(); });
+    });
+    root.querySelectorAll('[data-wa-op]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var data = new FormData();
+        data.set('operation', b.dataset.waOp);
+        call(root.dataset.updateUrl, 'PATCH', data);
+      });
+    });
+  })();
+</script>
