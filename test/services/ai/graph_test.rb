@@ -60,7 +60,9 @@ class AiGraphTest < ActiveSupport::TestCase
   test 'tarefa parada no meio (worker caiu) volta a rodar na rotina; cancelada não anda mais' do
     run = AiRun.create!(agent: 'estoque', graph: CountGraph.name, status: 'rodando', current_node: 'somar', state: { n: 0 }, updated_at: 20.minutes.ago)
     whats = AiRun.create!(agent: 'whatsapp', graph: 'Ai::Graphs::WhatsappGraph', status: 'rodando', current_node: 'pensar', updated_at: 20.minutes.ago)
+    old = AiRun.create!(agent: 'whatsapp', graph: 'Ai::Graphs::WhatsappGraph', status: 'concluida', created_at: 1.year.ago)
     AiRun.sweep!
+    assert AiRun.exists?(old.id) # nenhuma tarefa é apagada
     assert_enqueued_with(job: AiRunJob, args: [run.id])
     assert_equal 'falhou', whats.reload.status
 
@@ -71,6 +73,7 @@ class AiGraphTest < ActiveSupport::TestCase
 
   test 'configuração: valores por agente, modelo padrão e o liga/desliga do Completude é o das correções' do
     assert_equal [12, 'gpt-4.1'], AiAgentConfig.for('estoque').then { |c| [c.max_tool_rounds, c.effective_model] }
+    assert_not AiAgentConfig.for('completude').require_approval
     assert_equal [3, 'gpt-4.1-mini'], AiAgentConfig.for('whatsapp').then { |c| [c.max_tool_rounds, c.effective_model] }
     AiAgentConfig.for('estoque').update!(model: 'gpt-4o')
     assert_equal 'gpt-4o', AiAgentConfig.model_for('estoque')

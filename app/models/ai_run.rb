@@ -8,7 +8,6 @@ class AiRun < ApplicationRecord
     'cancelada' => ['Cancelada', 'gray', 'fa-ban']
   }.freeze
   OPEN = %w[rodando aguardando_aprovacao].freeze
-  KEEP = 30.days # tarefas do WhatsApp (uma por mensagem) somem depois disso
   STALE = 10.minutes # rodando sem avançar há mais que isso: o worker caiu no meio, retoma
 
   belongs_to :user, optional: true
@@ -50,14 +49,11 @@ class AiRun < ApplicationRecord
     true
   end
 
-  # Rotina (FixAddressDataJob): retoma as tarefas paradas no meio e apaga as antigas do WhatsApp.
+  # Rotina (FixAddressDataJob): retoma as tarefas paradas no meio. Nenhuma tarefa é apagada (decisão do dono).
   def self.sweep!
     stale = where(status: 'rodando').where('updated_at < ?', STALE.ago)
     stale.where(agent: 'whatsapp').update_all(status: 'falhou', error: 'Interrompida (o job da conversa parou no meio).', finished_at: Time.current)
     stale.where.not(agent: 'whatsapp').where('created_at > ?', 1.day.ago).find_each { |run| AiRunJob.perform_later(run.id) }
-    old = where(agent: 'whatsapp').where('created_at < ?', KEEP.ago).limit(5_000).pluck(:id)
-    AiRunStep.where(ai_run_id: old).delete_all
-    where(id: old).delete_all
   rescue ActiveRecord::StatementInvalid => e
     Rails.logger.warn("[AiRun] sweep: #{e.message}")
   end

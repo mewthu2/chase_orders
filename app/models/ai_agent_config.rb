@@ -7,8 +7,10 @@ class AiAgentConfig < ApplicationRecord
   # Modelo quando a tela fica em "Padrão".
   DEFAULT_MODELS = { 'completude' => 'gpt-4.1', 'estoque' => 'gpt-4.1', 'whatsapp' => 'gpt-4.1-mini' }.freeze
 
-  # Valores iniciais por agente (o resto vem do banco: 8 passos, 8 consultas, pede aprovação).
-  DEFAULTS = { 'estoque' => { max_tool_rounds: 12 }, 'whatsapp' => { max_tool_rounds: 3, max_steps: 1 } }.freeze
+  # Valores iniciais por agente (o resto vem do banco: 8 passos, 8 consultas). O Completude executa as ações dos
+  # superpoderes direto, sem pedir aprovação (decisão do dono; dá para ligar em Agentes › Configuração).
+  DEFAULTS = { 'completude' => { require_approval: false }, 'estoque' => { max_tool_rounds: 12 },
+               'whatsapp' => { max_tool_rounds: 3, max_steps: 1 } }.freeze
 
   validates :agent, presence: true, uniqueness: true
   validates :max_steps, numericality: { only_integer: true, in: 1..30 }
