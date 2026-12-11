@@ -84,6 +84,7 @@ class AiChatTest < ActionDispatch::IntegrationTest
     stub_request(:post, OPENAI).to_return(reply(tool_calls: [call]), reply(content: 'Pronto: NCM 61046200 gravado no TAI-1435-P.'))
     get agents_path
     assert_select '.ai-chat-powers'
+    AiAgentConfig.for('completude').update!(require_approval: true) # padrão é executar direto
     data = ask('Grave o NCM 61046200 no TAI-1435')
 
     # A ação altera dados: a tarefa pausa e o chat mostra "Aprovar / Recusar".
@@ -106,7 +107,7 @@ class AiChatTest < ActionDispatch::IntegrationTest
     assert_equal 'concluida', run.reload.status
     assert_equal [true, @admin.name], run.data[:approvals].first.values_at('aprovada', 'por')
 
-    # Sem pedir aprovação (Agentes › Configuração), executa direto.
+    # Sem pedir aprovação (o padrão; Agentes › Configuração), executa direto.
     WebMock.reset!
     AiAgentConfig.for('completude').update!(require_approval: false)
     stub_request(:post, OPENAI).to_return(reply(tool_calls: [call]), reply(content: 'Feito de novo.'))
