@@ -1,0 +1,55 @@
+<% content_for :title, "Tarefas · #{@agent.short}" %>
+<%= hc_page_header 'Tarefas dos agentes', 'Cada execução de um agente, passo a passo: o que pediram, o plano, o que ele consultou, o que pediu para aprovar e a resposta.', icon: 'fas fa-diagram-project' do %>
+  <% if current_user.admin? %><%= link_to ai_settings_path, class: 'btn btn-secondary' do %><i class="fas fa-gear"></i>Configuração<% end %><% end %>
+<% end %>
+
+<% if @agent.chat? %><%= render 'agents/tabs', agent: @agent %><% else %>
+  <nav class="ai-tabs" aria-label="<%= @agent.name %>">
+    <%= link_to agents_path, class: 'ai-tabs-back' do %><i class="fas fa-arrow-left"></i>Agentes<% end %>
+    <%= link_to ai_runs_path(agent: @agent.key), class: 'ai-tab is-active', 'aria-current': 'page' do %><i class="fas fa-diagram-project"></i>Tarefas<% end %>
+    <%= link_to whatsapp_automations_path, class: 'ai-tab' do %><i class="fas fa-robot"></i>Automações (comandos)<% end %>
+  </nav>
+<% end %>
+
+<div class="pg-blocks ai-radar">
+  <nav class="ai-run-filters">
+    <% @agents.each do |a| %>
+      <%= link_to ai_runs_path(agent: a.key), class: "hc-chip#{' is-active' if a == @agent}" do %><i class="<%= a.icon %>"></i> <%= a.short %><% end %>
+    <% end %>
+    <span class="ai-run-filters-sep"></span>
+    <%= link_to 'Todas', ai_runs_path(agent: @agent.key), class: "hc-chip#{' is-active' if params[:st].blank?}" %>
+    <% AiRun::STATUSES.each do |key, (label, tone)| %>
+      <%= link_to ai_runs_path(agent: @agent.key, st: key), class: "hc-chip#{' is-active' if params[:st] == key}" do %><%= label %> <b><%= @counts[key].to_i %></b><% end %>
+    <% end %>
+  </nav>
+
+  <section class="panel pg-card ai-feed">
+    <% if @runs.empty? %>
+      <div class="ai-lane-empty"><i class="fas fa-seedling"></i>Nenhuma tarefa aqui ainda.</div>
+    <% else %>
+      <ol class="ai-timeline">
+        <% @runs.each_with_index do |run, i| %>
+          <% label, tone, icon = AiRun::STATUSES[run.status] %>
+          <li style="--i: <%= i %>; --c: <%= hc_tone(tone) %>">
+            <span class="ai-tl-dot"><i class="fas <%= icon %>"></i></span>
+            <div class="ai-tl-body">
+              <div class="ai-tl-top">
+                <b><%= link_to run.input.to_s.truncate(140).presence || "Tarefa #{run.id}", ai_run_path(run) %></b>
+                <%= hc_status(label, tone) %>
+                <% if run.plan.any? %><%= hc_status("#{run.plan_done}/#{run.plan.size} passos", 'purple') %><% end %>
+                <small><%= [run.user&.name, l(run.created_at, format: '%d/%m %H:%M'), "#{run.steps_count} passo(s)"].compact.join(' · ') %></small>
+              </div>
+              <% if run.output.present? %><p><%= run.output.gsub('**', '').truncate(260) %></p><% elsif run.error.present? %><p><%= run.error.truncate(260) %></p><% end %>
+            </div>
+          </li>
+        <% end %>
+      </ol>
+      <% if @runs.total_pages > 1 %>
+        <nav class="ai-feed-pages"><small>Mostrando <%= @runs.offset + 1 %>–<%= @runs.offset + @runs.size %> de <%= @runs.total_entries %></small>
+          <%= will_paginate @runs, list_classes: %w[pagination pagination-sm mb-0], inner_window: 1, outer_window: 0,
+                                   previous_label: content_tag(:i, '', class: 'fas fa-chevron-left'), next_label: content_tag(:i, '', class: 'fas fa-chevron-right'),
+                                   renderer: WillPaginate::ActionView::BootstrapLinkRenderer %></nav>
+      <% end %>
+    <% end %>
+  </section>
+</div>

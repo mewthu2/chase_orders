@@ -17,10 +17,10 @@ module Whatsapp
     ACTIONS = %w[reply finish unsure wait].freeze
     ENDPOINT = 'https://api.openai.com/v1/chat/completions'.freeze
     HISTORY = 30
-    MAX_TOOL_ROUNDS = 3
+    MAX_TOOL_ROUNDS = 3 # padrão; o limite vale o de Agentes › Configuração
 
     def self.configured? = ENV['OPENAI_API_KEY'].present?
-    def self.model = ENV['OPENAI_MODEL'].presence || 'gpt-4.1-mini'
+    def self.model = AiAgentConfig.model_for('whatsapp')
 
     # capabilities: funcionalidades em uso (padrão: as ligadas na automação; o teste usa todas).
     # graphql: dublê da Shopify para as consultas (testes).
@@ -31,31 +31,21 @@ module Whatsapp
     end
 
     # history: [{ from: 'cliente'|'loja', text:, at: }] em ordem cronológica.
-    def decide(history, contact_name: nil)
+    # Roda o grafo do atendimento (Ai::Graphs::WhatsappGraph) na hora; a execução aparece em Agentes › Tarefas.
+    # subject: a conversa (ou a automação, no teste da tela).
+    def decide(history, contact_name: nil, subject: nil)
       raise NotConfigured, 'A chave da OpenAI (OPENAI_API_KEY) não está configurada no servidor.' unless self.class.configured?
       tools = AgentTools.new(@capabilities.map(&:key), history.last(HISTORY), graphql: @graphql)
       messages = [{ role: 'system', content: system_prompt(contact_name) }, { role: 'user', content: transcript(history) }]
       body = { model: self.class.model, response_format: { type: 'json_object' }, messages: messages }
       body[:tools] = tools.definitions if tools.any?
 
-      rounds = 0
-      loop do
-        body[:tool_choice] = 'none' if tools.any? && rounds >= MAX_TOOL_ROUNDS
-        message = request(body)
-        calls = Array(message['tool_calls'])
-        if calls.empty? || rounds >= MAX_TOOL_ROUNDS
-          decision = parse(message['content'].to_s)
-          decision.tools = tools.used
-          return decision
-        end
+      context = { agent: self, tools:, body: }
+      run = Ai::Graphs::WhatsappGraph.start!(agent: 'whatsapp', input: history.last&.dig(:text).to_s, subject: subject || @automation,
+                                            context:)
+      raise Failure, run.error.to_s.sub(/\A\w+: /, '') if run.status == 'falhou'
 
-        rounds += 1
-        messages << { role: 'assistant', content: message['content'], tool_calls: calls }
-        calls.each do |call|
-          result = tools.call(call.dig('function', 'name'), call.dig('function', 'arguments'))
-          messages << { role: 'tool', tool_call_id: call['id'], content: result.to_json }
-        end
-      end
+      context[:decision]
     end
 
     def system_prompt(contact_name = nil)

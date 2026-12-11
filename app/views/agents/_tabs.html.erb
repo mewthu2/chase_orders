@@ -1,17 +1,20 @@
 <%# Abas do agente no topo das telas dele (Completude: Em ação, Regras e configurações, Correções; Especialista do
-    Honey: Em ação e Parâmetros). %>
+    Honey: Em ação, Parâmetros e Tarefas). %>
 <% agent = local_assigns[:agent] || Ai::Agents::COMPLETUDE %>
 <% tabs = if agent.key == 'estoque'
             [['ai_stock_agents', ai_stock_agent_path, 'fas fa-satellite-dish', 'Em ação'],
-             ['ai_stock_rules', ai_stock_rules_path, 'fas fa-sliders', 'Parâmetros']]
+             ['ai_stock_rules', ai_stock_rules_path, 'fas fa-sliders', 'Parâmetros'],
+             ['ai_runs', ai_runs_path(agent: 'estoque'), 'fas fa-diagram-project', 'Tarefas']]
           else
             [['ai_radars', ai_radar_path, 'fas fa-satellite-dish', 'Em ação'],
              ['ai_agents', ai_agent_path, 'fas fa-book-open', 'Regras e configurações'],
-             ['ai_fixes', ai_fixes_path, 'fas fa-list-check', 'Correções']]
+             ['ai_fixes', ai_fixes_path, 'fas fa-list-check', 'Correções'],
+             ['ai_runs', ai_runs_path(agent: 'completude'), 'fas fa-diagram-project', 'Tarefas']]
           end %>
 <nav class="ai-tabs" aria-label="<%= agent.name %>">
   <%= link_to agents_path, class: 'ai-tabs-back', data: { tip: 'Todos os agentes' } do %><i class="fas fa-arrow-left"></i>Agentes<% end %>
   <% tabs.each do |key, path, icon, label| %>
     <%= link_to path, class: "ai-tab#{' is-active' if controller_path == key}", 'aria-current': (controller_path == key ? 'page' : nil) do %><i class="<%= icon %>"></i><%= label %><% end %>
   <% end %>
+  <% if current_user.admin? %><%= link_to ai_settings_path, class: 'ai-tab', data: { tip: 'Configuração de todos os agentes' } do %><i class="fas fa-gear"></i>Configuração<% end %><% end %>
 </nav>

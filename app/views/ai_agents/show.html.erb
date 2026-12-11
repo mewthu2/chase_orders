@@ -70,9 +70,8 @@
           <small class="ai-hint">0% grava sempre (o que você escolheu). Com 70%, o que a IA decidir com menos certeza fica para alguém.</small>
         </div>
         <div class="form-group pg-fg">
-          <label class="field-label" for="ai_agent_setting_model">Modelo da OpenAI</label>
-          <div class="select-wrap"><%= f.select :model, AiAgentsController::MODELS, { include_blank: "Padrão (#{ENV['AI_DOCTOR_MODEL'].presence || 'gpt-4.1'})" }, class: 'field-input', disabled: !can_edit %></div>
-          <small class="ai-hint">A chave é a mesma do agente do WhatsApp.</small>
+          <label class="field-label">Modelo, limites e aprovação</label>
+          <p class="ai-hint">Modelo da OpenAI (<b><%= AiAgentConfig.model_for('completude') %></b>), passos por tarefa, aprovação e quem recebe os avisos ficam em <%= link_to 'Agentes › Configuração', ai_settings_path %>, junto com os outros agentes.</p>
         </div>
         <div class="form-group pg-fg ai-wide">
           <label class="field-label" for="ai_agent_setting_instructions">Instruções gerais</label>
@@ -103,19 +102,6 @@
             <%= f.text_area :whatsapp_message, rows: 7, class: 'field-input', disabled: !can_edit, placeholder: Ai::CustomerContact::DEFAULT_MESSAGE %>
             <small class="ai-hint">Em branco usa o texto de exemplo. {nome} vira o primeiro nome do cliente, {pedido} o número do pedido no site e {endereco} o endereço que ele digitou.</small>
           </div>
-        </div>
-      </div>
-      <% chosen = Array(@setting.alert_user_ids).map(&:to_i) %>
-      <div class="ai-recipients">
-        <div class="ai-recipients-head">
-          <b><i class="fas fa-bell"></i>Quem recebe os avisos</b>
-          <small>Quando o agente não consegue resolver um caso, avisa na hora (no sino do topo e num aviso na tela), sem recarregar a página. Sem ninguém marcado, avisa todos os administradores.</small>
-        </div>
-        <%= hidden_field_tag 'ai_agent_setting[alert_user_ids][]', '', id: nil %>
-        <div class="ai-area-picks">
-          <% @users.each do |user| %>
-            <label class="ai-pick"><%= check_box_tag 'ai_agent_setting[alert_user_ids][]', user.id, chosen.include?(user.id), id: nil, disabled: !can_edit %><span><%= user.name %><% if user.admin? %> <i class="fas fa-crown" data-tip="Administrador"></i><% end %></span></label>
-          <% end %>
         </div>
       </div>
       <% if can_edit %>

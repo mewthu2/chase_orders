@@ -4,8 +4,6 @@ module Ai
   # (Correios Log e Shopify na hora, histórico de SKU, reservas, o banco do Honey só leitura e o manual das telas)
   # e, quando pedem, monta planilha ou PDF, que vai anexado à resposta (AiChatMessage#files).
   class StockChat < Chat
-    MAX_ROUNDS = 12
-
     def snapshot
       reserved = StockReservation.group(:account, :source).sum(:quantity)
       levels = StockReservationPriority.levels
@@ -63,7 +61,6 @@ module Ai
 
     private
 
-    def max_rounds = MAX_ROUNDS
 
     PARAM_TOOL = {
       type: 'function',
@@ -110,9 +107,15 @@ module Ai
       rules.map { |r| "- (#{r.id}) [#{r.area_labels.join(', ')}] #{r.title}: #{r.body.squish}" }.join("\n")
     end
 
-    def attach_files(message)
-      Array(@stock_tools&.files).each { |f| message.files.attach(**f) }
+    public
+
+    def take_files
+      files = Array(@stock_tools&.files).dup
+      @stock_tools&.files&.clear
+      files
     end
+
+    private
 
     def system_prompt
       <<~PROMPT

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_120000) do
   create_table "active_storage_attachments", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -55,6 +55,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.datetime "tiny_fixed_at"
     t.index ["awaiting_tiny_fix_at"], name: "index_address_corrections_on_awaiting_tiny_fix_at"
     t.index ["tiny_order_id"], name: "index_address_corrections_on_tiny_order_id", unique: true
+  end
+
+  create_table "ai_agent_configs", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.string "agent", null: false
+    t.boolean "enabled", default: true, null: false
+    t.string "model"
+    t.integer "max_steps", default: 8, null: false
+    t.integer "max_tool_rounds", default: 8, null: false
+    t.boolean "require_approval", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["agent"], name: "index_ai_agent_configs_on_agent", unique: true
   end
 
   create_table "ai_agent_settings", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
@@ -170,6 +182,39 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["active", "position"], name: "index_ai_rules_on_active_and_position"
+  end
+
+  create_table "ai_run_steps", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.bigint "ai_run_id", null: false
+    t.string "node", null: false
+    t.string "title"
+    t.string "status", default: "rodando", null: false
+    t.text "detail"
+    t.integer "duration_ms"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["ai_run_id"], name: "index_ai_run_steps_on_ai_run_id"
+  end
+
+  create_table "ai_runs", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.string "agent", null: false
+    t.string "graph", null: false
+    t.bigint "user_id"
+    t.string "status", default: "rodando", null: false
+    t.string "current_node"
+    t.text "input"
+    t.text "output", size: :medium
+    t.json "state"
+    t.integer "steps_count", default: 0, null: false
+    t.text "error"
+    t.string "subject_type"
+    t.bigint "subject_id"
+    t.datetime "finished_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["agent", "id"], name: "index_ai_runs_on_agent_and_id"
+    t.index ["status", "updated_at"], name: "index_ai_runs_on_status_and_updated_at"
+    t.index ["subject_type", "subject_id"], name: "index_ai_runs_on_subject_type_and_subject_id"
   end
 
   create_table "api_users", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|

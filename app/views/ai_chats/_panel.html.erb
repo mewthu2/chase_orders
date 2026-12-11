@@ -29,6 +29,11 @@
   <div class="ai-chat-body" id="chat-body-<%= agent.key %>" data-ai-chat-target="body">
     <div class="ai-chat-log<%= ' is-empty' if messages.empty? %>" data-ai-chat-target="log" aria-live="polite">
       <%= render partial: 'ai_chats/message', collection: messages, as: :message %>
+      <% last = messages.last %>
+      <% if last && !last.assistant? && (open_run = AiRun.open.find_by(subject: last)) %>
+        <div class="ai-chat-msg is-agent is-typing"><span class="ai-chat-ava"><i class="fas fa-robot"></i></span>
+          <div class="ai-chat-bubble"><div class="ai-chat-run"><%= render 'ai_runs/progress', run: open_run %></div></div></div>
+      <% end %>
     </div>
 
     <div class="ai-chat-chips">

@@ -1,0 +1,66 @@
+<% content_for :title, "Tarefa #{@run.id} · #{@agent.short}" %>
+<% label, tone, icon = AiRun::STATUSES[@run.status] %>
+<%= hc_page_header "Tarefa ##{@run.id} · #{@agent.short}", "#{[@run.user&.name, l(@run.created_at, format: '%d/%m/%Y %H:%M')].compact.join(' · ')}. Grafo: #{@run.graph.demodulize}.", icon: @agent.icon do %>
+  <%= link_to ai_runs_path(agent: @agent.key), class: 'btn btn-secondary' do %><i class="fas fa-arrow-left"></i>Tarefas<% end %>
+  <% if @run.open? && can_decide? %>
+    <%= button_to cancel_ai_run_path(@run), class: 'btn btn-ghost is-danger', form: { style: 'display:inline', data: { hc_confirm: { title: 'Cancelar esta tarefa?', text: 'Ela para no passo em que está.', ok: 'Cancelar tarefa', danger: true }.to_json } } do %><i class="fas fa-ban"></i>Cancelar<% end %>
+  <% end %>
+<% end %>
+
+<div class="pg-blocks ai-radar">
+  <section class="panel pg-card ai-pulse-bar<%= ' is-off' unless @run.open? %>">
+    <span class="ai-radar-dot"><span></span><i class="fas <%= icon %>"></i></span>
+    <div class="ai-pulse-txt">
+      <b><%= label %></b>
+      <small><%= @run.input.to_s.truncate(400) %></small>
+    </div>
+    <div class="ai-pulse-states">
+      <span class="ai-state-pill" style="--c: <%= hc_tone(tone) %>"><i class="fas fa-shoe-prints"></i><b><%= @run.steps_count %></b>passos</span>
+      <% total_ms = @steps.sum { |s| s.duration_ms.to_i } %>
+      <span class="ai-state-pill" style="--c: <%= hc_tone('blue') %>"><i class="fas fa-stopwatch"></i><b><%= (total_ms / 1000.0).round(1) %>s</b>trabalhando</span>
+    </div>
+  </section>
+
+  <section class="panel pg-card ai-lane"><%= render 'ai_runs/progress', run: @run %></section>
+
+  <% if Array(@run.data[:approvals]).any? %>
+    <section class="panel pg-card ai-lane">
+      <header class="ai-lane-head"><span class="ai-ic"><i class="fas fa-hand"></i></span><div><b>Aprovações</b></div></header>
+      <% @run.data[:approvals].each do |a| %>
+        <p class="ai-case-detail"><%= a['aprovada'] ? '✅ Aprovada' : '❌ Recusada' %> por <%= a['por'] %>: <%= a['acao'] %></p>
+      <% end %>
+    </section>
+  <% end %>
+
+  <section class="panel pg-card ai-feed">
+    <header class="ai-lane-head"><span class="ai-ic"><i class="fas fa-diagram-project"></i></span><div><b>Passo a passo</b><small>Cada nó do grafo que a tarefa percorreu.</small></div></header>
+    <ol class="ai-timeline">
+      <% @steps.each_with_index do |step, i| %>
+        <% slabel, stone = AiRunStep::STATUSES[step.status] %>
+        <li style="--i: <%= i %>; --c: <%= hc_tone(stone) %>">
+          <span class="ai-tl-dot"><i class="fas <%= { 'ok' => 'fa-check', 'erro' => 'fa-xmark', 'pausou' => 'fa-hand' }.fetch(step.status, 'fa-spinner fa-spin') %>"></i></span>
+          <div class="ai-tl-body">
+            <div class="ai-tl-top"><b><%= step.title %></b><%= hc_status(slabel, stone) %><small><%= l(step.created_at, format: '%H:%M:%S') %><%= " · #{(step.duration_ms / 1000.0).round(1)}s" if step.duration_ms %></small></div>
+            <% if step.detail.present? %><p><%= simple_format(step.detail, {}, wrapper_tag: 'span') %></p><% end %>
+          </div>
+        </li>
+      <% end %>
+    </ol>
+  </section>
+
+  <% if @run.output.present? || @run.error.present? %>
+    <section class="panel pg-card ai-lane">
+      <header class="ai-lane-head"><span class="ai-ic"><i class="fas fa-flag-checkered"></i></span><div><b><%= @run.output.present? ? 'Resultado' : 'Erro' %></b></div></header>
+      <div class="ai-chat-bubble"><%= @run.output.present? ? ai_chat_format(@run.output) : simple_format(@run.error) %></div>
+    </section>
+  <% end %>
+</div>
+
+<% if @run.open? %>
+  <script>
+    (function () {
+      var timer = setInterval(function () { if (document.visibilityState === 'visible') window.location.reload(); }, 5000);
+      window.addEventListener('pagehide', function () { clearInterval(timer); });
+    })();
+  </script>
+<% end %>
