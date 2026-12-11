@@ -115,12 +115,7 @@ class OrdersUpdateJob < ApplicationJob
 
   private
 
-  def build_shopify_session
-    ShopifyAPI::Auth::Session.new(
-      shop: 'chasebrasil.myshopify.com',
-      access_token: ENV.fetch('BH_SHOPPING_TOKEN_APP')
-    )
-  end
+  def build_shopify_session = Shopify::Orders.orders_session
 
   def sync_customer_for_order(order, session)
     return if order.shopify_order_id.blank?
