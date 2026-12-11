@@ -10,6 +10,7 @@ module Whatsapp
     def self.schedule(conversation, message)
       automation = Automation.active_for(conversation.connection_id)
       return unless automation
+      return unless AiAgentConfig.for('whatsapp').enabled # desligado em Agentes › Configuração
       conversation.expire_agent_pause!(automation) # modo conversa esgotado: o agente volta a ler
       return if conversation.agent_paused? # modo conversa: o agente nem lê
       # A cliente falou mais: a sugestão antiga sai e o agente reanalisa a conversa inteira.
@@ -33,7 +34,7 @@ module Whatsapp
       history = conversation.messages.where(historical: [false, true]).order(sent_at: :desc, id: :desc).limit(Agent::HISTORY).to_a.reverse
       rows = history.map { |m| { from: m.direction == 'incoming' ? 'cliente' : 'loja', text: m.deleted? ? '[mensagem apagada]' : m.body.presence || "[#{m.preview}]", at: m.sent_at } }
       decision = begin
-        Agent.new(automation).decide(rows, contact_name: conversation.contact.display_name)
+        Agent.new(automation).decide(rows, contact_name: conversation.contact.display_name, subject: conversation)
       rescue Agent::NotConfigured, Agent::Failure => e
         conversation.update_columns(agent_note: "Agente indisponível: #{e.message}".truncate(500), updated_at: Time.current)
         return

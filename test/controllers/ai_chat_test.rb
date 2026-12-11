@@ -86,9 +86,32 @@ class AiChatTest < ActionDispatch::IntegrationTest
     assert_select '.ai-chat-powers'
     data = ask('Grave o NCM 61046200 no TAI-1435')
 
+    # A ação altera dados: a tarefa pausa e o chat mostra "Aprovar / Recusar".
+    run = AiRun.last
+    assert_equal ['aguardando_aprovacao', 'gravar_ncm'], [run.status, run.pending[:tool]]
+    assert_not data['done']
+    assert data['waiting']
+    assert_includes data['progress'], 'Posso fazer isto?'
+    assert_nil Product.find_by(sku: 'TAI-1435-P').ncm
+
+    post approve_ai_run_path(run, format: :json)
+    assert_response :success
+    perform_enqueued_jobs
+    get ai_chat_path(agent: 'completude', after: run.subject_id, format: :json)
+    data = JSON.parse(response.body)
+
     assert_includes data['html'], 'NCM 61046200 gravado'
     assert_equal '61046200', Product.find_by(sku: 'TAI-1435-P').ncm
     assert_equal [@admin.id, 'gravar_ncm', true], AiChatAction.last.then { |a| [a.user_id, a.tool, a.ok] }
+    assert_equal 'concluida', run.reload.status
+    assert_equal [true, @admin.name], run.data[:approvals].first.values_at('aprovada', 'por')
+
+    # Sem pedir aprovação (Agentes › Configuração), executa direto.
+    WebMock.reset!
+    AiAgentConfig.for('completude').update!(require_approval: false)
+    stub_request(:post, OPENAI).to_return(reply(tool_calls: [call]), reply(content: 'Feito de novo.'))
+    data = ask('Grave de novo')
+    assert_includes data['html'], 'Feito de novo.'
   end
 
   test 'a IA consulta o pedido nas ferramentas (Honey, Tiny, Shopify) antes de responder' do

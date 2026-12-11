@@ -7,6 +7,7 @@ class Ai::StockToolsTest < ActiveSupport::TestCase
   def setup
     @user = User.create!(name: 'Admin Estoque', email: 'admin_estoque@example.com', password: 'password123')
     Rails.cache.clear
+    WebMock::RequestRegistry.instance.reset! # conta só as consultas ao Correios deste teste
     @tools = Ai::StockTools.new(@user)
     @env = %w[CORREIOS_ESTOQUE CORREIOS_CARTAO_POSTAGEM_2 TOKEN_LOG_PRODUCTION2 CORREIOS_CARTAO_POSTAGEM TOKEN_LOG_PRODUCTION].to_h { |k| [k, ENV[k]] }
     ENV['CORREIOS_ESTOQUE'] = 'https://apps.correios.com.br/efulfillment/v1/produtos/'

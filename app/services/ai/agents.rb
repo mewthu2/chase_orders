@@ -14,7 +14,9 @@ module Ai
         user.can?(screen, action)
       end
 
-      def chat_class = (chat || 'Ai::Chat').constantize
+      def chat? = chat != false
+      def chat_class = chat? ? (chat || 'Ai::Chat').constantize : nil
+      def config = AiAgentConfig.for(key)
     end
 
     COMPLETUDE = Agent.new(
@@ -53,7 +55,21 @@ module Ai
                     'Como faço uma transferência entre lojas?']
     ).freeze
 
-    ALL = [COMPLETUDE, ESTOQUE].freeze
+    # Atendimento do WhatsApp: decide a resposta de cada mensagem de cliente nas automações (Whatsapp::Agent).
+    # Não tem chat aqui; os comandos e instruções ficam em WhatsApp › Automações.
+    WHATSAPP = Agent.new(
+      key: 'whatsapp',
+      name: 'Agente de Atendimento - WhatsApp',
+      short: 'Atendimento WhatsApp',
+      description: 'Lê cada mensagem de cliente nas automações do WhatsApp, consulta pedido, rastreio e produto quando precisa e ' \
+                   'responde, finaliza ou deixa para a equipe, seguindo os comandos ensinados.',
+      icon: 'fab fa-whatsapp',
+      areas: %w[Atendimento Pedidos Rastreio Trocas],
+      screen: 'whatsapp_manage',
+      chat: false
+    ).freeze
+
+    ALL = [COMPLETUDE, ESTOQUE, WHATSAPP].freeze
 
     def self.visible_to(user) = ALL.select { |agent| agent.can?(user) }
     def self.find(key) = ALL.find { |agent| agent.key == key.to_s }

@@ -1,0 +1,89 @@
+<% content_for :title, 'Configuração dos agentes' %>
+<%= hc_page_header 'Configuração dos agentes', 'Tudo dos agentes de IA numa tela só: liga/desliga, modelo, tamanho das tarefas e aprovação. O que é de um agente só (regras, parâmetros, comandos) fica na tela dele.', icon: 'fas fa-gear' do %>
+  <%= link_to agents_path, class: 'btn btn-secondary' do %><i class="fas fa-arrow-left"></i>Agentes<% end %>
+<% end %>
+
+<% unless @configured %>
+  <div class="callout pg-banner is-warn"><i class="fas fa-triangle-exclamation"></i><div><strong>Chave da OpenAI não configurada.</strong> Nenhum agente funciona sem a variável <code>OPENAI_API_KEY</code> no servidor.</div></div>
+<% end %>
+
+<% own_page = { 'completude' => ['Regras, correções e WhatsApp do cliente', :ai_agent_path], 'estoque' => ['Parâmetros', :ai_stock_rules_path], 'whatsapp' => ['Comandos das automações', :whatsapp_automations_path] } %>
+<% explain = { 'completude' => 'Ligado = corrige sozinho os pedidos parados (NCM, CEP, nota, filas). O chat funciona sempre.',
+               'estoque' => 'Ligado = responde no chat. Só consulta: não altera nada.',
+               'whatsapp' => 'Ligado = lê e responde as mensagens de cliente nas automações ligadas.' } %>
+
+<%= form_with url: ai_settings_path, method: :patch, local: true, class: 'pg-blocks ai-agent' do %>
+  <nav class="pg-flow" aria-label="Como as tarefas funcionam">
+    <div class="pg-flow-h"><i class="fas fa-diagram-project"></i>Como uma tarefa anda<span>Todo agente roda num grafo de passos salvo no banco: se o servidor reiniciar, a tarefa continua de onde parou. Veja cada uma em <%= link_to 'Tarefas', ai_runs_path %>.</span></div>
+    <div class="pg-flow-steps">
+      <% [['fa-comments', 'Entende', 'Lê o pedido e os dados do Honey'], ['fa-route', 'Planeja', 'Pedido complexo vira um plano em passos'],
+          ['fa-magnifying-glass', 'Executa', 'Cada passo consulta as ferramentas'], ['fa-hand', 'Pede aprovação', 'Antes de alterar dados, se ligado'],
+          ['fa-clipboard-check', 'Revisa', 'Confere se deu conta do pedido'], ['fa-flag-checkered', 'Responde', 'Com arquivos anexados']].each_with_index do |(icon, title, text), i| %>
+        <div class="pg-flow-step" style="--i: <%= i %>"><span class="n"><i class="fas <%= icon %>"></i></span><span class="t"><b><%= i + 1 %>. <%= title %></b><small><%= text %></small></span></div>
+      <% end %>
+    </div>
+  </nav>
+
+  <% @agents.each_with_index do |agent, i| %>
+    <% config = @configs[agent.key] %>
+    <% on = agent.key == 'completude' ? @setting.enabled : config.enabled %>
+    <% runs = @runs.select { |(a, _), _| a == agent.key }.transform_keys(&:last) %>
+    <section class="panel pg-card ai-section" style="--i: <%= i %>">
+      <header class="ai-head">
+        <h3><span class="ai-bot<%= ' is-on' if on %>"><i class="<%= agent.icon %>"></i></span><%= agent.name %></h3>
+        <label class="ai-switch is-main">
+          <%= hidden_field_tag "agents[#{agent.key}][enabled]", '0', id: nil %>
+          <%= check_box_tag "agents[#{agent.key}][enabled]", '1', on, id: nil %><span class="ai-track"><span class="ai-knob"></span></span><b>Ligado</b>
+        </label>
+      </header>
+      <p class="pg-p"><%= explain[agent.key] %> Últimas 24h: <b><%= runs.values.sum %></b> tarefa(s)<% if runs['falhou'].to_i.positive? %>, <b><%= runs['falhou'] %></b> com falha<% end %><% if runs['aguardando_aprovacao'].to_i.positive? %>, <b><%= runs['aguardando_aprovacao'] %></b> esperando aprovação<% end %>.
+        <%= link_to 'Ver tarefas', ai_runs_path(agent: agent.key) %> · <%= link_to own_page[agent.key][0], send(own_page[agent.key][1]) %></p>
+      <div class="pg-fields ai-fields">
+        <div class="form-group pg-fg">
+          <label class="field-label">Modelo da OpenAI</label>
+          <div class="select-wrap"><%= select_tag "agents[#{agent.key}][model]", options_for_select(AiAgentConfig::MODELS, config.model), include_blank: "Padrão (#{config.default_model})", class: 'field-input' %></div>
+          <small class="ai-hint">Mais forte = responde melhor e custa mais. A chave da OpenAI é uma só para todos.</small>
+        </div>
+        <% if agent.chat? %>
+          <div class="form-group pg-fg">
+            <label class="field-label">Passos por tarefa (máximo)</label>
+            <%= number_field_tag "agents[#{agent.key}][max_steps]", config.max_steps, min: 1, max: 30, class: 'field-input' %>
+            <small class="ai-hint">Quantos passos um plano pode ter (contando os que a revisão acrescenta).</small>
+          </div>
+        <% end %>
+        <div class="form-group pg-fg">
+          <label class="field-label">Consultas por <%= agent.chat? ? 'passo' : 'mensagem' %> (máximo)</label>
+          <%= number_field_tag "agents[#{agent.key}][max_tool_rounds]", config.max_tool_rounds, min: 1, max: 30, class: 'field-input' %>
+          <small class="ai-hint">Quantas rodadas de consulta às ferramentas antes de responder.</small>
+        </div>
+      </div>
+      <% if agent.key == 'completude' %>
+        <label class="ai-corrector">
+          <span class="ai-ic"><i class="fas fa-hand"></i></span>
+          <span class="ai-txt"><b>Pedir aprovação antes de alterar dados</b><small>No chat, com superpoderes: corrigir endereço, emitir nota, criar pedido no Correios, gravar NCM... A tarefa pausa e aparece "Aprovar / Recusar" para quem pediu (ou um admin). Desligado, executa direto.</small></span>
+          <span class="ai-switch"><%= hidden_field_tag "agents[#{agent.key}][require_approval]", '0', id: nil %><%= check_box_tag "agents[#{agent.key}][require_approval]", '1', config.require_approval, id: nil %><span class="ai-track"><span class="ai-knob"></span></span></span>
+        </label>
+      <% end %>
+    </section>
+  <% end %>
+
+  <section class="panel pg-card ai-section">
+    <header class="ai-head"><h3><i class="fas fa-bell"></i>Quem recebe os avisos</h3></header>
+    <p class="pg-p">Quando um agente não consegue resolver um caso, avisa na hora no sino do topo. Sem ninguém marcado, avisa todos os administradores.</p>
+    <% chosen = Array(@setting.alert_user_ids).map(&:to_i) %>
+    <%= hidden_field_tag 'alert_user_ids[]', '', id: nil %>
+    <div class="ai-area-picks">
+      <% @users.each do |user| %>
+        <label class="ai-pick"><%= check_box_tag 'alert_user_ids[]', user.id, chosen.include?(user.id), id: nil %><span><%= user.name %><% if user.admin? %> <i class="fas fa-crown" data-tip="Administrador"></i><% end %></span></label>
+      <% end %>
+    </div>
+  </section>
+
+  <section class="panel pg-card ai-section">
+    <header class="ai-head"><h3><i class="fas fa-server"></i>Worker dos agentes</h3></header>
+    <p class="pg-p">Os agentes rodam num processo próprio no servidor (<code>agents</code>), separado das rotinas de pedido: uma tarefa longa nunca atrasa a criação no Correios, as notas ou o estoque.
+      <% if @queue %>Na fila agora: <b><%= @queue.values.sum { |q| q[:size] } %></b><% if (lat = @queue.values.map { |q| q[:latency] }.max).to_i > 60 %>, a mais antiga esperando há <b><%= lat %>s</b> (o worker pode estar desligado)<% end %>.<% end %></p>
+  </section>
+
+  <div class="ai-actions"><button type="submit" class="btn btn-primary"><i class="fas fa-floppy-disk"></i>Salvar configuração</button></div>
+<% end %>

@@ -1,0 +1,30 @@
+<%# Card do Agente de Atendimento do WhatsApp em Geral › Agentes: o que ele fez nas últimas 24h e atalhos. %>
+<% config = AiAgentConfig.for(agent) %>
+<% on = config.on? %>
+<% runs = AiRun.where(agent: agent.key).where('created_at > ?', 1.day.ago) %>
+<% decisions = runs.where(status: 'concluida').pluck(:state).map { |s| s.to_h.dig('decision', 'action') }.tally %>
+<% automations = Whatsapp::Automation.where(enabled: true).count rescue 0 %>
+<article class="panel pg-card ai-agent-card" style="--i: <%= i %>">
+  <div class="ai-agent-card-head">
+    <span class="ai-radar-dot<%= ' is-off' unless on %>"><span></span><i class="<%= agent.icon %>"></i></span>
+    <div class="ai-agent-card-name">
+      <b><%= agent.name %></b>
+      <small><%= agent.description %></small>
+    </div>
+    <%= hc_status(on ? 'Ligado' : (@configured ? 'Desligado' : 'Sem chave da OpenAI'), on ? 'green' : 'gray') %>
+  </div>
+
+  <div class="ai-agent-card-stats">
+    <%= link_to ai_runs_path(agent: agent.key), class: 'ai-stat' do %><b><%= runs.count %></b><span>mensagens analisadas em 24h</span><% end %>
+    <%= link_to ai_runs_path(agent: agent.key), class: 'ai-stat is-green' do %><b><%= decisions['reply'].to_i + decisions['finish'].to_i %></b><span>respondidas</span><% end %>
+    <%= link_to ai_runs_path(agent: agent.key), class: 'ai-stat is-yellow' do %><b><%= decisions['unsure'].to_i %></b><span>deixadas para a equipe</span><% end %>
+    <%= link_to ai_runs_path(agent: agent.key, st: 'falhou'), class: 'ai-stat is-purple' do %><b><%= runs.where(status: 'falhou').count %></b><span>falhas</span><% end %>
+  </div>
+
+  <div class="ai-agent-card-foot">
+    <span class="ai-areas"><% agent.areas.each do |a| %><span class="hc-chip"><%= a %></span><% end %></span>
+    <small><%= automations %> automação(ões) ligada(s) · modelo <%= config.effective_model %></small>
+    <%= link_to ai_runs_path(agent: agent.key), class: 'btn btn-export' do %><i class="fas fa-diagram-project"></i>Tarefas<% end %>
+    <%= link_to whatsapp_automations_path, class: 'btn btn-secondary' do %><i class="fas fa-robot"></i>Automações<% end %>
+  </div>
+</article>

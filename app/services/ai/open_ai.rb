@@ -7,18 +7,25 @@ module Ai
     ENDPOINT = 'https://api.openai.com/v1/chat/completions'.freeze
 
     def self.configured? = ENV['OPENAI_API_KEY'].present?
-    def self.model = AiAgentSetting.current.model.presence || ENV['AI_DOCTOR_MODEL'].presence || 'gpt-4.1'
+    # Modelo do Agente de Completude (rotinas de correção); cada agente escolhe o seu em Agentes › Configuração.
+    def self.model = AiAgentConfig.model_for('completude')
+
+    # Modelos de raciocínio (o1, o3, o4-mini...) não aceitam temperature.
+    def self.tuned(body, temperature)
+      body[:temperature] = temperature unless body[:model].to_s.match?(/\Ao\d/)
+      body
+    end
 
     # schema: JSON Schema estrito da resposta (todas as propriedades em required, additionalProperties false).
     # Devolve o Hash já parseado.
-    def self.json(system:, user:, schema:, name:, timeout: 90, temperature: 0)
+    def self.json(system:, user:, schema:, name:, timeout: 90, temperature: 0, model: nil)
       raise Failure, 'A chave da OpenAI (OPENAI_API_KEY) não está configurada no servidor.' unless configured?
 
-      body = {
-        model: model, temperature: temperature,
+      body = tuned({
+        model: model || self.model,
         messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
         response_format: { type: 'json_schema', json_schema: { name: name, strict: true, schema: schema } }
-      }
+      }, temperature)
       response = Faraday.new(request: { timeout: timeout, open_timeout: 10 }).post(ENDPOINT) do |req|
         req.headers['Authorization'] = "Bearer #{ENV.fetch('OPENAI_API_KEY')}"
         req.headers['Content-Type'] = 'application/json'
@@ -40,10 +47,10 @@ module Ai
     end
 
     # Conversa com ferramentas (function calling): devolve a mensagem da IA ({'content', 'tool_calls'}).
-    def self.chat(messages:, tools: nil, timeout: 60, temperature: 0.2)
+    def self.chat(messages:, tools: nil, timeout: 60, temperature: 0.2, model: nil)
       raise Failure, 'A chave da OpenAI (OPENAI_API_KEY) não está configurada no servidor.' unless configured?
 
-      body = { model: model, temperature: temperature, messages: messages }
+      body = tuned({ model: model || self.model, messages: messages }, temperature)
       body[:tools] = tools if tools.present?
       response = Faraday.new(request: { timeout: timeout, open_timeout: 10 }).post(ENDPOINT) do |req|
         req.headers['Authorization'] = "Bearer #{ENV.fetch('OPENAI_API_KEY')}"

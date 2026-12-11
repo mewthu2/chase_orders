@@ -26,5 +26,6 @@
     <small>Só consulta: não altera estoque. Visível só para admins.</small>
     <%= link_to ai_stock_agent_path, class: 'btn btn-export' do %><i class="fas fa-satellite-dish"></i>Em ação<% end %>
     <%= link_to ai_stock_rules_path, class: 'btn btn-secondary' do %><i class="fas fa-sliders"></i>Parâmetros<% end %>
+    <%= link_to ai_runs_path(agent: 'estoque'), class: 'btn btn-secondary' do %><i class="fas fa-diagram-project"></i>Tarefas<% end %>
   </div>
 </article>

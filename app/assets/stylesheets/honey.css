@@ -3271,3 +3271,32 @@ tr.is-row-link { cursor: pointer; }
 .hs-link i { color: var(--brand-300); }
 .hs-answer { border-left: 3px solid #3fb950; background: linear-gradient(110deg, rgba(63,185,80,.08), transparent 60%); animation: ai-rise .35s var(--ease-out); }
 @media (prefers-reduced-motion: reduce) { .hs-top-btn i, .hs-top-count, .hs-bulb, .hs-bulb i, .hs-form::after, .hs-item, .hs-answer { animation: none !important; } }
+
+/* ---- Tarefas dos agentes (motor de grafo): andamento, plano e aprovação ---- */
+.ai-chat-run { margin-top: 8px; width: 100%; }
+.ai-run-progress { display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.ai-run-goal { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; color: var(--text); }
+.ai-run-goal i { color: var(--purple); }
+.ai-run-goal small { color: var(--text-3); }
+.ai-run-plan { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.ai-run-plan li { display: flex; gap: 8px; align-items: baseline; color: var(--text-3); animation: ai-rise .35s var(--ease-out) both; }
+.ai-run-plan li i { width: 14px; font-size: 11px; text-align: center; }
+.ai-run-plan li.is-done { color: var(--text-2); }
+.ai-run-plan li.is-done i { color: var(--green); }
+.ai-run-plan li.is-now { color: var(--text); font-weight: 600; }
+.ai-run-plan li.is-now i { color: var(--blue); }
+.ai-run-now { display: inline-flex; gap: 6px; align-items: center; color: var(--text-3); }
+.ai-run-approval { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--yellow) 45%, transparent); background: color-mix(in srgb, var(--yellow) 12%, transparent);
+  animation: ai-pulse-soft 2.4s ease-in-out infinite; }
+.ai-run-approval > i { color: var(--yellow); font-size: 18px; }
+.ai-run-approval > div { display: flex; flex-direction: column; flex: 1 1 200px; }
+.ai-run-approval-btns { display: inline-flex; gap: 6px; }
+.ai-run-approval-btns form { display: inline; }
+.ai-run-link { font-size: 11.5px; color: var(--text-3); text-decoration: none; display: inline-flex; gap: 5px; align-items: center; }
+.ai-run-link:hover { color: var(--blue); }
+.ai-run-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ai-run-filters .hc-chip { text-decoration: none; }
+.ai-run-filters .hc-chip.is-active { background: var(--blue); color: #fff; border-color: var(--blue); }
+.ai-run-filters-sep { width: 1px; height: 18px; background: var(--border-2); margin: 0 4px; }
+@keyframes ai-pulse-soft { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--yellow) 18%, transparent); } }
