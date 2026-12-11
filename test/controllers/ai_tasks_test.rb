@@ -110,4 +110,27 @@ class AiTasksTest < ActionDispatch::IntegrationTest
     AiAgentConfig.for('whatsapp').update!(enabled: false)
     assert_no_enqueued_jobs(only: Whatsapp::AgentJob) { Whatsapp::AgentJob.schedule(@conversation, @message) }
   end
+
+  test 'tarefa do WhatsApp mostra a conversa com o cliente, a sugestão para validar e o campo para responder' do
+    extend WhatsappFactory
+    setup_whatsapp
+    @conversation.update!(agent_draft: 'Seu pedido sai amanhã!', agent_draft_for_id: @message.id)
+    run = AiRun.create!(agent: 'whatsapp', graph: 'Ai::Graphs::WhatsappGraph', status: 'concluida', subject: @conversation, input: 'Olá')
+
+    sign_in @agent
+    get ai_run_path(run)
+    if response.redirect? # atendente sem acesso ao agente: o admin vê
+      sign_in @admin
+      get ai_run_path(run)
+    end
+    assert_response :success
+    assert_select '#ai-run-wa .ai-wa-msg', text: /Olá/
+    assert_select '[data-wa-send-draft="Seu pedido sai amanhã!"]'
+    assert_select '#ai-run-wa form[data-wa-compose] textarea'
+    assert_select "#ai-run-wa[data-send-url='#{whatsapp_conversation_messages_path(@conversation, format: :json)}']"
+
+    other = AiRun.create!(agent: 'whatsapp', graph: 'Ai::Graphs::WhatsappGraph', status: 'concluida', subject: @a.automations.create!(name: 'T', enabled: false, mode: 'approve'), input: 'x')
+    get ai_run_path(other)
+    assert_select '#ai-run-wa', count: 0
+  end
 end

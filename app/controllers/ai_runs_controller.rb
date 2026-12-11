@@ -20,6 +20,7 @@ class AiRunsController < ApplicationController
 
   def show
     @steps = @run.steps.to_a
+    @conversation = whatsapp_conversation
     respond_to do |format|
       format.html
       format.json { render json: { status: @run.status, open: @run.open?, html: render_to_string(partial: 'ai_runs/progress', locals: { run: @run }, formats: [:html]) } }
@@ -47,6 +48,15 @@ class AiRunsController < ApplicationController
 
   def can_decide? = current_user.admin? || @run.user_id == current_user.id
   helper_method :can_decide?
+
+  # Tarefa do agente do WhatsApp: a conversa com o cliente aparece na tarefa (quem atende o número pode
+  # enviar a sugestão do agente, editar ou escrever uma mensagem).
+  def whatsapp_conversation
+    return unless @run.subject_type == 'Whatsapp::Conversation'
+    return unless current_user.can_access_screen?('whatsapp_attend')
+
+    Whatsapp::Conversation.visible_to(current_user).includes(:contact, :connection).find_by(id: @run.subject_id)
+  end
 
   def decide(approved)
     unless can_decide? && @run.decide!(approved, current_user)

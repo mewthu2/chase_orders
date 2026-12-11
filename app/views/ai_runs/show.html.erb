@@ -23,6 +23,8 @@
 
   <section class="panel pg-card ai-lane"><%= render 'ai_runs/progress', run: @run %></section>
 
+  <%= render 'ai_runs/whatsapp_conversation', conversation: @conversation if @conversation %>
+
   <% if Array(@run.data[:approvals]).any? %>
     <section class="panel pg-card ai-lane">
       <header class="ai-lane-head"><span class="ai-ic"><i class="fas fa-hand"></i></span><div><b>Aprovações</b></div></header>
@@ -59,7 +61,8 @@
 <% if @run.open? %>
   <script>
     (function () {
-      var timer = setInterval(function () { if (document.visibilityState === 'visible') window.location.reload(); }, 5000);
+      var timer = setInterval(function () { var draft = document.querySelector('#ai-run-wa textarea');
+        if (document.visibilityState === 'visible' && !(draft && draft.value.trim())) window.location.reload(); }, 5000);
       window.addEventListener('pagehide', function () { clearInterval(timer); });
     })();
   </script>
