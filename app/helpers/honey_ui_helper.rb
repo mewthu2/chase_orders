@@ -175,7 +175,7 @@ module HoneyUiHelper
     classes = [('title-cell' if main && type.nil?), ('num' if type == :num), ('due' if type == :dt), ('is-r' if %i[qty money].include?(type))].compact.join(' ')
     content_tag(:td, class: classes.presence, data: { label: label }) do
       content_tag(:span, class: 'td-val') do
-        capture(&block) + (sub.present? && sub != '—' ? content_tag(:span, sub, class: 'cell-sub') : ''.html_safe)
+        (capture(&block) || ''.html_safe) + (sub.present? && sub != '—' ? content_tag(:span, sub, class: 'cell-sub') : ''.html_safe)
       end
     end
   end
