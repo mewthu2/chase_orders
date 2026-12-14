@@ -77,4 +77,20 @@ class HoneySuggestionsControllerTest < ActionDispatch::IntegrationTest
     get honey_suggestion_path(s)
     assert_select '.hs-answer', text: /Vamos fazer/
   end
+
+  test 'the admin answer can carry prints, shown to whoever suggested' do
+    s = HoneySuggestion.create!(user: @user, notes: 'Aumentar o chat')
+    sign_in @admin
+
+    patch honey_suggestion_path(s), params: { honey_suggestion: { status: 'feita', response: 'Feito! Veja o print.', response_attachments: [png] } }
+
+    s.reload
+    assert_equal 'feita', s.status
+    assert s.response_attachments.attached?
+    assert_not s.attachments.attached?, 'o print da resposta não se mistura com os da sugestão'
+
+    sign_in @user
+    get honey_suggestion_path(s)
+    assert_select '.hs-answer .ticket-attachments img', 1
+  end
 end

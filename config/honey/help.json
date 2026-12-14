@@ -985,6 +985,34 @@
     "Ver o pedido no Honey"
    ]
   },
+  "log02-estoque": {
+   "title": "Estoque Log02",
+   "purpose": "Mostrar o saldo de cada produto no armazém do atacado (conta 2 do Correios): total, reservado e disponível, com a planilha .csv.",
+   "when": "Para conferir o estoque do atacado, montar um pedido B2B ou mandar a posição para alguém.",
+   "actions": [
+    "Atualizar agora",
+    "Baixar planilha (.csv)",
+    "Buscar SKU ou produto"
+   ],
+   "terms": [
+    [
+     "Total",
+     "Peças no armazém do Log02."
+    ],
+    [
+     "Reservado",
+     "Peças já separadas pelo Correios para pedidos."
+    ],
+    [
+     "Disponível",
+     "Total menos o reservado, como o Correios responde."
+    ],
+    [
+     "Retrato",
+     "O Correios responde um SKU por vez: o relatório mostra a última consulta de todos. Atualizar agora roda uma nova (alguns minutos)."
+    ]
+   ]
+  },
   "log02-reservas": {
    "title": "Reservas de Estoque (Log02)",
    "purpose": "Mostrar quanto de cada produto do atacado já está comprometido em pedidos na fila.",
@@ -1766,6 +1794,7 @@
   "rh-funcionarios": "rh recursos humanos funcionario colaborador ponto carga horaria horario jornada link camera foto espelho",
   "rh-ponto": "ponto marcacao batida foto registro rh entrada saida intervalo",
   "rh-alertas": "hora extra alerta jornada clt carga horaria rh descanso intervalo",
-  "rel-produtos-atacado": "relatorio produtos curva abc pareto outlet parado sem venda giro margem atacado oportunidade"
+  "rel-produtos-atacado": "relatorio produtos curva abc pareto outlet parado sem venda giro margem atacado oportunidade",
+  "log02-estoque": "estoque saldo armazem atacado log02 b2b csv planilha exportar relatorio"
  }
 }

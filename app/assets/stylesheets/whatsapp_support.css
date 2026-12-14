@@ -435,8 +435,10 @@
 #wa-inbox .wa-workspace {
   display: flex;
   position: relative;
-  height: calc(100dvh - 190px);
-  min-height: 560px;
+  /* --wa-top: onde o painel começa (medido pelo whatsapp_support.js): ele vai até o pé da janela. */
+  height: calc(100dvh - var(--wa-top, 190px) - 14px);
+  min-height: 520px;
+  transition: height 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
   overflow: hidden;
   background: var(--wa-side);
   border: 1px solid var(--wa-line);
@@ -2488,3 +2490,18 @@
   to { opacity: 1; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) { #wa-inbox .wa-author.wa-sender { animation: none; } }
+
+/* "Expandir o chat": some o cabeçalho da página e o chat sobe, com um deslize suave. */
+body.wa-tall .page-header {
+  display: none;
+}
+body.wa-tall #wa-inbox {
+  animation: waTallIn 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes waTallIn {
+  from { transform: translateY(14px); opacity: 0.6; }
+  to { transform: none; opacity: 1; }
+}
+#wa-inbox #wa-tall-toggle[aria-pressed="true"] {
+  color: var(--wa-accent, #00a884);
+}

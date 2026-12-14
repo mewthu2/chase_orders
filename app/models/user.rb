@@ -49,8 +49,10 @@ class User < ApplicationRecord
       name: 'Porto Alegre Bourbon',
       shopify_id: ENV.fetch('LOCATION_PORTO_ALEGRE_BOURBON')
     },
+    # A loja do Anália Franco fechou e a mesma location do Shopify virou o Brasília ParkShopping: a chave
+    # (e a variável LOCATION_SHOPPING_ANALIA_FRANCO) ficam, para não mexer em pedidos e permissões já gravados.
     'shopping_analia_franco' => {
-      name: 'Shopping Anália Franco',
+      name: 'Brasília ParkShopping',
       shopify_id: ENV.fetch('LOCATION_SHOPPING_ANALIA_FRANCO')
     },
     'iguatemi_campinas' => {

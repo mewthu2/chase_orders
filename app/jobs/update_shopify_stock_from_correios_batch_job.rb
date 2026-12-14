@@ -11,6 +11,7 @@ class UpdateShopifyStockFromCorreiosBatchJob < ActiveJob::Base
     @stats = {
       success: 0,
       failed: 0,
+      removed: 0,
       errors: [],
       omitted_errors: 0
     }
@@ -70,10 +71,10 @@ class UpdateShopifyStockFromCorreiosBatchJob < ActiveJob::Base
 
       puts "Estoque disponível nos Correios para #{product.sku}: #{available_stock}"
 
-      if update_shopify_inventory(product, available_stock)
-        @stats[:success] += 1
-      else
-        @stats[:failed] += 1
+      case update_shopify_inventory(product, available_stock)
+      when true then @stats[:success] += 1
+      when nil then @stats[:removed] += 1
+      else @stats[:failed] += 1
       end
     rescue JSON::ParserError => e
       error_msg = "Erro ao parsear resposta dos Correios para #{product.sku}: #{e.message}"
@@ -102,7 +103,18 @@ class UpdateShopifyStockFromCorreiosBatchJob < ActiveJob::Base
 
   def update_shopify_inventory(product, quantity)
     begin
-      update_inventory_quantity(product, quantity)
+      begin
+        update_inventory_quantity(product, quantity)
+      rescue StandardError => e
+        raise unless e.message.include?(MISSING_ITEM_ERROR)
+
+        # O item de estoque gravado no Honey não existe mais na Shopify: procura a variante pelo SKU.
+        case relink_or_drop(product)
+        when :relinked then update_inventory_quantity(product, quantity)
+        when :removed then return nil
+        else raise
+        end
+      end
 
       puts "Estoque atualizado com sucesso para #{product.sku}: #{quantity} unidades"
       true
@@ -163,6 +175,40 @@ class UpdateShopifyStockFromCorreiosBatchJob < ActiveJob::Base
     update_local_stock_record(product, quantity)
   end
 
+  MISSING_ITEM_ERROR = 'The specified inventory item could not be found'
+
+  # Produto apagado (ou recadastrado) na Shopify. Se o SKU ainda existe lá com outro item de estoque, o Honey
+  # passa a usar o novo e tenta de novo (:relinked). Se nenhuma variante tem o SKU, o produto sai das próximas
+  # sincronizações: o vínculo com a variante é limpo e a rodada registra "Não existe na Shopify" (:removed),
+  # em vez de repetir a mesma falha a cada hora. Na dúvida (consulta falhou), mantém tudo e conta como falha.
+  def relink_or_drop(product)
+    response = @shopify_client.query(
+      query: 'query($q: String!) { productVariants(first: 5, query: $q) { nodes { id sku inventoryItem { id } product { id } } } }',
+      variables: { q: "sku:\"#{product.sku.to_s.gsub('"', '')}\"" }
+    )
+    return :unknown if response.body['errors']
+
+    variant = Array(response.body.dig('data', 'productVariants', 'nodes')).find { |node| node['sku'].to_s.strip.casecmp?(product.sku.to_s.strip) }
+    if variant
+      new_item = variant.dig('inventoryItem', 'id').to_s.split('/').last
+      return :unknown if new_item.blank? || new_item == product.shopify_inventory_item_id.to_s
+
+      product.update_columns(shopify_inventory_item_id: new_item, shopify_variant_id: variant['id'].to_s.split('/').last,
+                             shopify_product_id: variant.dig('product', 'id').to_s.split('/').last, updated_at: Time.current)
+      puts "#{product.sku}: item de estoque trocado na Shopify, vínculo atualizado para #{new_item}."
+      :relinked
+    else
+      StockSyncFailure.record!(@attempt, product, 'removido',
+                               "Não existe mais na Shopify (nenhuma variante com este SKU; item de estoque #{product.shopify_inventory_item_id} apagado). Saiu das próximas sincronizações.")
+      product.update_columns(shopify_inventory_item_id: nil, shopify_variant_id: nil, updated_at: Time.current)
+      puts "#{product.sku}: não existe mais na Shopify; tirado das próximas sincronizações."
+      :removed
+    end
+  rescue StandardError => e
+    puts "#{product.sku}: não foi possível procurar o SKU na Shopify (#{e.message})."
+    :unknown
+  end
+
   def update_local_stock_record(product, quantity)
     product.update(stock_correios: quantity) if product.respond_to?(:stock_correios)
   end
@@ -179,6 +225,7 @@ class UpdateShopifyStockFromCorreiosBatchJob < ActiveJob::Base
 
       payload['success'] = payload['success'].to_i + @stats[:success].to_i
       payload['failed'] = payload['failed'].to_i + @stats[:failed].to_i
+      payload['removed'] = payload['removed'].to_i + @stats[:removed].to_i
       payload['processed_batches'] = payload['processed_batches'].to_i + 1
       payload['completed_batch_indexes'] << @batch_index
 
@@ -193,10 +240,11 @@ class UpdateShopifyStockFromCorreiosBatchJob < ActiveJob::Base
       payload['omitted_errors'] = payload['omitted_errors'].to_i + @stats[:omitted_errors].to_i
 
       if payload['processed_batches'].to_i >= payload['total_batches'].to_i
+        removed_text = payload['removed'].to_i.positive? ? " #{payload['removed']} não existem mais na Shopify e saíram das próximas rodadas." : ''
         final_message = if payload['failed'].to_i.positive?
-                          "Sincronização concluída com erros: #{payload['success']}/#{payload['total']} produtos atualizados. #{payload['failed']} falharam."
+                          "Sincronização concluída com erros: #{payload['success']}/#{payload['total']} produtos atualizados. #{payload['failed']} falharam.#{removed_text}"
                         else
-                          "Sincronização concluída! #{payload['success']}/#{payload['total']} produtos atualizados com sucesso."
+                          "Sincronização concluída! #{payload['success']}/#{payload['total']} produtos atualizados com sucesso.#{removed_text}"
                         end
 
         @attempt.update!(

@@ -39,6 +39,7 @@
             <% if @suggestion.responded_at %><span class="ticket-msg__time">em <%= l(@suggestion.responded_at, format: '%d/%m/%Y %H:%M') %></span><% end %>
           </div>
           <div class="ticket-msg__body"><%= simple_format(@suggestion.response) %></div>
+          <%= render 'tickets/attachments', attachments: @suggestion.response_attachments %>
         </div>
       <% elsif !current_user.admin? %>
         <div class="ticket-deadline"><i class="fas fa-hourglass-half me-2"></i>Os administradores ainda não responderam.</div>
@@ -58,6 +59,8 @@
               <%= form.select :status, HoneySuggestion::STATUSES.map { |k, v| [v[:label], k] }, {}, id: 'hsStatus', class: 'field-input mb-3' %>
               <label class="field-label" for="hsResponse">Resposta para <%= @suggestion.user.name %></label>
               <%= form.text_area :response, id: 'hsResponse', class: 'field-input', rows: 4, placeholder: 'Conte o que vai ser feito, quando, ou por que não' %>
+              <label class="field-label mt-3" for="hsResponseFiles">Prints da resposta <small class="text-muted-custom">(opcional: mostre como ficou)</small></label>
+              <%= render 'tickets/attachments_field', form: form, field_id: 'hsResponseFiles', attribute: :response_attachments %>
               <div class="form-actions"><%= form.submit 'Salvar resposta', class: 'btn-submit' %></div>
             <% end %>
           </div>
@@ -72,7 +75,7 @@
           <dt>Quem sugeriu</dt><dd><%= @suggestion.user.name %></dd>
           <dt>Enviada em</dt><dd><%= l(@suggestion.created_at, format: '%d/%m/%Y %H:%M') %></dd>
           <dt>Situação</dt><dd><%= @suggestion.status_label %></dd>
-          <dt>Prints</dt><dd><%= @suggestion.attachments.size %></dd>
+          <dt>Prints</dt><dd><%= @suggestion.attachments.size %><%= " + #{@suggestion.response_attachments.size} na resposta" if @suggestion.response_attachments.attached? %></dd>
         </dl>
       </div>
     </aside>

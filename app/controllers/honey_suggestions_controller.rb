@@ -22,7 +22,8 @@ class HoneySuggestionsController < ApplicationController
 
   def update
     if @suggestion.respond!(by: current_user, response: params.dig(:honey_suggestion, :response),
-                            status: params.dig(:honey_suggestion, :status))
+                            status: params.dig(:honey_suggestion, :status),
+                            files: params.dig(:honey_suggestion, :response_attachments))
       redirect_to honey_suggestion_path(@suggestion), notice: 'Resposta salva.'
     else
       render :show, status: :unprocessable_entity

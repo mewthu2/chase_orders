@@ -64,6 +64,22 @@ class InternalTransferShipmentsController < ApplicationController
     redirect_to internal_transfer_path(@transfer), alert: e.message
   end
 
+  # DANFE da nota de transferência autorizada, para a mercadoria viajar com ela: libera para quem gerencia a
+  # loja de origem ou a de destino, sem precisar da tela de Notas Fiscais.
+  def danfe
+    authorize_origin_or_destination!
+    return if performed?
+
+    note = @shipment.fiscal_notes.select(&:autorizada?).max_by { |n| [n.created_at, n.id] }
+    unless note&.xml_available?
+      redirect_to internal_transfer_path(@transfer), alert: 'Esta remessa ainda não tem nota autorizada.'
+      return
+    end
+
+    pdf = Nfe::Danfe.new(note.xml.download, cancelled: note.cancelada?)
+    send_data pdf.render, filename: pdf.filename, type: 'application/pdf', disposition: 'inline'
+  end
+
   private
 
   # A nota de transferência sai antes da mercadoria: só marca como enviada com a nota autorizada (ou sem
@@ -115,6 +131,13 @@ class InternalTransferShipmentsController < ApplicationController
     return if current_user.admin? || current_user.can_access_location?(@transfer.destination_location.slug)
 
     redirect_to internal_transfer_path(@transfer), alert: 'Você não tem acesso à loja de destino desta transferência.'
+  end
+
+  def authorize_origin_or_destination!
+    return if current_user.admin? || current_user.can_access_location?(@shipment.origin_location.slug) ||
+              current_user.can_access_location?(@transfer.destination_location.slug)
+
+    redirect_to internal_transfer_path(@transfer), alert: 'Você não tem acesso às lojas desta remessa.'
   end
 
   # Cancelar: quem gerencia a origem (ou admin) sempre pode; quem pediu também pode, mas só
