@@ -244,4 +244,26 @@ class InternalTransferShipmentsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/não pode ser reservada/, flash[:alert])
     assert shipment.reload.aberto?
   end
+
+  test 'the DANFE of the transfer note opens for the origin and destination managers, not for other stores' do
+    shipment = build_transfer(status: :enviado)
+    company = create_nfe_company
+    note = FiscalNote.new(company: company, internal_transfer_shipment: shipment, status: :autorizada, number: 1, series: 1)
+    note.save!(validate: false)
+    note.xml.attach(io: StringIO.new('<nfeProc/>'), filename: 'nota.xml', content_type: 'application/xml')
+    fake = Struct.new(:render, :filename).new('%PDF-fake', 'danfe.pdf')
+
+    Nfe::Danfe.stub(:new, ->(*, **) { fake }) do
+      [gerente('lagoa_seca'), gerente('bh_shopping', name: 'Gerente BH')].each do |user|
+        sign_in user
+        get danfe_internal_transfer_shipment_path(shipment.internal_transfer, shipment)
+        assert_response :success
+        assert_equal 'application/pdf', response.media_type
+      end
+
+      sign_in gerente('rj', name: 'Gerente RJ')
+      get danfe_internal_transfer_shipment_path(shipment.internal_transfer, shipment)
+      assert_redirected_to internal_transfer_path(shipment.internal_transfer)
+    end
+  end
 end

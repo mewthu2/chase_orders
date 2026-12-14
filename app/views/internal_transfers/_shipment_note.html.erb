@@ -14,10 +14,12 @@
     <div class="callout is-ok transfer-note"><i class="fas fa-file-invoice"></i><div>
       <strong>NF-e de transferência nº <%= note.number %> autorizada<%= ' (homologação, sem valor fiscal)' if note.homologacao? %>.</strong>
       <%= route %> <%= number_to_currency(note.total_value) %>.
-      <% if note.xml_available? && screen_can?(:fiscal_notes, :export) %>
+      <% if note.xml_available? %>
         <span class="transfer-note__links">
-          <%= link_to danfe_fiscal_note_path(note), target: '_blank', rel: 'noopener' do %><i class="fas fa-file-pdf"></i>DANFE<% end %>
-          <%= link_to xml_fiscal_note_path(note) do %><i class="fas fa-file-code"></i>XML<% end %>
+          <%= link_to danfe_internal_transfer_shipment_path(shipment.internal_transfer, shipment), target: '_blank', rel: 'noopener', data: { turbo: false } do %><i class="fas fa-file-pdf"></i>DANFE<% end %>
+          <% if screen_can?(:fiscal_notes, :export) %>
+            <%= link_to xml_fiscal_note_path(note) do %><i class="fas fa-file-code"></i>XML<% end %>
+          <% end %>
         </span>
       <% end %>
     </div></div>

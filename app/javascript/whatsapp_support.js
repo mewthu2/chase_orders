@@ -1293,6 +1293,41 @@
       localStorage.setItem("honey:wa-theme", theme);
     } catch (_) {}
   };
+  // Altura do chat: o painel vai até o pé da janela, qualquer que seja o monitor (antes era um número fixo
+  // e passava da tela). "Expandir" esconde o cabeçalho da página e dá esse espaço às mensagens; a escolha
+  // fica guardada neste navegador.
+  const workspace = inbox.querySelector(".wa-workspace");
+  const fitHeight = () => {
+    if (!workspace) return;
+    const top = workspace.getBoundingClientRect().top + window.scrollY;
+    inbox.style.setProperty("--wa-top", `${Math.round(top)}px`);
+  };
+  const applyTall = (on) => {
+    document.body.classList.toggle("wa-tall", on);
+    const b = $("wa-tall-toggle");
+    b.title = on ? "Voltar ao tamanho normal" : "Expandir o chat";
+    b.setAttribute("aria-label", b.title);
+    b.setAttribute("aria-pressed", String(on));
+    b.firstElementChild.className = on ? "fas fa-compress" : "fas fa-expand";
+    requestAnimationFrame(() => {
+      fitHeight();
+      if (on) window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  };
+  try {
+    applyTall(localStorage.getItem("honey:wa-tall") === "1");
+  } catch (_) {
+    applyTall(false);
+  }
+  $("wa-tall-toggle").onclick = () => {
+    const on = !document.body.classList.contains("wa-tall");
+    applyTall(on);
+    try {
+      localStorage.setItem("honey:wa-tall", on ? "1" : "0");
+    } catch (_) {}
+  };
+  window.addEventListener("resize", fitHeight);
+  fitHeight();
   // A caixa de texto cresce com a mensagem, até 6 linhas.
   function grow() {
     const t = $("wa-text");

@@ -104,6 +104,8 @@ module Navigation
           sub('Consultas e ajustes'),
           link('log02-sem-estoque', 'Produtos Sem Estoque', 'fas fa-box-open', 'O que falta no armazém do atacado e os pedidos presos.',
                path: ->(v) { v.order_correios_stock_errors_b2b_dashboard_index_path }, perm: 'dashboard_correios_b2b', active: page('dashboard', 'order_correios_stock_errors_b2b')),
+          link('log02-estoque', 'Estoque Log02', 'fas fa-warehouse', 'Saldo de cada produto no armazém do atacado, com a planilha .csv.',
+               path: ->(v) { v.reports_log02_stocks_path }, perm: 'dashboard_correios_b2b', active: ctrl('reports/log02_stocks')),
           link('log02-reservas', 'Reservas de Estoque', 'fas fa-lock', 'Quanto de cada produto já está comprometido em pedidos.',
                path: ->(v) { v.b2b_stock_reservations_path }, perm: 'stock_reservations_b2b', active: page('stock_reservations', 'b2b')),
           link('log02-tentativas', 'Tentativas', 'fas fa-list-check', 'Histórico de cada tentativa, com o erro e o "Reprocessar".',

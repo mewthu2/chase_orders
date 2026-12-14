@@ -2158,10 +2158,14 @@ body.honey .transfer-note__links { display: inline-flex; gap: 12px; margin-left:
 body.honey .transfer-note__links a { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; text-decoration: none; }
 body.honey .transfer-note__links a:hover { text-decoration: underline; }
 body.honey .transfer-note__route { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 4px 0 6px; }
-body.honey .transfer-note__route > span { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.55); }
+body.honey .transfer-note__route > span { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, currentColor 14%, transparent); border: 1px solid color-mix(in srgb, currentColor 22%, transparent); }
 body.honey .transfer-note__route small { text-transform: uppercase; letter-spacing: .06em; font-size: 10px; font-weight: 700; opacity: .7; }
 body.honey .transfer-note__route > i { animation: transferRouteNudge 1.4s ease-in-out infinite; }
 @keyframes transferRouteNudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(4px); } }
+/* O que a remessa está esperando (para quem não tem o botão da etapa): ícone pulsando, como "em andamento". */
+body.honey .transfer-waiting { margin: 0; animation: fadeUp .35s ease both; }
+body.honey .transfer-waiting > i { animation: transferWaitPulse 1.8s ease-in-out infinite; }
+@keyframes transferWaitPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .55; transform: scale(.88); } }
 
 /* ---------- Natureza de operação: exceções do ICMS ---------- */
 .icms-exc-list { display: grid; gap: 14px; }

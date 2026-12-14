@@ -1,6 +1,6 @@
-<%# locals: (form:, field_id:) %>
+<%# locals: (form:, field_id:, attribute: :attachments) %>
 <div class="ticket-dropzone" id="<%= field_id %>-zone">
-  <%= form.file_field :attachments, multiple: true, id: field_id, class: "ticket-dropzone__input",
+  <%= form.file_field attribute, multiple: true, id: field_id, class: "ticket-dropzone__input",
                       accept: HasTicketAttachments::ALLOWED_CONTENT_TYPES.join(',') %>
   <label for="<%= field_id %>" class="ticket-dropzone__label">
     <i class="fas fa-paperclip me-2"></i>Arraste prints aqui, clique para escolher ou cole com <kbd>Ctrl</kbd>+<kbd>V</kbd>

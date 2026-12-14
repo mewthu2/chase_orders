@@ -116,6 +116,10 @@ class InternalTransfersController < ApplicationController
       redirect_to internal_transfer_path(@transfer), alert: 'Esta transferência já está em andamento e não pode ser excluída.'
       return
     end
+    unless @transfer.editable_by?(current_user)
+      redirect_to internal_transfer_path(@transfer), alert: 'Só quem pediu a transferência (loja de destino) ou um admin pode excluí-la.'
+      return
+    end
 
     @transfer.destroy
     redirect_to internal_transfers_path, notice: 'Transferência excluída.'
@@ -230,9 +234,12 @@ class InternalTransfersController < ApplicationController
   end
 
   def require_editable
-    return if @transfer.editable?
+    unless @transfer.editable?
+      return redirect_to internal_transfer_path(@transfer), alert: 'Esta transferência não pode mais ser editada: alguma remessa já saiu do estado aberto.'
+    end
+    return if @transfer.editable_by?(current_user)
 
-    redirect_to internal_transfer_path(@transfer), alert: 'Esta transferência não pode mais ser editada: alguma remessa já saiu do estado aberto.'
+    redirect_to internal_transfer_path(@transfer), alert: 'Só quem pediu a transferência (loja de destino) ou um admin pode editá-la. Aqui você reserva e envia as peças da sua loja.'
   end
 
   def header_params

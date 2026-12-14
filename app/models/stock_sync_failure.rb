@@ -1,7 +1,9 @@
 # Produto que não foi atualizado numa sincronização de estoque (Attempt kinds: :sync_correios_stock).
 # stage: 'correios' (consulta do saldo falhou) ou 'shopify' (gravação no Shopify falhou).
 class StockSyncFailure < ApplicationRecord
-  STAGES = { 'correios' => 'Consulta no Correios', 'shopify' => 'Gravação no Shopify', 'lote' => 'Lote inteiro' }.freeze
+  # 'removido' não é bem falha: o produto não existe mais na Shopify e saiu das próximas sincronizações.
+  STAGES = { 'correios' => 'Consulta no Correios', 'shopify' => 'Gravação no Shopify', 'lote' => 'Lote inteiro',
+             'removido' => 'Não existe na Shopify' }.freeze
 
   belongs_to :attempt
   belongs_to :product, optional: true

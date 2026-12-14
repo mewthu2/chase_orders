@@ -302,7 +302,7 @@ class ShopifyIntegrationService
       {
         access_token: ENV.fetch('LAGOA_SECA_TOKEN_APP'),
         location_id: ENV.fetch('LOCATION_SHOPPING_ANALIA_FRANCO'),
-        location_name: 'Shopping Anália Franco'
+        location_name: 'Brasília ParkShopping'
       }
     end
   end

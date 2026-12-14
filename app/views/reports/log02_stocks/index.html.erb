@@ -1,0 +1,66 @@
+<% content_for :title, 'Estoque Log02' %>
+<% stage_map = { 'com_saldo' => ['Com saldo', 'green', 'Tem peças no armazém do atacado.'],
+                 'zerado' => ['Zerado', 'gray', 'O Correios respondeu 0 para este SKU.'],
+                 'erro' => ['Não consultado', 'red', 'A consulta deste SKU falhou na última atualização; tente Atualizar agora.'] } %>
+<% table = HoneyTable.new(params, rows: @rows, unit: 'produtos', unit1: 'produto', page_size: 25, sort: { k: :total, dir: -1 },
+     cols: [
+       { k: :sku, label: 'SKU', t: :mono, main: true, copy: true, sub: :nome, sort: true },
+       { k: :nome, label: 'Produto', hide: true },
+       { k: :total, label: 'Total', t: :qty, unit: 'un', sort: true },
+       { k: :reservado, label: 'Reservado', t: :qty, unit: 'un', sort: true },
+       { k: :disponivel, label: 'Disponível', t: :qty, unit: 'un', sort: true },
+       { k: :st, label: 'Situação', t: :status, map: stage_map },
+       { k: :consulta, label: 'Consultado', t: :dt, sort: true },
+       { k: :erro, label: 'Erro da consulta', hide: true }
+     ],
+     filters: [
+       { id: :q, type: :search, label: 'Buscar', ph: 'SKU ou nome do produto', cols: %i[sku nome], tip: 'Procura pelo código ou pelo nome do produto.' },
+       { id: :st, type: :select, label: 'Situação', col: :st, all: 'Todas', options: stage_map.map { |k, v| [k, v[0]] } }
+     ],
+     kpis: [
+       { label: 'Com saldo', icon: 'fas fa-boxes-stacked', tone: 'green', help: 'Produtos com peças no Log02.', col: :st, vals: ['com_saldo'] },
+       { label: 'Peças no armazém', icon: 'fas fa-cubes', tone: 'blue', help: 'Soma do total de todos os produtos.', count: @rows.sum { |r| r[:total].to_i } },
+       { label: 'Disponíveis', icon: 'fas fa-circle-check', tone: 'purple', help: 'Total menos o já reservado pelo Correios.', count: @rows.sum { |r| r[:disponivel].to_i } },
+       { label: 'Zerados', icon: 'fas fa-box-open', tone: 'gray', help: 'Cadastrados, mas sem peça no Log02.', col: :st, vals: ['zerado'] }
+     ]) %>
+
+<%= hc_page_header 'Estoque Log02', 'Saldo de cada produto no armazém do atacado (conta 2 do Correios), com a planilha para exportar.', icon: 'fas fa-warehouse' do %>
+  <% if @rows.any? && screen_can?(:dashboard_correios_b2b, :export) %>
+    <%= link_to reports_log02_stocks_path(format: :csv), class: 'btn btn-export', data: { turbo: false } do %><i class="fas fa-file-csv"></i>Exportar .csv<% end %>
+  <% end %>
+<% end %>
+
+<div class="pg-blocks">
+  <div class="panel pg-card pg-run<%= ' is-running' if @running %>">
+    <div class="pg-run-l"><span class="pg-pulse"><i></i></span><div>
+      <h3><%= @running ? 'Consultando o Correios…' : 'Retrato do estoque do Log02' %></h3>
+      <p><% if @running %>
+        <%= number_with_delimiter(@running.done, delimiter: '.') %> de <%= number_with_delimiter(@running.total, delimiter: '.') %> SKUs consultados (<%= @running.progress %>%). A tela se atualiza sozinha.
+      <% else %>
+        O Correios responde o saldo de um SKU por vez: o Honey consulta todos e guarda aqui. Use Atualizar agora para tirar um retrato novo.
+      <% end %></p>
+    </div></div>
+    <div class="pg-run-m">
+      <span><small>Última atualização</small><b><%= @last&.finished_at ? l(@last.finished_at.in_time_zone, format: '%d/%m %H:%M') : '—' %></b></span>
+      <span><small>SKUs</small><b><%= number_with_delimiter(@rows.size, delimiter: '.') %></b></span>
+      <% if @last&.failed.to_i.positive? %><span><small>Sem resposta</small><b><%= @last.failed %></b></span><% end %>
+    </div>
+    <div class="pg-run-r">
+      <% if screen_can?(:dashboard_correios_b2b, :execute) %>
+        <%= button_to reports_refresh_log02_stocks_path, method: :post, class: 'btn btn-primary', disabled: @running.present?, form: { style: 'display: inline' } do %>
+          <% if @running %><span class="spinner"></span>Atualizando…<% else %><i class="fas fa-bolt"></i>Atualizar agora<% end %>
+        <% end %>
+      <% else %>
+        <span class="pg-ro" data-tip="O seu perfil não tem a ação Executar. Peça ao administrador."><i class="fas fa-lock"></i>Só consulta</span>
+      <% end %>
+    </div>
+  </div>
+  <%= hc_pg_kpis(table) %>
+  <%= hc_pg_table(table, title: 'Estoque por produto', icon: 'fas fa-warehouse', meta: 'Um produto por linha, do maior saldo para o menor.',
+        empty: { title: 'Ainda não há retrato do estoque', text: 'Clique em Atualizar agora: o Honey consulta no Correios o saldo de cada produto do Log02.' },
+        detail: { title: ->(r) { "Estoque de #{r[:sku]}" }, note: 'Total é o que está no armazém; Reservado, o que o Correios já separou para pedidos; Disponível, a diferença.' }) %>
+</div>
+
+<% if @running %>
+  <script>setTimeout(function () { location.reload(); }, 8000);</script>
+<% end %>

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_120000) do
   create_table "active_storage_attachments", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -911,6 +911,34 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_120000) do
     t.index ["kpi_ratio"], name: "index_locations_on_kpi_ratio"
     t.index ["shopify_location_id"], name: "index_locations_on_shopify_location_id", unique: true
     t.index ["slug"], name: "index_locations_on_slug", unique: true
+  end
+
+  create_table "log02_stock_items", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.string "sku", null: false
+    t.bigint "product_id"
+    t.integer "total"
+    t.integer "reserved"
+    t.integer "available"
+    t.string "error"
+    t.datetime "checked_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["product_id"], name: "index_log02_stock_items_on_product_id"
+    t.index ["sku"], name: "index_log02_stock_items_on_sku", unique: true
+  end
+
+  create_table "log02_stock_refreshes", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.bigint "user_id"
+    t.string "status", default: "running", null: false
+    t.integer "total", default: 0, null: false
+    t.integer "done", default: 0, null: false
+    t.integer "failed", default: 0, null: false
+    t.datetime "started_at"
+    t.datetime "finished_at"
+    t.string "error", limit: 500
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id"], name: "index_log02_stock_refreshes_on_user_id"
   end
 
   create_table "logs", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|

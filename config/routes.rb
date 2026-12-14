@@ -247,6 +247,8 @@ Rails.application.routes.draw do
   namespace :reports, path: 'relatorios' do
     get 'vendas-atacado', to: 'wholesale_sales#index', as: :wholesale_sales
     get 'produtos-atacado', to: 'wholesale_products#index', as: :wholesale_products
+    get 'estoque-log02', to: 'log02_stocks#index', as: :log02_stocks
+    post 'estoque-log02/atualizar', to: 'log02_stocks#refresh', as: :refresh_log02_stocks
   end
 
   # Ordem e colunas visíveis de cada tabela, por usuário (botão Colunas das listas).
@@ -283,6 +285,7 @@ Rails.application.routes.draw do
         post :ship
         post :receive
         post :cancel
+        get :danfe
       end
       # Aba "Nota fiscal" da edição: NF-e de transferência da remessa, em homologação ou produção.
       resources :fiscal_notes, controller: 'internal_transfer_fiscal_notes', only: [:create, :destroy] do

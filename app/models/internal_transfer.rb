@@ -125,6 +125,19 @@ class InternalTransfer < ApplicationRecord
     editable?
   end
 
+  # Editar é de quem pediu: o solicitante, quem gerencia a loja de destino ou um admin. A gerente da loja
+  # de origem só reserva e envia; antes, ela caía na edição e o "Salvar alterações" trocava o destino
+  # para a loja dela e devolvia a transferência para a aprovação.
+  def editable_by?(user)
+    editable? && (user.admin? || requested_by_id == user.id || user.can_access_location?(destination_location.slug))
+  end
+
+  # Entrada pela lista: a edição só enquanto a aprovação está pendente e para quem pode editar. Depois de
+  # aprovada, todo mundo cai na tela da transferência, onde ficam Reservar, Emitir nota e enviar e Recebido.
+  def opens_in_edit_for?(user)
+    approval_pendente? && editable_by?(user)
+  end
+
   # Aprova: libera as remessas para serem reservadas na origem.
   def approve!(user)
     with_lock do
@@ -171,7 +184,9 @@ class InternalTransfer < ApplicationRecord
   end
 
   def must_have_items
-    errors.add(:base, 'A transferência precisa ter pelo menos um item') if shipments.flat_map(&:items).reject(&:marked_for_destruction?).empty?
+    # Itens de remessa que vai ser apagada não contam: era assim que uma edição sem linhas salvava a transferência vazia.
+    live = shipments.reject(&:marked_for_destruction?).flat_map(&:items).reject(&:marked_for_destruction?)
+    errors.add(:base, 'A transferência precisa ter pelo menos um item') if live.empty?
   end
 
   # Repassa os erros dos itens/remessas em vez do genérico "Shipments não é válido".

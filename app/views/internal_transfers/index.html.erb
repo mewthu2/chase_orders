@@ -79,9 +79,11 @@
               <% @transfers.each_with_index do |transfer, i| %>
                 <% status = transfer.overall_status %>
                 <% at, error = transfer.stage %>
-                <%# Enquanto dá para editar, a edição (que também mostra a aprovação) é a única entrada. %>
-                <% editable = transfer.editable? && screen_can?(:internal_transfers, :edit) %>
-                <% entry = editable ? edit_internal_transfer_path(transfer) : internal_transfer_path(transfer) %>
+                <%# Aguardando aprovação, quem pediu entra na edição (que também mostra a aprovação). Depois de aprovada,
+                    a linha abre a transferência, com Reservar / Emitir nota e enviar / Recebido; Editar fica no lápis. %>
+                <% can_edit = screen_can?(:internal_transfers, :edit) %>
+                <% editable = can_edit && transfer.editable_by?(current_user) %>
+                <% entry = can_edit && transfer.opens_in_edit_for?(current_user) ? edit_internal_transfer_path(transfer) : internal_transfer_path(transfer) %>
                 <tr style="--i: <%= i %>" data-controller="row-link" data-row-link-url-value="<%= entry %>" data-action="click->row-link#open">
                   <%= hc_td 'Pedido', type: :num, sub: @requester_names[transfer.requested_by_id] do %><%= link_to hc_num(transfer.id), entry, class: 'text-main t' %><% end %>
                   <%= hc_td 'Destino' do %><%= hc_location(transfer.destination_location.name, key: transfer.destination_location.slug) %><% end %>
@@ -98,7 +100,7 @@
                                         confirm: "Aprovar a transferência ##{transfer.id}? Aprovar não mexe no estoque: as peças só saem da loja de origem quando ela reservar os itens." %>
                       <%= hc_row_action 'fas fa-circle-xmark', 'Reprovar', "#{entry}#aprovacao", danger: true %>
                     <% end %>
-                    <% unless editable || error %>
+                    <% unless (entry != internal_transfer_path(transfer)) || error %>
                       <% if at == 2 || at == 3 %>
                         <%= hc_row_action(at == 2 ? 'fas fa-lock' : 'fas fa-truck-fast', at == 2 ? 'Reservar itens' : 'Marcar como enviada', entry) %>
                       <% elsif at == 4 %>
@@ -106,9 +108,9 @@
                       <% end %>
                     <% end %>
                     <% if editable %>
-                      <%= hc_row_action 'fas fa-pencil', 'Editar', entry %>
+                      <%= hc_row_action 'fas fa-pencil', 'Editar', edit_internal_transfer_path(transfer) %>
                     <% end %>
-                    <% if transfer.deletable? && screen_can?(:internal_transfers, :destroy) %>
+                    <% if transfer.deletable? && transfer.editable_by?(current_user) && screen_can?(:internal_transfers, :destroy) %>
                       <%= hc_row_action 'fas fa-trash', 'Excluir transferência', internal_transfer_path(transfer), danger: true, method: :delete,
                                         confirm: "Excluir a transferência ##{transfer.id}? Nenhuma peça foi reservada, então o estoque não muda." %>
                     <% end %>

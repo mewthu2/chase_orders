@@ -543,4 +543,78 @@ class InternalTransfersControllerTest < ActionDispatch::IntegrationTest
     assert_select 'tbody tr', count: 1
     assert_select 'tbody a.text-main', text: "##{receivable.id}"
   end
+
+  # Melhorias #2 e #6: a gerente da loja de origem não cai mais na edição ("Salvar alterações").
+  def gerente_bh
+    user = User.create!(name: 'Gerente BH', email: 'gerente_bh_it@example.com', password: 'password123', allowed_locations: ['bh_shopping'])
+    user.profiles << manager_profile
+    user
+  end
+
+  test 'after approval the list opens the transfer (with Reservar) for the origin manager, never the edit form' do
+    transfer = build_transfer(requester: gerente_lagoa)
+    sign_in gerente_bh
+
+    get internal_transfers_path
+
+    assert_select "tr[data-row-link-url-value='#{internal_transfer_path(transfer)}']"
+    assert_select "a[href='#{edit_internal_transfer_path(transfer)}']", count: 0
+    assert_select "a[data-tip='Excluir transferência']", count: 0
+    get internal_transfer_path(transfer)
+    assert_select 'button', text: /Reservar/
+    assert_select "a[href='#{edit_internal_transfer_path(transfer)}']", count: 0
+  end
+
+  test 'while waiting for approval the requester still opens the edit form from the list' do
+    requester = gerente_lagoa
+    transfer = build_transfer(requester: requester)
+    transfer.update!(approval_status: :pendente)
+    sign_in requester
+
+    get internal_transfers_path
+
+    assert_select "tr[data-row-link-url-value='#{edit_internal_transfer_path(transfer)}']"
+  end
+
+  test 'the origin manager cannot edit, save or delete a transfer someone else asked for' do
+    transfer = build_transfer(requester: gerente_lagoa)
+    sign_in gerente_bh
+
+    get edit_internal_transfer_path(transfer)
+    assert_redirected_to internal_transfer_path(transfer)
+    assert_match(/Só quem pediu/, flash[:alert])
+
+    patch internal_transfer_path(transfer), params: { internal_transfer: { destination_location_id: @bh.id, notes: 'x',
+                                                                          items: { '0' => { product_id: @a.id, location_id: @lagoa.id, quantity: 1 } } } }
+    transfer.reload
+    assert_equal @lagoa, transfer.destination_location
+    assert transfer.approval_aprovada?
+
+    assert_no_difference -> { InternalTransfer.count } do
+      delete internal_transfer_path(transfer)
+    end
+  end
+
+  test 'saving the edit with no item rows does not leave the transfer without shipments' do
+    transfer = build_transfer
+
+    patch internal_transfer_path(transfer), params: { internal_transfer: { destination_location_id: @lagoa.id, notes: 'sem linhas', items: {} } }
+
+    assert_response :unprocessable_entity
+    assert_equal 1, transfer.reload.shipments.count
+  end
+
+  test 'the destination manager sees what the shipment is waiting for' do
+    requester = gerente_lagoa
+    transfer = build_transfer(requester: requester)
+    shipment = transfer.shipments.first
+    shipment.items.each { |item| item.update!(status: :reserved) }
+    shipment.update!(status: :reservado)
+    sign_in requester
+
+    get internal_transfer_path(transfer)
+
+    assert_select '.transfer-waiting', text: /Aguardando BH Shopping emitir a nota de transferência e enviar/
+    assert_select "form[action='#{ship_internal_transfer_shipment_path(transfer, shipment)}']", count: 0
+  end
 end

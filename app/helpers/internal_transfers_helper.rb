@@ -45,6 +45,27 @@ module InternalTransfersHelper
     current_user.admin? || current_user.can_access_location?(transfer.destination_location.slug)
   end
 
+  # O que a remessa está esperando, para quem não tem o botão daquela etapa (a loja de destino enquanto a
+  # origem reserva e envia, a origem enquanto o destino recebe). Quem tem o botão não precisa do aviso.
+  def shipment_waiting_text(shipment)
+    transfer = shipment.internal_transfer
+    origin = shipment.origin_location.name
+    destination = transfer.destination_location.name
+    return if transfer.approval_reprovada? || shipment.cancelado? || shipment.recebido?
+
+    if transfer.approval_pendente?
+      { icon: 'fa-hourglass-half', text: safe_join(['Aguardando aprovação. Depois dela, ', tag.strong(origin), ' reserva as peças, emite a nota e envia.']) }
+    elsif shipment.reservable? && !can_manage_origin?(shipment)
+      { icon: 'fa-lock', text: safe_join(['Aprovada. Aguardando ', tag.strong(origin), ' reservar as peças. Depois ela emite a nota de transferência e envia; a nota e o rastreio aparecem aqui.']) }
+    elsif shipment.sendable? && !can_manage_origin?(shipment)
+      { icon: 'fa-file-invoice', text: safe_join(['Peças reservadas. Aguardando ', tag.strong(origin), ' emitir a nota de transferência e enviar. A nota (com o DANFE) e o código de rastreio aparecem aqui assim que ela enviar.']) }
+    elsif shipment.enviado? && !can_manage_destination?(transfer)
+      { icon: 'fa-truck-fast', text: safe_join(['Enviada. Aguardando ', tag.strong(destination), ' confirmar o recebimento.']) }
+    elsif shipment.enviado?
+      { icon: 'fa-truck-fast', text: safe_join(['A caminho. Quando as peças chegarem, clique em ', tag.strong('Recebido'), ' para creditar o estoque de ', tag.strong(destination), '.']) }
+    end
+  end
+
   # Cancelar: quem gerencia a origem (ou admin) sempre pode; quem pediu só enquanto está aberta.
   def can_cancel_shipment?(shipment)
     can_manage_origin?(shipment) || (shipment.aberto? && shipment.internal_transfer.requested_by_id == current_user.id)
