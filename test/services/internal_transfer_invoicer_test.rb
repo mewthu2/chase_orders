@@ -57,6 +57,17 @@ class InternalTransferInvoicerTest < ActiveSupport::TestCase
     assert_equal '106.50', doc.at_xpath('//n:total/n:vNFTot', NS).text
   end
 
+  # "Emitir nota e enviar" gera e transmite dentro do with_lock da remessa: o XML tem de estar no storage
+  # já ali (antes subia só no commit e o transmissor caía em NoSuchKey, 500).
+  test 'the signed XML can be read inside the shipment lock, before the commit' do
+    shipment = build_shipment
+    read_xml = ->(note, **) { note.xml.download.then { |xml| assert_includes xml, '<NFe' }; authorize.call(note) }
+
+    note = shipment.with_lock { Nfe::Transmitter.stub(:call, read_xml) { InternalTransferInvoicer.call(shipment) } }
+
+    assert note.autorizada?
+  end
+
   test 'the ICMS exception for the destination state overrides the rate, CFOP and notes' do
     nature = @origin_company.operation_natures.transfer.first
     nature.update!(icms_situation: '00', icms_rate: 18, notes: 'Remessa em transferência.', cfop: '?152',
