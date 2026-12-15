@@ -9,8 +9,8 @@ class Ai::QueueDoctorTest < ActiveSupport::TestCase
   def setup
     WebMock.reset_executed_requests!
     begin
-      keys = $redis.keys('ai_queue_check:*')
-      $redis.del(*keys) if keys.any?
+      keys = $redis.keys('ai_queue_check:*') + $redis.keys('ai_queue_wait:*') + [Ai::QueueDoctor::RADAR_KEY]
+      $redis.del(*keys)
     rescue StandardError
       nil
     end
@@ -40,6 +40,24 @@ class Ai::QueueDoctorTest < ActiveSupport::TestCase
     tries.times do |i|
       Attempt.create!(kinds: kind, status: :error, tiny_order_id:, order_correios_id:, field => text, created_at: (60 - i).minutes.ago)
     end
+  end
+
+  # Redis em memória (o dos testes não roda): para os casos que dependem do que a rotina guardou.
+  class FakeRedis
+    def initialize = @data = {}
+    def get(key) = @data[key]
+    def set(key, value, **) = (@data[key] = value.to_s) && 'OK'
+    def exists?(key) = @data.key?(key)
+    def del(*keys) = keys.flatten.count { |k| @data.delete(k) }
+    def keys(pattern) = @data.keys.select { |k| File.fnmatch(pattern, k) }
+  end
+
+  def with_fake_redis
+    real = $redis
+    $redis = FakeRedis.new
+    yield
+  ensure
+    $redis = real
   end
 
   def openai_answers(answer)
@@ -221,13 +239,19 @@ class Ai::QueueDoctorTest < ActiveSupport::TestCase
   end
 
   test 'pedido cancelado no Tiny sai do radar e o caso aberto vira superado' do
+    with_fake_redis { cancelled_in_tiny_leaves_radar }
+  end
+
+  def cancelled_in_tiny_leaves_radar
     stopped(:create_correios_order, 'Produto(s) informado(s) não existe(m) no estoque: TAI-1435-P')
     fix = AiFix.create!(kind: 'fila', status: 'sem_alteracao', subject: 'Criação no Correios (site) · pedido Tiny 921075805', summary: 'x')
 
+    # A rotina confere no Tiny; a tela (radar) só lê o que ela conferiu.
     with_tiny({ situacao: 'Cancelado', numero_ecommerce: '76887' }) do
-      assert_empty Ai::Radar.new.queue_cases
+      assert_empty Ai::QueueDoctor.new.stuck(skip_tried: false)
     end
     assert_equal 'superado', fix.reload.status
+    Tiny::Orders.stub(:obtain_order, ->(*) { raise 'a tela não chama o Tiny' }) { assert_empty Ai::Radar.new.queue_cases }
   end
 
   test 'nota de outra nota vinculada ao pedido já autorizada no Tiny: não precisa de alguém' do
@@ -255,5 +279,69 @@ class Ai::QueueDoctorTest < ActiveSupport::TestCase
         assert_equal 1, doctor.stuck(skip_tried: false).size
       end
     end
+  end
+  test 'fila inteira caindo por conexão vira um aviso só, sem caso por pedido nem IA' do
+    admin!
+    3.times { |i| failing(:create_correios_order, 'Connection reset by peer - SSL_read', tiny_order_id: 921_100_000 + i, order_correios_id: nil) }
+
+    assert_difference(-> { AiFix.count }, 1) { Ai::QueueDoctor.run_pending }
+    fix = AiFix.last
+    assert_equal 'falhou', fix.status
+    assert_equal Ai::QueueDoctor.outage_subject('create_correios_order'), fix.subject
+    assert_match(/fila inteira/, fix.summary)
+    assert_not_requested :post, OPENAI
+
+    # Rodada seguinte: o aviso aberto não se repete.
+    assert_no_difference(-> { AiFix.count }) { Ai::QueueDoctor.run_pending }
+
+    # A fila voltou a passar: o aviso vira "Resolvido depois".
+    Attempt.create!(kinds: :create_correios_order, status: :success, tiny_order_id: 921_100_009, created_at: 1.minute.ago)
+    Ai::QueueDoctor.run_pending
+    assert_equal 'superado', fix.reload.status
+  end
+
+  test 'erro de conexão num pedido só, com os outros passando: aguarda a rotina, não chama a IA' do
+    failing(:create_correios_order, 'Connection reset by peer - SSL_read', order_correios_id: nil)
+    Attempt.create!(kinds: :create_correios_order, status: :success, tiny_order_id: 921_100_009, created_at: 5.minutes.ago)
+
+    run_with_tiny { assert_no_difference(-> { AiFix.count }) { Ai::QueueDoctor.run_pending } }
+    assert_not_requested :post, OPENAI
+  end
+
+  test 'a IA recebe o CEP conferido: CEP único da cidade é válido; CEP inexistente vem com os CEPs da rua' do
+    doctor = Ai::QueueDoctor.new
+    check = doctor.send(:cep_check, ADDRESS)
+    assert_equal true, check[:existe]
+    assert_equal true, check[:cep_unico_da_cidade]
+    assert_equal true, check[:mesma_cidade_do_pedido]
+    assert_nil check[:ceps_da_rua]
+
+    stub_request(:get, 'https://viacep.com.br/ws/35500999/json/').to_return(status: 200, body: { erro: true }.to_json)
+    stub_request(:get, %r{viacep\.com\.br/ws/MG/Divin}).to_return(status: 200, body: [{ cep: '35500-123', logradouro: 'Rua das Flores', bairro: 'Centro' }].to_json)
+    check = doctor.send(:cep_check, ADDRESS.merge(cep: '35500999'))
+    assert_equal false, check[:existe]
+    assert_equal '35500-123', check[:ceps_da_rua].first['cep']
+  end
+  test 'radar: lista das filas vem do retrato, sem chamar o Tiny na tela' do
+    with_fake_redis { radar_snapshot }
+  end
+
+  def radar_snapshot
+    failing(:create_correios_order, 'Erro qualquer do Correios', tries: 4, order_correios_id: nil)
+    Attempt.where(tiny_order_id: 921_043_578).update_all(created_at: 5.hours.ago) # parou há horas: conferiria o Tiny
+
+    cases = Tiny::Orders.stub(:obtain_order, ->(*) { raise 'a tela não pode chamar o Tiny' }) { Ai::QueueDoctor.radar_cases }
+    assert_equal [921_043_578], cases.map(&:tiny_order_id)
+    assert $redis.exists?(Ai::QueueDoctor::RADAR_KEY)
+    Attempt.delete_all # a segunda leitura vem do retrato, não do banco
+    again = Tiny::Orders.stub(:obtain_order, ->(*) { raise 'a tela não pode chamar o Tiny' }) { Ai::QueueDoctor.radar_cases }
+    assert_equal cases.map(&:subject), again.map(&:subject)
+    assert_kind_of Time, again.first.since
+  end
+
+  test 'GPT-5/6 e o-series não recebem temperature; gpt-4.1 recebe' do
+    assert_nil Ai::OpenAi.tuned({ model: 'gpt-6.3-astra' }, 0)[:temperature]
+    assert_nil Ai::OpenAi.tuned({ model: 'o4-mini' }, 0)[:temperature]
+    assert_equal 0, Ai::OpenAi.tuned({ model: 'gpt-4.1' }, 0)[:temperature]
   end
 end

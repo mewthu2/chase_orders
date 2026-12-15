@@ -29,6 +29,14 @@ module Ai
     # Erros que outro corretor do agente já trata.
     OTHERS = [AddressFixer::CEP_ERROR, /NCM do SKU/].freeze
     ADDRESS_ERROR = /\b(bairro|n[uú]mero)\b.*(não presente|não foi preenchido|inválid)/i
+    # Falha de conexão (o outro lado derrubou ou não respondeu): nunca é dado do pedido.
+    CONNECTION_ERROR = /connection reset|ECONNRESET|ECONNREFUSED|SSL_read|SSL_connect|Net::(Read|Open)Timeout|execution expired|
+                        end of file reached|EOFError|Timeout::Error|Failed to open TCP|getaddrinfo|\b50[234]\b/ix
+    # Queda da fila inteira: nenhum sucesso nesse tempo e vários pedidos diferentes com erro de conexão.
+    OUTAGE_WINDOW = 2.hours
+    OUTAGE_MIN_ORDERS = 3
+    # Erro de conexão num pedido só (os outros passam): a rotina tenta de novo; depois disso vai para a IA.
+    CONNECTION_PATIENCE = 20
 
     LOOKBACK = 3.days
     MIN_TRIES = 3          # erro passageiro some sozinho nas rodadas seguintes
@@ -37,6 +45,7 @@ module Ai
     HISTORY = 30.days
     # Chave do pedido na fila, igual a order_key (order_correios_id, senão tiny_order_id, senão b2b_order_id).
     KEY_SQL = 'COALESCE(attempts.order_correios_id, attempts.tiny_order_id, attempts.b2b_order_id)'.freeze
+    KEY_SQL_ARGS = Arel.sql(KEY_SQL)
     COLUMNS = %i[id kinds status error message order_correios_id tiny_order_id b2b_order_id id_nota_fiscal created_at].freeze
 
     Case = Struct.new(:kind, :key, :tiny_order_id, :b2b_order_id, :text, :tries, :since, keyword_init: true) do
@@ -62,11 +71,44 @@ module Ai
 
       doctor = new
       doctor.resolve_passed!
+      down = doctor.outages!
       doctor.stuck.each do |c|
+        next if down.include?(c.kind) && c.text.match?(CONNECTION_ERROR) # já avisado uma vez, pela fila inteira
+
         doctor.handle(c)
       rescue StandardError => e
         Rails.logger.warn("[Ai::QueueDoctor] #{c.subject}: #{e.class} #{e.message}")
       end
+      refresh_radar!
+    end
+
+    # O que o radar mostra (Agente em ação e Agentes): os casos parados, sem chamar Tiny/Shopify na hora da tela
+    # (a conferência "resolvido por outro caminho" só usa o que a rotina já conferiu). Fica num retrato no Redis,
+    # renovado a cada rodada da rotina; sem retrato, calcula e guarda.
+    RADAR_KEY = 'ai_queue_radar'.freeze
+    RADAR_TTL = 15.minutes # a rotina (FixAddressDataJob, a cada ~10 min) renova antes de vencer
+
+    def self.radar_cases
+      cached = begin
+        $redis.get(RADAR_KEY)
+      rescue StandardError
+        nil
+      end
+      return JSON.parse(cached).map { |h| Case.new(**h.symbolize_keys.merge(since: Time.zone.parse(h['since']))) } if cached
+
+      refresh_radar!
+    rescue JSON::ParserError, ArgumentError
+      refresh_radar!
+    end
+
+    def self.refresh_radar!
+      cases = new.stuck(skip_tried: false, live: false)
+      begin
+        $redis.set(RADAR_KEY, cases.map { |c| c.to_h.merge(since: c.since.iso8601) }.to_json, ex: RADAR_TTL.to_i)
+      rescue StandardError
+        nil
+      end
+      cases
     end
 
     # Caso em que a IA mandou aguardar a rotina: não volta para ela antes de RETRY_AFTER (chave no Redis).
@@ -82,6 +124,10 @@ module Ai
       false
     end
 
+    def self.connection_error?(text) = text.to_s.match?(CONNECTION_ERROR)
+
+    def self.outage_subject(kind) = "#{QUEUES.dig(kind, 0)} · fila inteira fora do ar"
+
     def self.normalize(text) = text.to_s.gsub(/\d{4,}/, 'N').squish.first(140)
     # Os Correios mandam espaços "não quebráveis" (U+00A0) nessa mensagem: compara com os espaços normalizados.
     def self.waiting?(text)
@@ -91,7 +137,8 @@ module Ai
 
     # Pedidos cujo último passo na fila é erro, sem sucesso depois, com algumas tentativas e um tempo parado.
     # skip_tried: false traz também os casos que a IA já analisou (para o radar).
-    def stuck(now = Time.current, skip_tried: true)
+    # live: false não chama Tiny/Shopify (só usa a conferência já guardada): é o modo da tela.
+    def stuck(now = Time.current, skip_tried: true, live: true)
       tried = AiFix.where(kind: 'fila').where('created_at > ?', RETRY_AFTER.ago).pluck(:subject).to_set
       QUEUES.keys.flat_map do |kind|
         # A fila do XML acumula dezenas de milhares de tentativas em poucos dias (a espera dos Correios repete a
@@ -126,7 +173,7 @@ module Ai
           c = Case.new(kind:, key:, tiny_order_id: list.filter_map(&:tiny_order_id).last, b2b_order_id: list.filter_map(&:b2b_order_id).last,
                        text:, tries: streak.size, since: streak.last.created_at)
           next if c.tiny_order_id.nil? && c.b2b_order_id.nil?
-          next if resolved_elsewhere!(c, last, now)
+          next if resolved_elsewhere!(c, last, now, live:)
           next if skip_tried && (tried.include?(c.subject) || self.class.waiting_on_routine?(c.subject))
 
           c
@@ -149,8 +196,44 @@ module Ai
       end
     end
 
+    # Filas em que nada passa há OUTAGE_WINDOW e vários pedidos caem em erro de conexão: é o serviço do outro lado
+    # (Correios/Tiny) que está fora do ar, não os pedidos. Um aviso só por fila (com quantos pedidos e o erro), em
+    # vez de um "Não corrigiu" por pedido; quando a fila volta a passar o aviso vira "Resolvido depois".
+    def outages!(now = Time.current)
+      QUEUES.keys.select do |kind|
+        recent = Attempt.where(kinds: kind).where('created_at > ?', now - OUTAGE_WINDOW)
+        subject = self.class.outage_subject(kind)
+        if recent.where(status: :success).exists?
+          AiFix.supersede!(kind: 'fila', subject:)
+          next false
+        end
+
+        failed = recent.where(status: %w[error fail]).pluck(KEY_SQL_ARGS, :message, :error)
+                       .select { |_, message, error| self.class.connection_error?(message.presence || error) }
+        orders = failed.map(&:first).compact.uniq
+        next false if orders.size < OUTAGE_MIN_ORDERS
+
+        unless AiFix.where(kind: 'fila', subject:, status: AiFix::OPEN_STATUSES).exists?
+          sample = failed.last.then { |_, message, error| (message.presence || error).to_s.truncate(140) }
+          since = Attempt.where(kinds: kind, status: :success).maximum(:created_at)
+          AiFix.log!(kind: 'fila', status: 'falhou', subject:, source: 'ia',
+                     summary: "#{QUEUES.dig(kind, 0)}: a fila inteira está falhando por conexão (#{orders.size} pedidos nas últimas " \
+                              "#{(OUTAGE_WINDOW / 1.hour).to_i}h, nenhum passou#{since ? "; o último passou em #{I18n.l(since, format: '%d/%m %H:%M')}" : ''}). " \
+                              "Erro: #{sample}. Não é dado dos pedidos: é o serviço do outro lado fora do ar ou recusando a conexão. " \
+                              'A rotina continua tentando; se durar, confira o endereço do serviço na configuração.',
+                     payload: { fila: kind, erro: sample, pedidos: orders.first(50) })
+        end
+        true
+      end
+    rescue StandardError => e
+      Rails.logger.warn("[Ai::QueueDoctor] verificação de queda: #{e.class} #{e.message}")
+      []
+    end
+
     def handle(c)
       return address!(c) if c.text.match?(ADDRESS_ERROR) && c.tiny_order_id && c.token
+      # Erro de conexão num pedido só: a rotina tenta de novo sozinha. Não pede para alguém mexer no pedido.
+      return self.class.wait_on_routine!(c.subject) if self.class.connection_error?(c.text) && c.tries <= CONNECTION_PATIENCE
 
       decide!(c)
     end
@@ -178,10 +261,10 @@ module Ai
     CHECK_TTL = 1.hour
     OPEN = 'aberto'.freeze
 
-    def resolved_elsewhere!(c, last, now)
+    def resolved_elsewhere!(c, last, now, live: true)
       return false unless c.tiny_order_id && c.token && last.created_at < now - STOPPED_AFTER
 
-      reason = cached_check(c) { resolution(c, last) }
+      reason = live ? cached_check(c) { resolution(c, last) } : cached_check(c) { nil }
       return false if reason.blank? || reason == OPEN
 
       Rails.logger.info("[Ai::QueueDoctor] #{c.subject}: resolvido fora da fila (#{reason})")
@@ -382,8 +465,46 @@ module Ai
       correction = c.tiny_order_id && AddressCorrection.for(c.tiny_order_id)
       { fila: c.label, pedido: c.ref, erro: c.text, tentativas_com_erro: c.tries, parado_desde: c.since.iso8601,
         endereco_no_tiny: address, correcao_de_endereco_no_honey: correction&.attributes&.slice('cep', 'endereco', 'numero', 'complemento', 'bairro', 'cidade', 'uf')&.compact_blank,
+        erro_de_conexao: self.class.connection_error?(c.text), conferencia_do_cep: cep_check(address&.merge(correction&.attributes&.slice('cep', 'endereco', 'cidade', 'uf')&.compact_blank&.symbolize_keys || {})),
         historico_deste_erro: history(c) }
     end
+
+    # O CEP do pedido conferido no ViaCEP (que segue a base dos Correios), para a IA não adivinhar. Quando o CEP não
+    # existe ou é de outra cidade, vão junto os CEPs da rua na cidade do pedido (busca por endereço do ViaCEP).
+    def cep_check(address)
+      return nil unless address
+
+      cep = address[:cep].to_s.gsub(/\D/, '')
+      return { cep: address[:cep], existe: false, motivo: 'não tem 8 números' }.merge(candidates(address)) if cep.size != 8
+
+      via = viacep("#{cep}/json/")
+      return { cep:, existe: nil, motivo: 'ViaCEP não respondeu' } if via.nil?
+      return { cep:, existe: false }.merge(candidates(address)) if via['erro'].present?
+
+      same_city = plain(via['localidade']) == plain(address[:cidade]) && plain(via['uf']) == plain(address[:uf])
+      result = { cep:, existe: true, cidade: via['localidade'], uf: via['uf'], logradouro: via['logradouro'].presence, bairro: via['bairro'].presence,
+                 cep_unico_da_cidade: via['logradouro'].blank?, mesma_cidade_do_pedido: same_city }
+      same_city ? result : result.merge(candidates(address))
+    end
+
+    def candidates(address)
+      street = address[:endereco].to_s.sub(/\s*,.*\z/, '').sub(/\s+\d+\s*\z/, '').sub(AddressDataFixer::STREET_TYPES, '').strip
+      uf = address[:uf].to_s.upcase
+      city = address[:cidade].to_s
+      return {} if street.size < 3 || uf.size != 2 || city.size < 3
+
+      rows = Array(viacep("#{ERB::Util.url_encode(uf)}/#{ERB::Util.url_encode(city)}/#{ERB::Util.url_encode(street)}/json/"))
+      { ceps_da_rua: rows.select { |r| r.is_a?(Hash) && r['cep'].present? }.map { |r| r.slice('cep', 'logradouro', 'complemento', 'bairro') }.first(15) }
+    end
+
+    def viacep(path)
+      response = HTTParty.get("https://viacep.com.br/ws/#{path}", timeout: 8, headers: { 'Accept' => 'application/json' })
+      response.success? ? JSON.parse(response.body) : nil
+    rescue StandardError
+      nil
+    end
+
+    def plain(text) = I18n.transliterate(text.to_s).downcase.squish
 
     def log!(c, status, summary, changes: nil, record: nil, reasoning: nil, confidence: nil, payload: nil)
       AiFix.log!(kind: 'fila', status:, subject: c.subject, source: 'ia', record:, summary:, field_changes: changes,
@@ -397,6 +518,12 @@ module Ai
         Diagnostique a causa e escolha UMA ação. Siga as regras; elas valem mais do que seu conhecimento geral. As regras
         "Aprendido com a equipe" mostram como a equipe resolveu casos parecidos: faça igual quando o caso for o mesmo.
         Use historico_deste_erro: se muitos pedidos com o mesmo erro passaram depois sem ninguém mexer, é passageiro.
+        Erro de conexão (erro_de_conexao true: "Connection reset", ECONNRESET, SSL_read, timeout) é o serviço do outro
+        lado caindo, NUNCA dado do pedido: não culpe CEP, endereço ou nota por ele.
+        CEP: só diga que um CEP não existe ou está errado se conferencia_do_cep mostrar isso (existe false ou
+        mesma_cidade_do_pedido false). Cidade pequena com CEP único (cep_unico_da_cidade true) é válida. Quando o CEP
+        estiver errado, procure o certo em conferencia_do_cep.ceps_da_rua (mesma rua e, se der, mesmo bairro/faixa de
+        número) e use completar_endereco com campo cep; sem candidato seguro, diga na diagnosis quais CEPs achou.
 
         #{Knowledge.for(:fila, :endereco)}
 
