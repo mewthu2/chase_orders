@@ -48,9 +48,10 @@ module Ai
 
     # Pedidos do site recusados pelo Correios por CEP inexistente e ainda não criados.
     def address_cases
-      latest = Attempt.where(kinds: AddressFixer::KIND).where('created_at >= ?', LOOKBACK.ago).where.not(tiny_order_id: nil)
-                      .order(:id).group_by(&:tiny_order_id).values.map(&:last)
-                      .select { |a| a.status == 'error' && a.message.to_s.match?(AddressFixer::CEP_ERROR) }
+      # O banco acha a última tentativa de cada pedido; só as com erro vêm inteiras.
+      last_ids = Attempt.where(kinds: AddressFixer::KIND).where('created_at >= ?', LOOKBACK.ago).where.not(tiny_order_id: nil)
+                        .group(:tiny_order_id).maximum(:id).values
+      latest = Attempt.where(id: last_ids, status: :error).to_a.select { |a| a.message.to_s.match?(AddressFixer::CEP_ERROR) }
       return [] if latest.empty?
 
       ids = latest.map(&:tiny_order_id)
@@ -103,7 +104,7 @@ module Ai
     # Pedidos parados nas filas (criação no Correios, emissão da nota, envio do XML), site e B2B, sem contar a
     # espera normal dos Correios ("indisponível para faturamento ou já faturado").
     def queue_cases
-      stuck = QueueDoctor.new.stuck(skip_tried: false)
+      stuck = QueueDoctor.radar_cases
       fixes = AiFix.where(kind: 'fila', subject: stuck.map(&:subject)).order(:id).index_by(&:subject)
       orders = B2bOrder.where(id: stuck.map(&:b2b_order_id).compact).index_by(&:id)
       stuck.map do |c|

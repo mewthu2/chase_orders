@@ -3,7 +3,7 @@
 class AiAgentsController < ApplicationController
   guard_screen :agent_completude
 
-  MODELS = [['gpt-4.1 (recomendado)', 'gpt-4.1'], ['gpt-4.1-mini (mais barato)', 'gpt-4.1-mini'], ['gpt-4o', 'gpt-4o'], ['o4-mini (raciocina mais)', 'o4-mini']].freeze
+  MODELS = AiAgentConfig::MODELS
 
   def show
     @setting = AiAgentSetting.current

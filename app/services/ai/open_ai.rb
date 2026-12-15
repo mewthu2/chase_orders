@@ -10,15 +10,15 @@ module Ai
     # Modelo do Agente de Completude (rotinas de correção); cada agente escolhe o seu em Agentes › Configuração.
     def self.model = AiAgentConfig.model_for('completude')
 
-    # Modelos de raciocínio (o1, o3, o4-mini...) não aceitam temperature.
+    # Modelos de raciocínio (o1, o3, o4-mini, gpt-5, gpt-6...) só aceitam a temperature padrão.
     def self.tuned(body, temperature)
-      body[:temperature] = temperature unless body[:model].to_s.match?(/\Ao\d/)
+      body[:temperature] = temperature unless body[:model].to_s.match?(/\A(o\d|gpt-[5-9])/)
       body
     end
 
     # schema: JSON Schema estrito da resposta (todas as propriedades em required, additionalProperties false).
     # Devolve o Hash já parseado.
-    def self.json(system:, user:, schema:, name:, timeout: 90, temperature: 0, model: nil)
+    def self.json(system:, user:, schema:, name:, timeout: 120, temperature: 0, model: nil)
       raise Failure, 'A chave da OpenAI (OPENAI_API_KEY) não está configurada no servidor.' unless configured?
 
       body = tuned({
@@ -47,7 +47,7 @@ module Ai
     end
 
     # Conversa com ferramentas (function calling): devolve a mensagem da IA ({'content', 'tool_calls'}).
-    def self.chat(messages:, tools: nil, timeout: 60, temperature: 0.2, model: nil)
+    def self.chat(messages:, tools: nil, timeout: 120, temperature: 0.2, model: nil)
       raise Failure, 'A chave da OpenAI (OPENAI_API_KEY) não está configurada no servidor.' unless configured?
 
       body = tuned({ model: model || self.model, messages: messages }, temperature)

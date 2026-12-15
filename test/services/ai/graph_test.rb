@@ -72,9 +72,9 @@ class AiGraphTest < ActiveSupport::TestCase
   end
 
   test 'configuração: valores por agente, modelo padrão e o liga/desliga do Completude é o das correções' do
-    assert_equal [12, 'gpt-4.1'], AiAgentConfig.for('estoque').then { |c| [c.max_tool_rounds, c.effective_model] }
+    assert_equal [12, 'gpt-6.3-astra'], AiAgentConfig.for('estoque').then { |c| [c.max_tool_rounds, c.effective_model] }
     assert_not AiAgentConfig.for('completude').require_approval
-    assert_equal [3, 'gpt-4.1-mini'], AiAgentConfig.for('whatsapp').then { |c| [c.max_tool_rounds, c.effective_model] }
+    assert_equal [3, 'gpt-6.2-sol'], AiAgentConfig.for('whatsapp').then { |c| [c.max_tool_rounds, c.effective_model] }
     AiAgentConfig.for('estoque').update!(model: 'gpt-4o')
     assert_equal 'gpt-4o', AiAgentConfig.model_for('estoque')
     assert_not AiAgentConfig.new(agent: 'x', max_steps: 0).valid?

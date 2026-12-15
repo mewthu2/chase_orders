@@ -2,10 +2,11 @@
 # Agentes › Configuração. O liga/desliga do Agente de Completude continua em AiAgentSetting (é o das correções
 # automáticas) e esta classe só repassa.
 class AiAgentConfig < ApplicationRecord
-  MODELS = [['gpt-4.1 (recomendado)', 'gpt-4.1'], ['gpt-4.1-mini (mais barato e rápido)', 'gpt-4.1-mini'], ['gpt-4o', 'gpt-4o'],
-            ['o4-mini (raciocina mais)', 'o4-mini']].freeze
-  # Modelo quando a tela fica em "Padrão".
-  DEFAULT_MODELS = { 'completude' => 'gpt-4.1', 'estoque' => 'gpt-4.1', 'whatsapp' => 'gpt-4.1-mini' }.freeze
+  # GPT-6: Astra é o topo de linha, Sol o intermediário (mais rápido, metade do preço), Luna o pequeno.
+  MODELS = [['GPT-6.3 Astra (o mais inteligente)', 'gpt-6.3-astra'], ['GPT-6.2 Sol (rápido, mais barato)', 'gpt-6.2-sol'],
+            ['GPT-6 Luna (o mais barato)', 'gpt-6-luna'], ['gpt-4.1 (antigo)', 'gpt-4.1'], ['gpt-4.1-mini (antigo)', 'gpt-4.1-mini']].freeze
+  # Modelo quando a tela fica em "Padrão". O WhatsApp fica no Sol: responde ao cliente, precisa ser rápido.
+  DEFAULT_MODELS = { 'completude' => 'gpt-6.3-astra', 'estoque' => 'gpt-6.3-astra', 'whatsapp' => 'gpt-6.2-sol' }.freeze
 
   # Valores iniciais por agente (o resto vem do banco: 8 passos, 8 consultas). O Completude executa as ações dos
   # superpoderes direto, sem pedir aprovação (decisão do dono; dá para ligar em Agentes › Configuração).
@@ -31,7 +32,7 @@ class AiAgentConfig < ApplicationRecord
     case agent
     when 'completude' then AiAgentSetting.current.model.presence || ENV['AI_DOCTOR_MODEL'].presence || DEFAULT_MODELS['completude']
     when 'whatsapp' then ENV['OPENAI_MODEL'].presence || DEFAULT_MODELS['whatsapp']
-    else DEFAULT_MODELS.fetch(agent, 'gpt-4.1')
+    else DEFAULT_MODELS.fetch(agent, 'gpt-6.3-astra')
     end
   end
 
