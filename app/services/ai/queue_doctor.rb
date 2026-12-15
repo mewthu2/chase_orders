@@ -35,6 +35,7 @@ module Ai
     # Queda da fila inteira: nenhum sucesso nesse tempo e vários pedidos diferentes com erro de conexão.
     OUTAGE_WINDOW = 2.hours
     OUTAGE_MIN_ORDERS = 3
+    RECOVERED_AFTER = 30.minutes
     # Erro de conexão num pedido só (os outros passam): a rotina tenta de novo; depois disso vai para a IA.
     CONNECTION_PATIENCE = 20
 
@@ -203,7 +204,11 @@ module Ai
       QUEUES.keys.select do |kind|
         recent = Attempt.where(kinds: kind).where('created_at > ?', now - OUTAGE_WINDOW)
         subject = self.class.outage_subject(kind)
-        if recent.where(status: :success).exists?
+        # Voltou: passou algum pedido, ou as tentativas da última meia hora respondem sem erro de conexão (ex.: o XML
+        # na espera normal dos Correios, que pode levar horas para ter um sucesso).
+        latest = Attempt.where(kinds: kind).where('created_at > ?', now - RECOVERED_AFTER).pluck(:status, :message, :error)
+        recovered = latest.any? && latest.none? { |_, message, error| self.class.connection_error?(message.presence || error) }
+        if recovered || recent.where(status: :success).exists?
           AiFix.supersede!(kind: 'fila', subject:)
           next false
         end
