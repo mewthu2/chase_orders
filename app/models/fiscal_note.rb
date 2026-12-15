@@ -98,6 +98,13 @@ class FiscalNote < ApplicationRecord
     xml.attached?
   end
 
+  # Blob do XML já enviado ao storage. Um attach(io:) só sobe o arquivo no commit da transação mais
+  # externa; quando a nota é gerada dentro de outra (o with_lock do "Emitir nota e enviar"), o transmissor
+  # baixava o XML antes do upload e caía em NoSuchKey (500).
+  def self.uploaded_xml(content, filename)
+    ActiveStorage::Blob.create_and_upload!(io: StringIO.new(content), filename: filename, content_type: 'application/xml')
+  end
+
   def transmittable?
     TRANSMITTABLE_STATUSES.include?(status) && xml_available?
   end

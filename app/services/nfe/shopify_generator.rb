@@ -148,7 +148,7 @@ module Nfe
         sefaz_status_code: nil, sefaz_message: nil, sefaz_receipt: nil, authorized_at: nil
       )
       note.save!
-      note.xml.attach(io: StringIO.new(signed_xml), filename: "NFe#{result.access_key}.xml", content_type: 'application/xml')
+      note.xml.attach(FiscalNote.uploaded_xml(signed_xml, "NFe#{result.access_key}.xml"))
       @company.advance_nfe_number!(number) unless reused
       note
     end

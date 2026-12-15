@@ -99,7 +99,7 @@ module Nfe
         status: :autorizada, protocol: protocol.at_xpath('n:infProt/n:nProt', NS)&.text, authorized_at: authorized_at,
         sefaz_status_code: code, sefaz_message: message, error_message: nil
       )
-      @note.xml.attach(io: StringIO.new(proc_xml), filename: "NFe#{@note.access_key}-procNFe.xml", content_type: 'application/xml')
+      @note.xml.attach(FiscalNote.uploaded_xml(proc_xml, "NFe#{@note.access_key}-procNFe.xml"))
     end
 
     def reject(code, message)
