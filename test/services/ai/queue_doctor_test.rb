@@ -300,6 +300,17 @@ class Ai::QueueDoctorTest < ActiveSupport::TestCase
     assert_equal 'superado', fix.reload.status
   end
 
+  test 'queda: o aviso fecha quando a conexão volta, mesmo sem sucesso (XML na espera dos Correios)' do
+    3.times { |i| failing(:send_xml, 'Falha ao enviar o XML aos Correios: Errno::ECONNRESET', tiny_order_id: 921_200_000 + i, order_correios_id: nil) }
+    Ai::QueueDoctor.run_pending
+    fix = AiFix.find_by!(subject: Ai::QueueDoctor.outage_subject('send_xml'))
+
+    Attempt.create!(kinds: :send_xml, status: :error, tiny_order_id: 921_200_000, created_at: 1.minute.ago,
+                    message: 'Pedido informado (25455208) indisponível para faturamento ou já faturado.')
+    Ai::QueueDoctor.run_pending
+    assert_equal 'superado', fix.reload.status
+  end
+
   test 'erro de conexão num pedido só, com os outros passando: aguarda a rotina, não chama a IA' do
     failing(:create_correios_order, 'Connection reset by peer - SSL_read', order_correios_id: nil)
     Attempt.create!(kinds: :create_correios_order, status: :success, tiny_order_id: 921_100_009, created_at: 5.minutes.ago)
