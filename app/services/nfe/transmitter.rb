@@ -10,6 +10,11 @@ module Nfe
     AUTHORIZED_CODES = %w[100 150].freeze
     # Uso denegado: a SEFAZ registra a nota e o número fica queimado (não dá para reaproveitar).
     DENIED_CODES = %w[110 205 301 302 303].freeze
+    # 539: já existe na SEFAZ outra NF-e com o mesmo número e série (emitida por outro sistema, que divide a
+    # série com o Honey). O número está tomado: a nota refeita pega o próximo número da empresa.
+    NUMBER_TAKEN_CODES = %w[539].freeze
+    # Rejeições cujo número não volta para a nota refeita.
+    NOT_REUSABLE_CODES = (DENIED_CODES + NUMBER_TAKEN_CODES).freeze
     BATCH_PROCESSED = '104'.freeze
     BATCH_RECEIVED = '103'.freeze
     DUPLICATE = '204'.freeze

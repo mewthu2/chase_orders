@@ -121,7 +121,7 @@ class InternalTransferInvoicerTest < ActiveSupport::TestCase
 
   test 'a rejected note is replaced by a new one with the same number on the next try' do
     shipment = build_shipment
-    reject = ->(note, **) { note.update!(status: :rejeitada, sefaz_status_code: '539', error_message: 'Rejeição 539: duplicidade'); note }
+    reject = ->(note, **) { note.update!(status: :rejeitada, sefaz_status_code: '225', error_message: 'Rejeição 225: Falha no Schema XML'); note }
     first = Nfe::Transmitter.stub(:call, reject) { InternalTransferInvoicer.call(shipment) }
     assert first.rejeitada?
 
@@ -130,6 +130,19 @@ class InternalTransferInvoicerTest < ActiveSupport::TestCase
     assert second.autorizada?
     assert_equal first.number, second.number
     assert_equal 1, shipment.fiscal_notes.count
+  end
+
+  test 'a note rejected because the number already exists at SEFAZ (539) is redone with the next number' do
+    shipment = build_shipment
+    reject = ->(note, **) { note.update!(status: :rejeitada, sefaz_status_code: '539', error_message: 'Rejeição 539: duplicidade'); note }
+    first = Nfe::Transmitter.stub(:call, reject) { InternalTransferInvoicer.call(shipment) }
+    assert first.rejeitada?
+
+    second = Nfe::Transmitter.stub(:call, authorize) { InternalTransferInvoicer.call(shipment) }
+
+    assert second.autorizada?
+    assert_equal first.number + 1, second.number
+    assert_equal 2, shipment.fiscal_notes.count
   end
 
   test 'a note left without a SEFAZ answer is consulted instead of emitting another one' do

@@ -72,7 +72,7 @@
           <div class="nfe-flag <%= note.rejeitada? || note.homologacao? ? 'nfe-flag--warn' : 'nfe-flag--block' %>">
             <i class="fas fa-file-invoice me-2"></i>Nota <%= link_to "#{note.number}/#{note.series}", fiscal_note_path(note) %> (<%= note.environment_label.downcase %>): <%= note.status_label %>
             <%= " — #{note.error_message}" if note.error_message.present? %>
-            <%= ' · o número será reaproveitado' if note.rejeitada? && Nfe::Transmitter::DENIED_CODES.exclude?(note.sefaz_status_code) %>
+            <%= ' · o número será reaproveitado' if note.rejeitada? && Nfe::Transmitter::NOT_REUSABLE_CODES.exclude?(note.sefaz_status_code) %>
           </div>
         <% end %>
       </div>
