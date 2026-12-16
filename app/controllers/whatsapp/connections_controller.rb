@@ -2,7 +2,7 @@ module Whatsapp
   class ConnectionsController < BaseController
     before_action :require_management
     def index
-      @connections = Connection.order(:name)
+      @connections = Connection.listed.order(:name)
       @users = User.active.with_screen_access(:whatsapp_attend).order(:name)
       respond_to do |format|
         format.html
@@ -41,6 +41,12 @@ module Whatsapp
       connection = Connection.find(params[:id])
       connection.request_control!('disconnect')
       render json: payload(connection), status: :accepted
+    end
+
+    def remove
+      connection = Connection.listed.find(params[:id])
+      connection.remove!
+      head :accepted
     end
 
     def sync

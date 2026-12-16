@@ -269,23 +269,33 @@
         );
         const actions = el("div", undefined, "wa-card-actions");
         card.append(actions);
-        ["connect", "sync", "disconnect"].forEach((action) => {
+        ["connect", "sync", "disconnect", "remove"].forEach((action) => {
           const labels = {
             connect:
               c.state === "connected" ? "Reconectar" : "Conectar / renovar QR",
             sync: "Sincronizar",
             disconnect: "Desconectar",
+            remove: "Remover número",
           };
           const b = el(
             "button",
             labels[action],
-            "btn btn-sm btn-outline-secondary",
+            action === "remove"
+              ? "btn btn-sm btn-outline-danger"
+              : "btn btn-sm btn-outline-secondary",
           );
           b.type = "button";
           b.onclick = safe(async () => {
             if (
               action === "disconnect" &&
               !confirm(`Desconectar ${c.name}? O histórico será mantido.`)
+            )
+              return;
+            if (
+              action === "remove" &&
+              !confirm(
+                `Remover ${c.name}? O número é desconectado e sai das telas do Honey (Conversas, Automações e Agentes). As conversas antigas ficam guardadas no histórico.`,
+              )
             )
               return;
             b.disabled = true;
@@ -1297,11 +1307,19 @@
   // e passava da tela). "Expandir" esconde o cabeçalho da página e dá esse espaço às mensagens; a escolha
   // fica guardada neste navegador.
   const workspace = inbox.querySelector(".wa-workspace");
+  // O zoom do Honey (A-/A+) fica no <html>: a tela mede em pixels da janela, mas a altura em CSS é
+  // multiplicada pelo zoom. Por isso o espaço livre é dividido pelo zoom (em 80%, 100dvh dava 80% da tela).
   const fitHeight = () => {
     if (!workspace) return;
+    const zoom = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
     const top = workspace.getBoundingClientRect().top + window.scrollY;
-    inbox.style.setProperty("--wa-top", `${Math.round(top)}px`);
+    const avail = (window.innerHeight - top) / zoom;
+    inbox.style.setProperty("--wa-avail", `${Math.round(avail)}px`);
   };
+  new MutationObserver(() => requestAnimationFrame(fitHeight)).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["style"],
+  });
   const applyTall = (on) => {
     document.body.classList.toggle("wa-tall", on);
     const b = $("wa-tall-toggle");

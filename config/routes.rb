@@ -20,6 +20,7 @@ Rails.application.routes.draw do
         post :connect
         post :disconnect
         post :sync
+        post :remove
       end
     end
     resources :automations, only: [:index, :show, :create, :update, :destroy] do

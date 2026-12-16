@@ -7,7 +7,7 @@ module Whatsapp
     rescue_from ActiveRecord::RecordInvalid, with: :invalid_html
 
     def index
-      @connections = Connection.order(:name)
+      @connections = Connection.listed.order(:name)
       @automations = Automation.includes(:connection, :rules).order(:name).group_by(&:connection_id)
       @open_gaps = AutomationGap.open.group(:automation_id).count
     end

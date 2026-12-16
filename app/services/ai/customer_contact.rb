@@ -339,7 +339,7 @@ module Ai
     # Número escolhido nas configurações do agente; sem escolha, o que tem "Suporte" no nome.
     def support_connection
       id = AiAgentSetting.current.whatsapp_connection_id
-      (id && Whatsapp::Connection.find_by(id: id)) || Whatsapp::Connection.where('name LIKE ?', '%uporte%').order(:id).first
+      (id && Whatsapp::Connection.find_by(id: id)) || Whatsapp::Connection.listed.where('name LIKE ?', '%uporte%').order(:id).first
     end
 
     # O endereço do número no WhatsApp, como a Evolution conhece (celular antigo vem sem o nono dígito).

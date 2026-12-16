@@ -1758,6 +1758,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_120000) do
     t.string "error_code"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "removed_at"
     t.index ["instance_key"], name: "index_whatsapp_connections_on_instance_key", unique: true
   end
 

@@ -96,6 +96,21 @@ class WhatsappJobsTest < ActiveSupport::TestCase
     fake.verify
   end
 
+  test 'removing a number logs out, deletes the provider instance and hides it, keeping the history' do
+    @a.remove!
+    assert @a.reload.removed?
+    assert_not @a.enabled?
+    fake = Minitest::Mock.new
+    fake.expect(:disconnect, { 'status' => 'SUCCESS' })
+    fake.expect(:delete_instance, { 'status' => 'SUCCESS' })
+    Whatsapp::Connection.stub(:find, @a) { @a.stub(:gateway, fake) { Whatsapp::ControlJob.perform_now(@a.id, @a.control_version) } }
+    fake.verify
+    assert_equal 'disconnected', @a.reload.state
+    assert_equal 1, @a.messages.count
+    assert_not_includes Whatsapp::Connection.visible_to(@admin), @a
+    assert_includes Whatsapp::Connection.visible_to(@admin), @b
+  end
+
   test 'stale control job cannot disconnect a newly requested session' do
     @a.update!(control_action: 'connect', control_version: 2)
     Whatsapp::ControlJob.perform_now(@a.id, 1)
