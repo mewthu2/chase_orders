@@ -16,10 +16,13 @@ module Whatsapp
       self.webhook_token ||= SecureRandom.hex(32)
     end
 
+    # Números removidos em Números conectados ficam fora das telas; o histórico deles continua no banco.
+    scope :listed, -> { where(removed_at: nil) }
+
     def self.visible_to(user)
       return none unless user&.active? && user.can_access_screen?('whatsapp_attend')
-      return all if user.admin?
-      where(id: Membership.where(user_id: user.id).select(:connection_id))
+      return listed if user.admin?
+      listed.where(id: Membership.where(user_id: user.id).select(:connection_id))
     end
 
     def self.administrable_by?(user)
@@ -29,6 +32,18 @@ module Whatsapp
     def gateway = Providers::Evolution.new(self)
     def connected? = enabled? && state == 'connected'
     def current_qr = (qr_data if qr_expires_at&.future? && enabled? && state != 'connected')
+
+    def removed? = removed_at.present?
+
+    # Remover: desliga o número, sai das telas e a instância é apagada da Evolution (ControlJob).
+    def remove!
+      with_lock do
+        update!(removed_at: Time.current, enabled: false, control_action: 'remove', control_version: control_version + 1,
+                state: 'disconnecting', qr_data: nil, qr_expires_at: nil)
+      end
+      Automation.where(connection_id: id, enabled: true).update_all(enabled: false, updated_at: Time.current)
+      ControlJob.perform_later(id, control_version)
+    end
 
     def request_control!(action)
       with_lock do

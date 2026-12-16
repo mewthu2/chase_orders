@@ -435,8 +435,9 @@
 #wa-inbox .wa-workspace {
   display: flex;
   position: relative;
-  /* --wa-top: onde o painel começa (medido pelo whatsapp_support.js): ele vai até o pé da janela. */
-  height: calc(100dvh - var(--wa-top, 190px) - 14px);
+  /* --wa-avail: espaço do topo do painel até o pé da janela, medido pelo whatsapp_support.js já descontando o
+     zoom do Honey (A-/A+); sem ele, 100dvh encolhia junto com o zoom e o chat parava antes do pé da tela. */
+  height: calc(var(--wa-avail, calc(100dvh - 190px)) - 14px);
   min-height: 520px;
   transition: height 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
   overflow: hidden;

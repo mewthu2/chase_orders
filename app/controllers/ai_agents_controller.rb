@@ -12,7 +12,7 @@ class AiAgentsController < ApplicationController
     @stats = AiFix.where('created_at > ?', 30.days.ago).group(:status).count
     @feedback = AiFix.where.not(feedback: nil).group(:feedback).count
     @users = User.active.includes(:profiles).order(:name).to_a
-    @wa_connections = Whatsapp::Connection.order(:name).to_a
+    @wa_connections = Whatsapp::Connection.listed.order(:name).to_a
     @wa_default = Ai::CustomerContact.support_connection
   end
 

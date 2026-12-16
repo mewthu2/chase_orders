@@ -54,6 +54,7 @@ module Whatsapp
         state['state'] == 'close' ? connect : request(:post, "/instance/restart/#{instance}")
       end
       def disconnect = request(:delete, "/instance/logout/#{instance}")
+      def delete_instance = request(:delete, "/instance/delete/#{instance}")
       def state
         status = request(:get, "/instance/connectionState/#{instance}").dig('instance', 'state')
         raise Unavailable, 'unexpected_provider_state' unless %w[open close connecting].include?(status)

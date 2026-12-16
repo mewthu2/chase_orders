@@ -6,6 +6,7 @@ module Whatsapp
       connection = Connection.find_by(instance_key: params[:instance_key])
       token = request.headers['X-Honey-Webhook-Token'].to_s
       return head :unauthorized unless connection && token.bytesize == 64 && ActiveSupport::SecurityUtils.secure_compare(token, connection.webhook_token)
+      return head :no_content if connection.removed? # número removido: o que ainda chegar da Evolution é ignorado
       return head :payload_too_large if request.content_length.to_i > MAX_BYTES
       raw = request.body.read(MAX_BYTES + 1).to_s
       return head :payload_too_large if raw.bytesize > MAX_BYTES
