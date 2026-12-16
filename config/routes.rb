@@ -432,6 +432,10 @@ Rails.application.routes.draw do
     end
   end
   resource :ai_settings, path: 'agentes/configuracao', only: %i[show update]
+  # Robô de tela do Tiny: a sessão colada por um admin (TinyWebRobot).
+  resource :tiny_robot, path: 'agentes/robo_tiny', only: %i[update destroy] do
+    post :test
+  end
   resource :ai_chat, only: %i[show create destroy]
   resources :ai_alerts, only: [] do
     collection { post :read }

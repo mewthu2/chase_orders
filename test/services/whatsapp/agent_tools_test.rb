@@ -81,23 +81,29 @@ class WhatsappAgentToolsTest < ActiveSupport::TestCase
 
   test 'agent calls a tool, reads the result and then answers; disabled capabilities stay out of real conversations' do
     ENV['OPENAI_API_KEY'] = 'test-key'
+    # O modelo do WhatsApp é GPT-6: com ferramentas a conversa vai pelo /v1/responses.
     bodies = []
     replies = [
-      { 'tool_calls' => [{ 'id' => 'call_1', 'type' => 'function', 'function' => { 'name' => 'consultar_estoque', 'arguments' => { produto: 'legging testeira', tamanho: 'M' }.to_json } }] },
-      { 'content' => { action: 'reply', reply: 'Tem no BH Shopping e no site!', reason: 'estoque' }.to_json }
+      [{ type: 'reasoning', summary: [] },
+       { type: 'function_call', call_id: 'call_1', name: 'consultar_estoque', arguments: { produto: 'legging testeira', tamanho: 'M' }.to_json }],
+      [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: { action: 'reply', reply: 'Tem no BH Shopping e no site!', reason: 'estoque' }.to_json }] }]
     ]
-    stub_request(:post, Whatsapp::Agent::ENDPOINT).to_return do |req|
+    stub_request(:post, Ai::OpenAi::Responses::ENDPOINT).to_return do |req|
       bodies << JSON.parse(req.body)
-      { status: 200, body: { choices: [{ message: replies.shift }] }.to_json, headers: { 'Content-Type' => 'application/json' } }
+      { status: 200, body: { output: replies.shift }.to_json, headers: { 'Content-Type' => 'application/json' } }
     end
 
     agent = Whatsapp::Agent.new(@automation, capabilities: @automation.capability_list, graphql: stock_graphql)
     decision = agent.decide([{ from: 'cliente', text: 'Tem a legging testeira M?', at: Time.current }])
     assert_equal 'Tem no BH Shopping e no site!', decision.reply
     assert_equal 'consultar_estoque', decision.tools.sole[:name]
-    assert_equal %w[buscar_pedidos consultar_estoque], bodies.first['tools'].map { |t| t.dig('function', 'name') }.sort
-    tool_message = bodies.last['messages'].find { |m| m['role'] == 'tool' }
-    assert_includes tool_message['content'], 'BH Shopping'
+    assert_equal %w[buscar_pedidos consultar_estoque], bodies.first['tools'].map { |t| t['name'] }.sort
+    assert_equal({ 'format' => { 'type' => 'json_object' } }, bodies.first['text'])
+    call = bodies.last['input'].find { |i| i['type'] == 'function_call' }
+    assert_equal %w[call_1 consultar_estoque], call.values_at('call_id', 'name')
+    output = bodies.last['input'].find { |i| i['type'] == 'function_call_output' }
+    assert_equal 'call_1', output['call_id']
+    assert_includes output['output'], 'BH Shopping'
 
     assert_nil Whatsapp::Agent.new(@automation).send(:system_prompt)[/FUNCIONALIDADES/]
     @automation.capability('order_lookup').update!(enabled: true)

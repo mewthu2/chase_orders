@@ -29,6 +29,8 @@ class FixAddressDataJob < ActiveJob::Base
     AiRun.sweep! # tarefas de agente paradas no meio voltam a rodar
     # Pedidos parados na criação, na emissão da nota ou no envio do XML (site e B2B).
     Ai::QueueDoctor.run_pending
+    # Sessão do robô do Tiny: acessa o Tiny de tempos em tempos para não expirar (e avisa se caiu).
+    TinyWebRobot.keep_alive!
   end
 
   # Último erro de cada pedido que ainda não foi criado e ainda não tem bairro/número corrigido.

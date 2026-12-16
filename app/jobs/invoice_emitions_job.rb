@@ -32,7 +32,10 @@ class InvoiceEmitionsJob < ActiveJob::Base
     @invoice_emition.each do |att|
       # Aguardando correção da nota no Tiny: só volta a emitir quando alguém já autorizou a nota lá (a emissão
       # registra o sucesso e libera a espera); senão repetiria o mesmo erro a cada execução.
-      next if held.include?(att.tiny_order_id.to_s) && !authorized_in_tiny?(att)
+      if held.include?(att.tiny_order_id.to_s) && !authorized_in_tiny?(att)
+        send_held_to_robot(att)
+        next
+      end
 
       one_emission(att)
     end

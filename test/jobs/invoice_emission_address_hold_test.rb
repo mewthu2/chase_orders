@@ -1,9 +1,11 @@
 require 'test_helper'
 require 'webmock/minitest'
+require_relative '../support/fake_redis'
 
 # Quando o Tiny recusa a nota por endereço e o Honey já tem a correção, o pedido fica aguardando a
 # correção da nota no Tiny (a API não permite alterar a nota) em vez de repetir o erro a cada execução.
 class InvoiceEmissionAddressHoldTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
   EMIT_URL = 'https://api.tiny.com.br/api2/nota.fiscal.emitir.php'.freeze
   NOTA_URL = 'https://api.tiny.com.br/api2/nota.fiscal.obter.php'.freeze
   BAIRRO_ERROR = 'A nota fiscal não foi enviada, pois contêm erros O campo "Bairro" não foi preenchido ou está inválido'.freeze
@@ -103,6 +105,24 @@ class InvoiceEmissionAddressHoldTest < ActiveSupport::TestCase
       assert_requested stub, times: 1
       assert_equal 1, emission_attempts(kind, 111).count
       assert_equal 0, emission_attempts(kind).count
+    end
+
+    test "[#{kind}] with the Tiny session pasted, the hold goes to the screen robot (once) and the message says so" do
+      real = $redis
+      $redis = ::FakeRedis.new
+      TinyWebRobot.save_session!('TINYSESSID=abc')
+      record = correction
+      step = create_step(kind)
+      stub_emit(xml_error(BAIRRO_ERROR))
+
+      attempt = JOBS[kind][:job].new.one_emission(step)
+
+      assert_match(/robô do Tiny vai preencher e emitir sozinho/, attempt.message)
+      assert_enqueued_with(job: TinyRobotFixJob, args: [record.id])
+      stub_nota('1')
+      assert_no_enqueued_jobs(only: TinyRobotFixJob) { JOBS[kind][:job].new.all_emissions }
+    ensure
+      $redis = real
     end
 
     test "[#{kind}] a manual emission ignores the hold, and a success releases it" do

@@ -17,4 +17,9 @@
     :concurrency: 1
     :queues:
       - correios_b2b
+  # Robô de tela do Tiny (TinyRobotFixJob): abre um Chrome sem tela, um por vez.
+  :tiny_robot:
+    :concurrency: 1
+    :queues:
+      - tiny_robot
 # O chat e as tarefas dos agentes (filas ai_chat e agents) rodam no worker próprio: config/sidekiq_agents.yml.

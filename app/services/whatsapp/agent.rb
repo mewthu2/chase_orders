@@ -15,7 +15,7 @@ module Whatsapp
       def unsure? = action == 'unsure'
     end
     ACTIONS = %w[reply finish unsure wait].freeze
-    ENDPOINT = 'https://api.openai.com/v1/chat/completions'.freeze
+    ENDPOINT = Ai::OpenAi::ENDPOINT
     HISTORY = 30
     MAX_TOOL_ROUNDS = 3 # padrão; o limite vale o de Agentes › Configuração
 
@@ -101,19 +101,11 @@ module Whatsapp
       "Conversa até agora (a mais recente por último):\n#{lines.join("\n")}\n\nDecida a próxima ação para a última mensagem do CLIENTE."
     end
 
+    # GPT-5/6 com ferramentas vão pelo /v1/responses (Ai::OpenAi.complete converte ida e volta).
     def request(body)
-      response = Faraday.new(request: { timeout: 60, open_timeout: 10 }).post(ENDPOINT) do |req|
-        req.headers['Authorization'] = "Bearer #{ENV.fetch('OPENAI_API_KEY')}"
-        req.headers['Content-Type'] = 'application/json'
-        req.body = body.to_json
-      end
-      unless response.success?
-        detail = (JSON.parse(response.body).dig('error', 'message') rescue nil)
-        raise Failure, "OpenAI respondeu #{response.status}#{": #{detail.to_s.truncate(160)}" if detail}"
-      end
-      JSON.parse(response.body).dig('choices', 0, 'message') || {}
-    rescue Faraday::Error => e
-      raise Failure, "Sem comunicação com a OpenAI (#{e.class.name.demodulize})."
+      Ai::OpenAi.complete(body, timeout: 60)
+    rescue Ai::OpenAi::Failure => e
+      raise Failure, e.message
     end
 
     def parse(content)

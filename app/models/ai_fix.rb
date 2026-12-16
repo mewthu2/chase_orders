@@ -14,7 +14,7 @@ class AiFix < ApplicationRecord
   }.freeze
   # Casos ainda abertos: o que precisa de alguém.
   OPEN_STATUSES = %w[sem_alteracao falhou].freeze
-  SOURCES = { 'modelo_irmao' => 'Outro tamanho do mesmo modelo', 'ia' => 'IA (OpenAI)', 'sefaz' => 'Consulta à SEFAZ', 'equipe' => 'Equipe (sugestão)', 'cliente' => 'Cliente (WhatsApp)', 'acompanhamento' => 'Acompanhamento do pedido' }.freeze
+  SOURCES = { 'modelo_irmao' => 'Outro tamanho do mesmo modelo', 'ia' => 'IA (OpenAI)', 'sefaz' => 'Consulta à SEFAZ', 'equipe' => 'Equipe (sugestão)', 'cliente' => 'Cliente (WhatsApp)', 'acompanhamento' => 'Acompanhamento do pedido', 'robo_tiny' => 'Robô do Tiny (tela)' }.freeze
 
   FEEDBACKS = { 'certo' => ['Certo', 'green'], 'errado' => ['Errado', 'red'], 'sugerido' => ['Correção sugerida', 'blue'] }.freeze
 

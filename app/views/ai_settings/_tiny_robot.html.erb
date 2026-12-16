@@ -1,0 +1,43 @@
+<% st = @tiny_robot[:status] %>
+<% state = if !@tiny_robot[:configured] then ['off', 'Sem sessão', 'fa-plug']
+           elsif st['expired_at'].present? then ['down', 'Sessão caiu', 'fa-plug-circle-xmark']
+           elsif st['ok_at'].present? then ['on', 'Funcionando', 'fa-circle-check']
+           else ['wait', 'Ainda não testada', 'fa-hourglass-half'] end %>
+<div class="pg-blocks ai-agent">
+  <section class="panel pg-card ai-section tr-robot is-<%= state[0] %>" id="robo-tiny">
+    <header class="ai-head">
+      <h3><span class="ai-bot<%= ' is-on' if state[0] == 'on' %>"><i class="fas fa-robot"></i></span>Robô do Tiny</h3>
+      <span class="tr-state"><span class="tr-dot"></span><i class="fas <%= state[2] %>"></i><%= state[1] %></span>
+    </header>
+    <p class="pg-p">Quando o Tiny recusa uma nota por endereço vazio (bairro, endereço, número ou complemento) e o Honey já sabe o valor certo,
+      o robô abre a nota no Tiny, preenche, salva, confere pela API e emite. A API do Tiny não altera nota; por isso ele usa a tela.
+      Pedidos esperando correção da nota agora: <b><%= @tiny_robot[:waiting] %></b>.</p>
+    <% if @tiny_robot[:configured] %>
+      <p class="pg-p tr-meta">
+        <% if st['saved_at'].present? %>Sessão colada <%= hc_ago(Time.zone.parse(st['saved_at'])) %><%= " por #{st['saved_by']}" if st['saved_by'].present? %>.<% end %>
+        <% if st['ok_at'].present? %> Última conferência ok <%= hc_ago(Time.zone.parse(st['ok_at'])) %>.<% end %>
+        <% if st['error'].present? %> <span class="tr-err"><i class="fas fa-triangle-exclamation"></i><%= st['error'] %></span><% end %>
+      </p>
+    <% end %>
+    <details class="tr-how"<%= ' open' unless @tiny_robot[:configured] && state[0] == 'on' %>>
+      <summary><i class="fas fa-key"></i>Como colar a sessão</summary>
+      <ol>
+        <li>Abra uma <b>janela anônima</b> do Chrome e entre no Tiny (de preferência com um usuário só do robô). Escolha a empresa <b>Chase 03 (25.405.327/0003-36)</b>.</li>
+        <li>Aperte <b>F12</b>, vá em <b>Rede</b> (Network) e recarregue a página (F5).</li>
+        <li>Clique na primeira linha (<code>notas_fiscais</code> ou a página aberta) e, em <b>Cabeçalhos de solicitação</b>, copie o valor inteiro de <code>cookie</code>.</li>
+        <li>Cole abaixo e salve. Feche a janela anônima <b>sem clicar em Sair</b> (sair derruba a sessão do robô).</li>
+      </ol>
+      <small class="ai-hint">O login do Tiny tem verificação anti-robô, então quem entra é uma pessoa. O Honey guarda a sessão criptografada, acessa o Tiny a cada 15 minutos para ela não expirar e avisa no sino se ela cair.</small>
+    </details>
+    <%= form_with url: tiny_robot_path, method: :patch, local: true, id: 'tr-session-form' do %>
+      <%= text_area_tag :session, nil, rows: 3, class: 'field-input', placeholder: 'Cole aqui o valor do cookie (ex.: TINYSESSID=...; ...)', autocomplete: 'off', spellcheck: false, required: true %>
+    <% end %>
+    <div class="tr-actions">
+      <button type="submit" form="tr-session-form" class="btn btn-primary"><i class="fas fa-floppy-disk"></i>Salvar e testar</button>
+      <% if @tiny_robot[:configured] %>
+        <%= button_to test_tiny_robot_path, method: :post, class: 'btn btn-secondary' do %><i class="fas fa-stethoscope"></i>Testar agora<% end %>
+        <%= button_to tiny_robot_path, method: :delete, class: 'btn btn-secondary', form: { data: { turbo_confirm: 'Remover a sessão do robô do Tiny?' } } do %><i class="fas fa-trash"></i>Remover sessão<% end %>
+      <% end %>
+    </div>
+  </section>
+</div>

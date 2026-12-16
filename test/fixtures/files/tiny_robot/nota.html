@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>ERP da Olist - Notas fiscais (cópia de teste)</title></head>
+<body>
+  <!-- Cópia mínima da tela de nota do Tiny para os testes do TinyWebRobot. A empresa ativa e a nota salva ficam no
+       localStorage, como se fossem a sessão no servidor. -->
+  <!-- Como no Tiny: o seletor de empresa só aparece com o painel da conta aberto (avatar). -->
+  <button type="button" data-auxiliary-trigger="user" id="avatar">DA CH</button>
+  <div id="panel"></div>
+  <div id="companies" style="display:none">
+    <button type="button" data-olist-company-item="true" data-cnpj="25.405.327/0002-55">CHASE BRASIL25.405.327/0002-55</button>
+    <button type="button" data-olist-company-item="true" data-cnpj="25.405.327/0003-36">CHASE BRASIL COMERCIO25.405.327/0003-36</button>
+  </div>
+  <div id="view"></div>
+  <form id="form" style="display:none" onsubmit="return false">
+    <input id="endereco" name="endereco"><input id="enderecoNro" name="enderecoNro">
+    <input id="complemento" name="complemento"><input id="bairro" name="bairro">
+    <button type="button" id="botaoSalvar" class="btn btn-primary">salvar</button>
+  </form>
+  <script>
+    const company = () => localStorage.getItem('company') || '25.405.327/0002-55';
+    const state = () => JSON.parse(localStorage.getItem('nota') || '{"endereco":"Rua A","enderecoNro":"53","complemento":"","bairro":""}');
+    // O painel da conta cria o seletor de empresa ao abrir e o apaga ao fechar.
+    document.getElementById('avatar').onclick = () => {
+      const panel = document.getElementById('panel');
+      if (panel.firstChild) { panel.innerHTML = ''; return; }
+      const trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.setAttribute('data-olist-company-trigger', 'true');
+      trigger.innerText = 'CHASE BRASIL' + company() + 'Expandir';
+      trigger.onclick = () => { document.getElementById('companies').style.display = 'block'; };
+      panel.appendChild(trigger);
+    };
+    document.querySelectorAll('[data-olist-company-item]').forEach(b => b.onclick = () => {
+      localStorage.setItem('company', b.dataset.cnpj);
+      setTimeout(() => { location.href = '/'; }, 200); // como no Tiny: a troca leva para a página inicial
+    });
+    const view = document.getElementById('view');
+    setTimeout(() => {
+      if (location.pathname === '/') { view.innerHTML = '<p>Início</p>'; return; }
+      if (company() !== '25.405.327/0003-36') { view.innerHTML = '<p>Erro - NotaFiscal não encontrada</p>'; return; }
+      view.innerHTML = '<p>Nota fiscal pendente</p><button type="button" id="editar">editar</button>';
+      document.getElementById('editar').onclick = () => {
+        const s = state();
+        Object.keys(s).forEach(k => document.getElementById(k).value = s[k]);
+        view.style.display = 'none';
+        document.getElementById('form').style.display = 'block';
+      };
+    }, 300);
+    document.getElementById('botaoSalvar').onclick = () => {
+      if (!document.getElementById('bairro').value.trim()) { alert('O campo Bairro é obrigatório'); return; }
+      const s = {};
+      ['endereco', 'enderecoNro', 'complemento', 'bairro'].forEach(k => s[k] = document.getElementById(k).value);
+      setTimeout(() => {
+        localStorage.setItem('nota', JSON.stringify(s));
+        document.getElementById('form').style.display = 'none';
+        view.style.display = 'block';
+      }, 300);
+    };
+  </script>
+</body>
+</html>
