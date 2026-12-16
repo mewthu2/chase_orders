@@ -130,7 +130,7 @@ module Nfe
     end
 
     def reusable_note
-      notes.rejeitada.where.not(sefaz_status_code: Transmitter::DENIED_CODES).order(:created_at).last
+      notes.rejeitada.where.not(sefaz_status_code: Transmitter::NOT_REUSABLE_CODES).order(:created_at).last
     end
 
     def create_note(recipient, items)

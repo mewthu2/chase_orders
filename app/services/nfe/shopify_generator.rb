@@ -121,7 +121,7 @@ module Nfe
 
     def reusable_note
       notes_for_order.rejeitada.where(company: @company, environment: @company.environment)
-                     .where.not(sefaz_status_code: Transmitter::DENIED_CODES).order(:created_at).last
+                     .where.not(sefaz_status_code: Transmitter::NOT_REUSABLE_CODES).order(:created_at).last
     end
 
     def create_note(items)
