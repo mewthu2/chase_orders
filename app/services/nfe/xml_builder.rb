@@ -13,6 +13,8 @@ module Nfe
     VERSION = '4.00'.freeze
     HOMOLOGATION_TEXT = 'NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL'.freeze
     TIME_ZONE = 'America/Sao_Paulo'.freeze
+    XNOME_MAX = 60
+    NAME_ABBREVIATIONS = [[/\bCOMERCIO\b/i, 'COM'], [/\bARTIGOS\b/i, 'ART'], [/\bESPORTIVOS\b/i, 'ESP']].freeze
 
     SIMPLES_CSOSN = %w[102 103 300 400].freeze
     NORMAL_ICMS_CST = %w[00 40 41 50].freeze
@@ -105,6 +107,19 @@ module Nfe
     end
 
     private
+
+    # xNome no schema: 2 a 60 caracteres, sem espaço nas pontas. Razões sociais cadastradas com o sufixo da
+    # filial ("... LTDA - Porto Alegre ") passavam disso e a SEFAZ recusava com a Rejeição 225. Passando de
+    # 60, abrevia COMERCIO/ARTIGOS/ESPORTIVOS e, se ainda não couber, corta.
+    def fit_name(name)
+      name = name.to_s.squish
+      NAME_ABBREVIATIONS.each do |pattern, short|
+        break if name.length <= XNOME_MAX
+
+        name = name.gsub(pattern, short)
+      end
+      name.first(XNOME_MAX).strip
+    end
 
     def homologation?
       @environment == 'homologacao'
@@ -314,7 +329,7 @@ module Nfe
     def build_emit(xml)
       xml.emit do
         xml.CNPJ @company.cnpj
-        xml.xNome @company.legal_name
+        xml.xNome fit_name(@company.legal_name)
         xml.xFant @company.trade_name if @company.trade_name.present?
         xml.enderEmit do
           xml.xLgr @company.street
@@ -343,7 +358,7 @@ module Nfe
       document = Cnpj.digits(@recipient[:document])
       xml.dest do
         document.length == 14 ? xml.CNPJ(document) : xml.CPF(document)
-        xml.xNome(homologation? ? HOMOLOGATION_TEXT : @recipient[:name])
+        xml.xNome(homologation? ? HOMOLOGATION_TEXT : fit_name(@recipient[:name]))
         xml.enderDest do
           xml.xLgr @recipient[:street]
           xml.nro @recipient[:number]
