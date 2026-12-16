@@ -84,6 +84,16 @@ class Nfe::XmlBuilderTest < ActiveSupport::TestCase
     assert_equal '987654321', inf.at_xpath('n:dest/n:IE', NS).text
   end
 
+  test 'emitter and recipient names fit the 60 characters of xNome without edge spaces' do
+    inf = doc(build(company: company(legal_name: 'CHASE BRASIL COMERCIO DE ARTIGOS ESPORTIVOS LTDA - Porto Alegre '),
+                    recipient: recipient(name: 'CHASE BRASIL COMERCIO DE ARTIGOS ESPORTIVOS LTDA - BH Shopping'))).at_xpath('//n:infNFe', NS)
+
+    assert_equal 'CHASE BRASIL COM DE ARTIGOS ESPORTIVOS LTDA - Porto Alegre', inf.at_xpath('n:emit/n:xNome', NS).text
+    assert_equal 'CHASE BRASIL COM DE ARTIGOS ESPORTIVOS LTDA - BH Shopping', inf.at_xpath('n:dest/n:xNome', NS).text
+    assert_equal 'CHASE BRASIL COMERCIO DE ARTIGOS ESPORTIVOS LTDA - Brasília',
+                 doc(build(company: company(legal_name: 'CHASE BRASIL COMERCIO DE ARTIGOS ESPORTIVOS LTDA - Brasília '))).at_xpath('//n:emit/n:xNome', NS).text
+  end
+
   test 'a CPF recipient uses the CPF tag and no IE' do
     inf = doc(build(recipient: recipient(document: '12345678909', ie_indicator: 9, state_registration: nil))).at_xpath('//n:infNFe', NS)
 
