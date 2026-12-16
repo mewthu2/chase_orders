@@ -135,3 +135,5 @@ group :test do
   gem "selenium-webdriver"
   gem "webmock"
 end
+
+gem "ferrum", "~> 1.0"

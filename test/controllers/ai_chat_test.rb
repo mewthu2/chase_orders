@@ -11,6 +11,9 @@ class AiChatTest < ActionDispatch::IntegrationTest
     WebMock.reset_executed_requests!
     @env = ENV['OPENAI_API_KEY']
     ENV['OPENAI_API_KEY'] = 'sk-test'
+    # Estes testes conferem a conversa no formato do chat/completions (modelo antigo); o /v1/responses dos GPT-5/6
+    # com ferramentas tem os testes dele (test/services/ai/open_ai_test.rb).
+    %w[completude estoque].each { |key| AiAgentConfig.for(key).update!(model: 'gpt-4.1') }
     @admin = User.create!(name: 'Admin Chat', email: 'admin_chat@example.com', password: 'password123')
     @admin.profiles << Profile.find(Profile::ADMIN)
   end

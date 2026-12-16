@@ -36,8 +36,12 @@ module Ai
     # O chat aceita perguntas? (o Completude sempre conversa; o liga/desliga dele é o das correções automáticas)
     def chat_on? = @agent.key == 'completude' || AiAgentConfig.for(@agent).enabled
 
-    # Planilhas e PDFs montados nas ferramentas desde a última chamada ({ io:, filename:, content_type: }).
-    def take_files = []
+    # Arquivos montados nas ferramentas desde a última chamada ({ io:, filename:, content_type: }), como o XML de nota.
+    def take_files
+      files = Array(@chat_tools&.files).dup
+      @chat_tools&.files&.clear
+      files
+    end
 
     # O que a IA enxerga: o estado do Honey agora (só leitura).
     def snapshot
@@ -119,7 +123,7 @@ module Ai
 
     # Ferramentas que a IA pode chamar: [definições no formato da OpenAI, ->(nome, args) { resultado em JSON }].
     def toolbox
-      tools = ChatTools.new
+      tools = @chat_tools = ChatTools.new
       actions = ChatActions.new(@user, @agent.key)
       available = ChatTools.openai_tools + (super_powers? ? ChatActions.openai_tools : [])
       [available, ->(name, args) { ChatActions.action?(name) ? actions.call(name, args) : tools.call(name, args) }]
@@ -138,6 +142,7 @@ module Ai
           atacado ou produto, CONSULTE nas ferramentas antes de responder (tem tudo: histórico no Honey, Tiny, Shopify,
           Correios Log, cliente, itens, nota, rastreio). Pode consultar vários. Não invente pedido, número, causa ou
           prazo: se nem as ferramentas trouxerem o dado, diga isso.
+        - Quando pedirem o XML de uma nota (atacado ou site), use obter_xml_nota: o arquivo vai anexado à resposta.
         - Quando perguntarem de pedidos parados, comece com um resumo de uma ou duas frases (quantos, onde) e depois
           liste o que importa: primeiro o que precisa de alguém (com o pedido e o que fazer), depois o que está na fila
           do agente, por último a espera normal.

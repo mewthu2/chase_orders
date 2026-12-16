@@ -3322,3 +3322,27 @@ tr.is-row-link { cursor: pointer; }
 .ai-run-wa-error { margin: 0 10px 8px; padding: 6px 10px; border-radius: 8px; font-size: 12px; background: rgba(239, 68, 68, .12); color: #ef4444; }
 @keyframes ai-run-wa-glow { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.18); opacity: .7; } }
 @media (prefers-reduced-motion: reduce) { .ai-run-wa-draft, .ai-run-wa-draft-top i { animation: none !important; } }
+
+/* Agentes › Configuração › Robô do Tiny */
+.tr-robot .tr-state { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+  background: var(--surface-2, rgba(127,127,127,.12)); color: var(--text-2); }
+.tr-robot .tr-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; position: relative; }
+.tr-robot.is-on .tr-state { color: #1f9d55; background: rgba(31,157,85,.12); }
+.tr-robot.is-down .tr-state { color: #d64545; background: rgba(214,69,69,.12); }
+.tr-robot.is-wait .tr-state { color: #c98a00; background: rgba(201,138,0,.12); }
+.tr-robot.is-on .tr-dot::after, .tr-robot.is-down .tr-dot::after { content: ''; position: absolute; inset: -4px; border-radius: 50%;
+  border: 2px solid currentColor; animation: tr-pulse 1.8s ease-out infinite; }
+@keyframes tr-pulse { from { transform: scale(.6); opacity: .9; } to { transform: scale(1.8); opacity: 0; } }
+.tr-robot.is-on .ai-bot i { animation: tr-bob 2.4s ease-in-out infinite; }
+@keyframes tr-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px) rotate(-6deg); } }
+.tr-robot .tr-meta { color: var(--text-3); font-size: 12.5px; }
+.tr-robot .tr-err { color: #d64545; margin-left: 4px; }
+.tr-robot .tr-err i { margin-right: 4px; }
+.tr-robot .tr-how { border: 1px dashed var(--border, rgba(127,127,127,.3)); border-radius: 12px; padding: 10px 14px; }
+.tr-robot .tr-how summary { cursor: pointer; font-weight: 600; }
+.tr-robot .tr-how summary i { margin-right: 8px; color: var(--accent, #3b82f6); }
+.tr-robot .tr-how ol { margin: 10px 0 6px 18px; display: grid; gap: 4px; font-size: 13px; }
+.tr-robot textarea { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+.tr-robot .tr-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tr-robot .tr-actions form { display: inline; margin: 0; }
+@media (prefers-reduced-motion: reduce) { .tr-robot .tr-dot::after, .tr-robot .ai-bot i { animation: none; } }

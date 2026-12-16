@@ -3,7 +3,8 @@
 # O Tiny recusa a nota quando um campo do endereço da nota está vazio ("O campo "Bairro" não foi
 # preenchido..."). Se o Honey já tem a correção desse pedido, ela não chega à nota (a API do Tiny
 # não altera nota), então em vez de repetir o erro a cada execução o pedido fica aguardando a
-# correção manual da nota no Tiny, com uma mensagem dizendo exatamente o que digitar.
+# correção da nota no Tiny, com uma mensagem dizendo exatamente o que digitar. Com a sessão do Tiny
+# colada no Honey, o robô de tela (TinyRobotFixJob) preenche o campo e emite sozinho.
 module InvoiceEmissionAddressHold
   extend ActiveSupport::Concern
 
@@ -18,6 +19,12 @@ module InvoiceEmissionAddressHold
   # Pedidos que a emissão automática deve pular.
   def held_tiny_order_ids
     AddressCorrection.awaiting_tiny_fix.pluck(:tiny_order_id)
+  end
+
+  # Pedido em espera que o robô do Tiny ainda não tentou nas últimas horas: manda para ele (no máximo uma vez a cada
+  # TinyRobotFixJob::RETRY_AFTER). Cobre também os que já estavam em espera antes de a sessão ser colada.
+  def send_held_to_robot(att)
+    TinyRobotFixJob.enqueue_for(AddressCorrection.for(att.tiny_order_id))
   end
 
   # A nota do pedido em espera já foi autorizada direto no Tiny (corrigida e emitida lá)?
@@ -41,6 +48,7 @@ module InvoiceEmissionAddressHold
 
     correction.hold!(error_text)
     attempt.update(message: hold_message(field, value, att.id_nota_fiscal))
+    TinyRobotFixJob.enqueue_for(correction)
     true
   end
 
@@ -65,7 +73,9 @@ module InvoiceEmissionAddressHold
 
   def hold_message(field, value, invoice_id)
     url = "#{ENV.fetch('TINY_NOTA_FISCAL_URL', NOTA_EDIT_URL)}#{invoice_id}"
-    "O Tiny recusou o endereço da nota (campo \"#{field}\"). Correção do Honey: #{field} \"#{value}\". " \
+    robot = TinyWebRobot.configured? && TinyWebRobot::FIELDS.key?(AddressCorrection::FIELDS[field])
+    "O Tiny recusou o endereço da nota (campo \"#{field}\"). Correção do Honey: #{field} \"#{value}\". " +
+      (robot ? 'O robô do Tiny vai preencher e emitir sozinho; se não conseguir, avisa no sino. ' : '') +
       "Corrija a nota no Tiny (#{url}) e clique em \"Já corrigi no Tiny\"."
   end
 end

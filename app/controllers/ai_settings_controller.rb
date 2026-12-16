@@ -12,6 +12,7 @@ class AiSettingsController < ApplicationController
     @users = User.active.includes(:profiles).order(:name).to_a
     @queue = agents_queue
     @runs = AiRun.where('created_at > ?', 1.day.ago).group(:agent, :status).count
+    @tiny_robot = { configured: TinyWebRobot.configured?, status: TinyWebRobot.status, waiting: AddressCorrection.awaiting_tiny_fix.count }
   end
 
   def update
