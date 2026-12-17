@@ -7,14 +7,31 @@ module Ai
   #   ibge_pelo_cep        código IBGE do destinatário recalculado pelo CEP dele (ViaCEP)
   #   limpar_ie            IE do destinatário só com números (tira pontos, traços e espaços)
   #   consultar_sefaz      consulta a nota pela chave (duplicidade 204, erro de comunicação)
-  #   nova_nota            pedido de atacado do Honey: gera e transmite a nota de novo agora
+  #   nova_nota            pedido de atacado do Honey ou remessa da Transferência Interna: gera e transmite
+  #                        a nota de novo agora
   #
-  # Depois de corrigir um dado de pedido de atacado do Honey, a nota nova sai na hora (sem esperar a rotina).
+  # Depois de corrigir um dado, a nota nova sai na hora (sem esperar a rotina).
   # Mudança de imposto, CFOP, natureza ou IE inventada fica fora: só diagnóstico, para alguém resolver.
+  #
+  # Rejeição 539 (número já usado na SEFAZ por outro sistema que divide a série) não passa pela IA: a nota é
+  # refeita com o próximo número da empresa e transmitida. Se esse número também estiver tomado, a rejeição
+  # nova chama o agente de novo, uma nota por vez, até NUMBER_TAKEN_LIMIT seguidas.
+  #
+  # O agente lê cada rejeição uma vez. A mesma nota reenviada e recusada por outro motivo é lida de novo.
   class FiscalNoteDoctor
     ACTIONS = %w[definir_ncm ibge_pelo_cep limpar_ie consultar_sefaz nova_nota].freeze
+    NUMBER_TAKEN_LIMIT = 15
 
     def self.call(note) = new(note).call
+
+    # O agente já leu a rejeição atual desta nota (a última análise foi desta mesma rejeição).
+    def self.analyzed?(note)
+      last = AiFix.where(kind: 'nota_fiscal', record_type: 'FiscalNote', record_id: note.id).order(:id).last
+      return false unless last
+
+      seen = last.payload.to_h.deep_stringify_keys.dig('input', 'rejeicao')
+      seen.nil? || (seen['codigo'].to_s == note.sefaz_status_code.to_s && seen['mensagem'].to_s == note.sefaz_message.to_s)
+    end
 
     def initialize(note)
       @note = note
@@ -22,14 +39,16 @@ module Ai
     end
 
     def call
-      return unless AiAgentSetting.on?(:nota_fiscal) && OpenAi.configured?
+      return unless AiAgentSetting.on?(:nota_fiscal)
       return unless @note.rejeitada?
+      return take_next_number if number_taken?
+      return unless OpenAi.configured?
 
       context = note_context
       answer = OpenAi.json(system: system_prompt, user: "NOTA REJEITADA:\n#{JSON.pretty_generate(context)}", schema: SCHEMA, name: 'fiscal_note_fix')
       actions = AiAgentSetting.below_minimum?(answer['confidence']) ? [] : Array(answer['actions'])
       done = actions.filter_map { |action| run(action) }
-      retried = retry_order if done.any? { |d| d[:retry] } || actions.any? { |a| a['type'] == 'nova_nota' }
+      retried = remake_text if done.any? { |d| d[:retry] } || actions.any? { |a| a['type'] == 'nova_nota' }
       lines = done.map { |d| d[:text] }
       lines << retried if retried
       AiFix.log!(kind: 'nota_fiscal', status: done.any? || retried ? 'aplicada' : 'sem_alteracao', subject: subject, record: @note,
@@ -43,7 +62,85 @@ module Ai
 
     private
 
-    def subject = "NF-e #{@note.number}/#{@note.series}#{" (pedido de atacado ##{@order.id})" if @order}"
+    # Com a empresa: a numeração é por empresa, e "NF-e 2/3" de duas filiais são casos diferentes.
+    def subject
+      origin = if @order then " (pedido de atacado ##{@order.id})"
+               elsif shipment then " (transferência ##{shipment.internal_transfer_id})"
+               end
+      "NF-e #{@note.number}/#{@note.series}#{origin} · #{@note.company&.trade_name.presence || @note.company&.legal_name}"
+    end
+
+    def shipment = @note.internal_transfer_shipment
+
+    def number_taken? = Nfe::Transmitter::NUMBER_TAKEN_CODES.include?(@note.sefaz_status_code.to_s)
+
+    def rejection_context
+      { numero: @note.number, serie: @note.series, rejeicao: { codigo: @note.sefaz_status_code, mensagem: @note.sefaz_message, erro: @note.error_message } }
+    end
+
+    # 539: o número foi usado por outro sistema. Refaz a nota com o próximo número da empresa e transmite.
+    def take_next_number
+      return if superseded?
+
+      taken = taken_in_a_row
+      lines = ["O número #{@note.number} da série #{@note.series} já foi usado na SEFAZ por outro sistema."]
+      fresh = taken.size < NUMBER_TAKEN_LIMIT ? remake : nil
+      status = 'sem_alteracao'
+      if taken.size >= NUMBER_TAKEN_LIMIT
+        lines << "Os números #{taken.min} a #{taken.max} estavam todos tomados. Confira o último número que o outro sistema emitiu nesta série, " \
+                 "acerte o Próximo número da empresa em Empresas e emita de novo."
+      elsif fresh.is_a?(FiscalNote)
+        status = 'aplicada'
+        lines << "Refiz a nota com o nº #{fresh.number}: #{remade_result(fresh)}"
+      else
+        lines << (fresh || "Refaça a nota pela tela de emissão: o Honey já usa o próximo número (#{@note.company&.current_nfe_number(@note.environment)}).")
+      end
+      AiFix.log!(kind: 'nota_fiscal', status: status, subject: subject, record: @note, source: 'sefaz', confidence: 1,
+                 reasoning: 'Rejeição 539: duplicidade com chave diferente. O número está tomado; a nota é refeita com o próximo.',
+                 summary: lines.join(' '), payload: { input: rejection_context, output: { numero_novo: fresh.try(:number) } })
+    rescue StandardError => e
+      AiFix.log!(kind: 'nota_fiscal', status: 'falhou', subject: subject, record: @note, source: 'sefaz',
+                 summary: "Não consegui refazer a nota com o próximo número: #{e.message}", payload: { input: rejection_context })
+    end
+
+    def remade_result(note)
+      return "#{FiscalNote::STATUS_LABELS[note.status]} (#{note.sefaz_status_code} #{note.sefaz_message.to_s.truncate(120)})." unless note.autorizada?
+      return 'autorizada. A remessa continua reservada: falta clicar em Enviar na transferência.' if shipment&.reload&.reservado?
+
+      'autorizada.'
+    end
+
+    # Notas da mesma origem, da mais nova para trás, recusadas seguidas por número tomado.
+    def taken_in_a_row
+      same_origin.order(id: :desc).to_a.take_while { |n| n.rejeitada? && Nfe::Transmitter::NUMBER_TAKEN_CODES.include?(n.sefaz_status_code.to_s) }.map(&:number)
+    end
+
+    def same_origin
+      scope = FiscalNote.where(environment: @note.environment)
+      if @note.internal_transfer_shipment_id then scope.where(internal_transfer_shipment_id: @note.internal_transfer_shipment_id)
+      elsif @note.b2b_order_id then scope.where(b2b_order_id: @note.b2b_order_id, role: @note.role)
+      else scope.where(id: @note.id)
+      end
+    end
+
+    # Já há nota mais nova para a mesma origem: esta ficou para trás e não se refaz.
+    def superseded? = same_origin.where('id > ?', @note.id).exists?
+
+    # Gera e transmite a nota nova da origem. Devolve a nota nova, um texto (quando não dá) ou nil.
+    def remake
+      if @order
+        return 'O pedido de atacado não está mais esperando a nota.' unless B2bOrder.waiting_xml.exists?(id: @order.id)
+
+        HoneyB2bLog.send_xml(@order)
+        same_origin.where('id > ?', @note.id).order(:id).last || 'Tentei emitir a nota nova, mas ela não foi gerada.'
+      elsif shipment
+        shipment.with_lock do
+          next 'A remessa não está mais reservada (já foi enviada ou cancelada).' unless shipment.sendable?
+
+          InternalTransferInvoicer.call(shipment)
+        end
+      end
+    end
 
     # Executa uma ação já conferida. Devolve { text:, changes:, retry: } ou nil quando recusada.
     def run(action)
@@ -101,12 +198,22 @@ module Ai
       { text: "Consultei a nota na SEFAZ: #{FiscalNote::STATUS_LABELS[@note.status]} (#{@note.sefaz_status_code} #{@note.sefaz_message.to_s.truncate(120)})." }
     end
 
-    # Pedido de atacado do Honey esperando o XML: gera e transmite a nota nova agora.
-    def retry_order
-      return nil unless @order && !@note.reload.autorizada? && B2bOrder.waiting_xml.exists?(id: @order.id)
+    # Depois de corrigir um dado: gera e transmite a nota nova agora (pedido de atacado esperando o XML ou
+    # remessa da Transferência Interna ainda reservada).
+    def remake_text
+      return nil if @note.reload.autorizada?
 
-      attempt = HoneyB2bLog.send_xml(@order)
-      attempt&.success? ? 'Nota nova emitida e XML enviado ao Correios.' : "Tentei emitir a nota nova: #{HoneyB2bLog.problem_text(attempt).truncate(200)}"
+      if @order
+        return nil unless B2bOrder.waiting_xml.exists?(id: @order.id)
+
+        attempt = HoneyB2bLog.send_xml(@order)
+        attempt&.success? ? 'Nota nova emitida e XML enviado ao Correios.' : "Tentei emitir a nota nova: #{HoneyB2bLog.problem_text(attempt).truncate(200)}"
+      elsif shipment&.sendable?
+        fresh = remake
+        fresh.is_a?(FiscalNote) ? "Nota nova nº #{fresh.number}: #{remade_result(fresh)}" : fresh
+      end
+    rescue InternalTransferInvoicer::Error => e
+      "Tentei emitir a nota nova: #{e.message.truncate(200)}"
     end
 
     def recipient_source
@@ -166,7 +273,7 @@ module Ai
         - ibge_pelo_cep: recalcula o código IBGE do município do destinatário pelo CEP do cadastro.
         - limpar_ie: deixa a IE do destinatário só com números.
         - consultar_sefaz: consulta a nota pela chave (duplicidade 204 ou dúvida se foi autorizada).
-        - nova_nota: gera uma nota nova (ex.: duplicidade 539, ou depois de corrigir um dado).
+        - nova_nota: gera uma nota nova (ex.: depois de corrigir um dado no cadastro).
         Nas ações sem sku/ncm, mande esses campos vazios. Se nada for seguro, devolva actions vazio.
         diagnosis: em português simples, uma ou duas frases dizendo a causa e o que alguém precisa fazer se a IA não resolver.
         confidence: 0 a 1.
