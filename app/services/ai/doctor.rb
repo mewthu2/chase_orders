@@ -40,11 +40,10 @@ module Ai
       end
     end
 
-    # Notas de produção rejeitadas que a IA ainda não analisou.
+    # Notas de produção rejeitadas cuja rejeição atual a IA ainda não analisou (uma nota reenviada e recusada
+    # por outro motivo volta para a fila).
     def rejected_notes
-      notes = FiscalNote.rejeitada.producao.where('updated_at > ?', LOOKBACK.ago).to_a
-      seen = AiFix.where(kind: 'nota_fiscal', record_type: 'FiscalNote', record_id: notes.map(&:id)).pluck(:record_id).to_set
-      notes.reject { |n| seen.include?(n.id) }
+      FiscalNote.rejeitada.producao.where('updated_at > ?', LOOKBACK.ago).reject { |n| FiscalNoteDoctor.analyzed?(n) }
     end
   end
 end
