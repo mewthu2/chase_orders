@@ -53,7 +53,9 @@ module Correios::Orders
     servico_74926 = is_transportadora || params[:forma_envio] == '74926'
     data_solicitacao = servico_74926 ? "#{params[:data_pedido]} 08:00:00" : params[:data_pedido]
     valor_declarado = servico_74926 ? '' : params[:valor].gsub('.', ',')
-    servicos_adicionais = if ['39888', '06602'].include?(params[:forma_envio])
+    # Valor declarado: 019 na família SEDEX (SEDEX, SEDEX Hoje, SEDEX 12) e 064 no PAC. Com o 064 o SEDEX 12
+    # volta 400 "Erro ao consultar disponibilidade."
+    servicos_adicionais = if ['39888', '06602', '06599'].include?(params[:forma_envio])
                             ['019']
                           elsif params[:forma_envio] == '74926'
                             []

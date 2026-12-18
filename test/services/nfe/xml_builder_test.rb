@@ -102,6 +102,14 @@ class Nfe::XmlBuilderTest < ActiveSupport::TestCase
     assert_nil inf.at_xpath('n:dest/n:IE', NS)
   end
 
+  test 'a non-contributor recipient is always a final consumer' do
+    inf = doc(build(recipient: recipient(ie_indicator: 9, state_registration: nil))).at_xpath('//n:infNFe', NS)
+
+    assert_equal '9', inf.at_xpath('n:dest/n:indIEDest', NS).text
+    assert_equal '1', inf.at_xpath('n:ide/n:indFinal', NS).text
+    assert_equal '0', doc(build).at_xpath('//n:ide/n:indFinal', NS).text
+  end
+
   test 'item lines and totals' do
     result = build
     inf = doc(result).at_xpath('//n:infNFe', NS)

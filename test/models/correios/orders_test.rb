@@ -92,6 +92,15 @@ class Correios::OrdersTest < ActiveSupport::TestCase
     assert_equal %w[019], body['servicosAdicionais']
   end
 
+  test 'SEDEX 12 goes with the SEDEX declared value additional service' do
+    ENV['CORREIOS_CARTAO_POSTAGEM_2'] = 'card2'
+    ENV['TOKEN_LOG_PRODUCTION2'] = 'token2'
+    body = body_sent_for(build_params('1').merge(forma_envio: '06599'))
+
+    assert_equal '06599', body['codigoservico']
+    assert_equal %w[019], body['servicosAdicionais']
+  end
+
   def destinatario_sent_for(numero, **options)
     ENV['CORREIOS_COD_ARMAZEM'] = '1'
     ENV['CORREIOS_CNPJ_TRANSPORTADORA'] = '123'
