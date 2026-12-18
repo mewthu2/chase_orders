@@ -100,13 +100,14 @@ window.WhatsappCustomerPanel = function ({ $, el, api, json, safe, renderHeader 
         a.rel = "noopener";
         linked.append(a);
       }
-    } else {
+    } else if (["no_phone", "not_found", "ambiguous", "conflict"].includes(data)) {
+      // Só depois de uma consulta concluída: carregando, erro ou sem acesso não é divergência.
       line(linked, "Vínculo não confirmado com a compra.");
     }
   }
   function display(data) {
     shop.replaceChildren();
-    showLinked(data.state === "matched" ? data : null);
+    showLinked(data.state === "matched" ? data : data.state);
     if (data.state !== "matched") {
       line(shop, states[data.state] || states.error, "wa-shop-note");
       return;

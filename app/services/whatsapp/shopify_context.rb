@@ -60,12 +60,17 @@ module Whatsapp
     # O cadastro atual é uma pista de busca, nunca prova de compra. A Shopify
     # aceita buscas livres e customer_id em orders, não um filtro phone:.
     def resolve
-      @state ||= protect do
+      return @state if @state
+
+      # Leituras do banco antes do Timeout: interromper uma consulta no meio deixa a conexão inutilizável.
+      jid = @contact.provider_jid
+      lid = jid.to_s.end_with?('@lid')
+      confirmed = @contact.aliases.pluck(:jid).filter_map { |alias_jid| Phone.from_jid(alias_jid) } if lid
+      linked = @contact.customer
+      @state = protect do
         next :no_phone if @contact.group? || @numbers.empty?
         # Apenas o PN confirmado pelo provedor. Um LID numérico nunca é um telefone.
-        jid = @contact.provider_jid
-        if jid.to_s.end_with?('@lid')
-          confirmed = @contact.aliases.pluck(:jid).filter_map { |alias_jid| Phone.from_jid(alias_jid) }
+        if lid
           next :no_phone if confirmed.empty?
           next :ambiguous unless confirmed.all? { |phone| matches?(phone) }
         elsif jid.present? && !matches?(Phone.from_jid(jid))
@@ -78,7 +83,6 @@ module Whatsapp
         end.uniq
         next :ambiguous if ids.many?
 
-        linked = @contact.customer
         linked_id = linked&.shopify_customer_id.to_s.delete_prefix('gid://shopify/Customer/')
         hints = ids.map { |id| numeric_id(id) }
         hints << linked_id if linked_id.match?(/\A[1-9]\d*\z/)
