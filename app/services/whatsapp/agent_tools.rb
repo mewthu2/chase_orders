@@ -24,17 +24,27 @@ module Whatsapp
     attr_reader :used
 
     # keys: funcionalidades em uso; history: a conversa (para conferir que o e-mail veio da cliente).
-    def initialize(keys, history, graphql: nil)
+    def initialize(keys, history, graphql: nil, customer_context: nil)
       @keys = keys.map(&:to_s) & AutomationCapability::CATALOG.keys
       @history = history
       @graphql = graphql
+      @customer_context = customer_context if @keys.include?('order_lookup')
       @used = []
     end
 
     def any? = @keys.any?
 
     def definitions
-      @keys.map { |key| send("#{key}_definition") }
+      definitions = @keys.map { |key| send("#{key}_definition") }
+      if @customer_context
+        definitions << { type: 'function', function: {
+          name: 'consultar_contexto',
+          description: 'Confere o vínculo da conversa e consulta pedidos, rastreio, carrinhos e cupons pessoais ativos.',
+          parameters: { type: 'object', additionalProperties: false, required: ['email'],
+                        properties: { email: { type: 'string', description: 'E-mail da compra escrito pela cliente.' } } }
+        } }
+      end
+      definitions
     end
 
     # Executa a ferramenta pedida pelo modelo; erros viram resposta para o modelo, nunca exceção.
@@ -43,6 +53,7 @@ module Whatsapp
       result = case name
                when 'consultar_estoque' then @keys.include?('stock_lookup') ? stock(args['produto'], args['tamanho']) : unavailable
                when 'buscar_pedidos' then @keys.include?('order_lookup') ? orders(args['email'], args['numero']) : unavailable
+               when 'consultar_contexto' then @customer_context ? @customer_context.lookup(args['email'].to_s.strip.downcase, overview: true) : unavailable
                else unavailable
                end
       @used << { name: name, args: args.slice('produto', 'tamanho', 'email', 'numero'), result: result }
@@ -166,6 +177,8 @@ module Whatsapp
 
     def orders(email, number)
       email = email.to_s.strip.downcase
+      return @customer_context.lookup(email, number: number) if @customer_context
+
       return { erro: 'E-mail inválido. Peça o e-mail usado na compra.' } unless email.match?(EMAIL)
       unless client_texts.include?(email)
         return { erro: 'A cliente ainda não escreveu esse e-mail na conversa. Peça o e-mail usado na compra.' }
@@ -188,10 +201,10 @@ module Whatsapp
       found = found.select { |o| o['name'].to_s.gsub(/\D/, '') == digits } if digits.present?
       return { encontrado: false, mensagem: 'Nenhum pedido com esse e-mail' + (digits.present? ? " e número #{digits}." : '.') } if found.empty?
 
-      { encontrado: true, pedidos: found.first(5).map { |o| order_summary(o) } }
+      { encontrado: true, pedidos: found.first(5).map { |o| self.class.order_summary(o) } }
     end
 
-    def order_summary(order)
+    def self.order_summary(order)
       tracking = Array(order['fulfillments']).flat_map do |f|
         Array(f['trackingInfo']).map { |t| { situacao: SHIPMENT[f['displayStatus']] || f['displayStatus'].to_s.downcase.tr('_', ' '), codigo: t['number'], link: t['url'], transportadora: t['company'] }.compact }
       end
@@ -208,11 +221,15 @@ module Whatsapp
       @client_texts ||= @history.select { |m| m[:from] == 'cliente' }.map { |m| m[:text].to_s.downcase }.join("\n")
     end
 
+    def self.shopify_client(api_version: nil)
+      session = ShopifyAPI::Auth::Session.new(shop: SHOP, access_token: ENV.fetch('CHASE_ORDERS_TOKEN'))
+      ShopifyAPI::Clients::Graphql::Admin.new(session: session, api_version: api_version)
+    end
+
     def graphql(query, variables)
       return @graphql.call(query, variables) if @graphql
 
-      session = ShopifyAPI::Auth::Session.new(shop: SHOP, access_token: ENV.fetch('CHASE_ORDERS_TOKEN'))
-      ShopifyAPI::Clients::Graphql::Admin.new(session: session).query(query: query, variables: variables).body
+      self.class.shopify_client.query(query: query, variables: variables).body
     end
   end
 end

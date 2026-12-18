@@ -91,7 +91,7 @@
           minute: "2-digit",
         })
       : "";
-  async function api(path, options = {}) {
+  async function api(path, options = {}, panelOnly = false) {
     const headers = {
       Accept: "application/json",
       "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]')
@@ -111,7 +111,8 @@
       );
     }
     if (response.redirected || [401, 403, 404].includes(response.status)) {
-      if (inbox) {
+      if (inbox && !panelOnly) {
+        customerPanel.reset();
         $("wa-messages").replaceChildren();
         $("wa-threads").replaceChildren();
         $("wa-contact-panel").hidden = true;
@@ -380,6 +381,7 @@
     draftNonce,
     draftRequest,
     busy = false;
+  const customerPanel = window.WhatsappCustomerPanel({ $, el, api, json, safe, renderHeader });
   const drafts = new Map(); // Memory only: never store customer text in localStorage.
   const editing = new Map(); // id da mensagem -> texto sendo editado (sobrevive ao polling)
   let openMenu = null;
@@ -621,21 +623,7 @@
     $("wa-contact-phone").textContent = c.group
       ? "Grupo do WhatsApp · o agente não responde aqui"
       : c.phone || "Telefone ainda não informado pelo WhatsApp";
-    $("wa-linked").replaceChildren();
-    if (c.customer) {
-      $("wa-linked").append(
-        el("strong", c.customer.name),
-        el("p", c.customer.phone || ""),
-      );
-      if (c.orders_url) {
-        const a = el("a", "Ver pedidos no Honey");
-        a.href = c.orders_url;
-        a.target = "_blank";
-        a.rel = "noopener";
-        $("wa-linked").append(a);
-      }
-    }
-    $("wa-customer-picker").hidden = !c.can_link_customer;
+    customerPanel.select(c);
     $("wa-send").disabled = busy || c.connection_state !== "connected";
   }
   function renderMessages(rows, { older = false } = {}) {
@@ -821,6 +809,7 @@
     stopRecording();
     const ticket = ++generation;
     switching = true;
+    customerPanel.reset();
     $("wa-send").disabled = true;
     $("wa-text").readOnly = true;
     $("wa-messages").replaceChildren();
@@ -833,6 +822,7 @@
       // Não deixa a conversa anterior aberta pela metade, pronta para receber o envio.
       if (ticket === generation) {
         selected = undefined;
+        customerPanel.reset();
         $("wa-selected").hidden = true;
         $("wa-empty").hidden = false;
       }
@@ -856,7 +846,6 @@
     renderHeader(c);
     $("wa-empty").hidden = true;
     $("wa-selected").hidden = false;
-    $("wa-contact-panel").hidden = true;
     document.querySelector(".wa-workspace").classList.add("chat-open");
     const draft = drafts.get(id);
     fromDraft = false;
@@ -935,25 +924,14 @@
   $("wa-back").onclick = () => {
     document.querySelector(".wa-workspace").classList.remove("chat-open");
   };
-  $("wa-contact-toggle").onclick = safe(async () => {
-    $("wa-contact-panel").hidden = !$("wa-contact-panel").hidden;
-    $("wa-contact-toggle").setAttribute(
-      "aria-expanded",
-      !$("wa-contact-panel").hidden,
-    );
-    if (!$("wa-contact-panel").hidden && selected.can_link_customer)
-      await findCustomers();
-  });
-  $("wa-contact-hide").onclick = () => {
-    $("wa-contact-panel").hidden = true;
-    $("wa-contact-toggle").setAttribute("aria-expanded", "false");
-  };
   async function action(operation, extra = {}) {
-    if (!selected) return;
+    if (!selected || switching) return;
+    const ticket = generation;
     const c = await api(
       `/whatsapp/conversations/${selected.id}`,
       json("PATCH", { operation, ...extra }),
     );
+    if (ticket !== generation) return;
     renderHeader(c);
     await refreshList();
   }
@@ -967,37 +945,6 @@
   $("wa-close").onclick = safe(() =>
     action(selected.state === "closed" ? "reopen" : "close"),
   );
-  async function findCustomers() {
-    const id = selected.id;
-    const result = await api(
-      `/whatsapp/conversations/${id}/customers?q=${encodeURIComponent($("wa-customer-search").value)}`,
-    );
-    if (selected.id !== id) return;
-    $("wa-customer-results").replaceChildren();
-    result.customers.forEach((c) => {
-      const b = el(
-        "button",
-        `${c.name} · ${c.phone || "Sem telefone"}`,
-        "btn btn-light wa-customer-option",
-      );
-      b.onclick = safe(async () => {
-        const data = await api(
-          `/whatsapp/conversations/${id}/link_customer`,
-          json("PATCH", { customer_id: c.id }),
-        );
-        renderHeader(data);
-      });
-      $("wa-customer-results").append(b);
-    });
-    if (!result.customers.length)
-      $("wa-customer-results").append(
-        el(
-          "p",
-          "Nenhum cadastro encontrado. A conversa pode continuar normalmente.",
-        ),
-      );
-  }
-  $("wa-customer-find").onclick = safe(findCustomers);
   $("wa-file").onchange = () => {
     recordedFile = null;
     const file = $("wa-file").files[0];

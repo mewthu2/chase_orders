@@ -41,6 +41,18 @@ module Whatsapp
       self.agent_draft_for_id = nil
     end
 
+    # Chamado com conversa e contato bloqueados. A troca só afeta o vínculo
+    # local. Nunca edita o cadastro Shopify, mescla clientes ou envia mensagem.
+    def change_customer!(customer, user:, agent: false)
+      return if contact.customer_id == customer&.id
+
+      contact.update!(customer: customer)
+      clear_agent_draft
+      self.agent_note = nil
+      save!
+      activities.create!(user: user, action: agent ? 'agent_link_customer' : 'link_customer')
+    end
+
     # O cliente escreveu: conversa finalizada volta a ficar pendente, e o agente volta a valer.
     def customer_wrote!
       attrs = {}
