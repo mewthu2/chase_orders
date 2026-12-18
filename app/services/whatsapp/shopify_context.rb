@@ -1,0 +1,225 @@
+# frozen_string_literal: true
+
+require 'timeout'
+
+module Whatsapp
+  # Uma consulta por conversa, independente do polling das mensagens. O navegador
+  # e o modelo nunca escolhem o telefone, a loja ou o ID Shopify a consultar.
+  class ShopifyContext
+    class Incomplete < StandardError; end
+    class Denied < StandardError; end
+    VERSION = '2026-07' # mesma versão do gateway de cashback (DiscountCustomers)
+    CUSTOMERS = <<~GRAPHQL
+      query ContactCandidates($q: String!) {
+        customers(first: 20, query: $q) {
+          nodes { id defaultPhoneNumber { phoneNumber } }
+          pageInfo { hasNextPage }
+        }
+      }
+    GRAPHQL
+    ORDERS = <<~GRAPHQL
+      query ContactOrders($q: String!, $after: String) {
+        orders(first: 20, sortKey: CREATED_AT, reverse: true, query: $q, after: $after) {
+          pageInfo { hasNextPage endCursor }
+          nodes {
+            id name createdAt cancelledAt phone email customer { id }
+            billingAddress { phone } shippingAddress { phone }
+            displayFinancialStatus displayFulfillmentStatus
+            totalPriceSet { shopMoney { amount currencyCode } }
+            totalDiscountsSet { shopMoney { amount currencyCode } }
+            totalShippingPriceSet { shopMoney { amount currencyCode } }
+            lineItems(first: 10) { nodes { name quantity } }
+            fulfillments { displayStatus trackingInfo { number url company } }
+          }
+        }
+      }
+    GRAPHQL
+    CARTS = <<~GRAPHQL
+      query ContactCarts($q: String!, $after: String, $link: Boolean!) {
+        abandonedCheckouts(first: 40, query: $q, after: $after, sortKey: CREATED_AT, reverse: true) {
+          pageInfo { hasNextPage endCursor }
+          nodes {
+            id createdAt completedAt customer { id } billingAddress { phone } shippingAddress { phone }
+            abandonedCheckoutUrl @include(if: $link)
+            lineItemsQuantity totalPriceSet { shopMoney { amount currencyCode } }
+          }
+        }
+      }
+    GRAPHQL
+
+    def self.allowed?(user)
+      user&.active? && user.can_access_screen?('customers') && user.can_access_screen?('orders')
+    end
+
+    def initialize(contact, graphql: nil)
+      @contact = contact
+      @graphql = graphql
+      @numbers = Phone.checkout_numbers(contact.phone)
+    end
+
+    # O cadastro atual é uma pista de busca, nunca prova de compra. A Shopify
+    # aceita buscas livres e customer_id em orders, não um filtro phone:.
+    def resolve
+      @state ||= protect do
+        next :no_phone if @contact.group? || @numbers.empty?
+        # Apenas o PN confirmado pelo provedor. Um LID numérico nunca é um telefone.
+        jid = @contact.provider_jid
+        if jid.to_s.end_with?('@lid')
+          confirmed = @contact.aliases.pluck(:jid).filter_map { |alias_jid| Phone.from_jid(alias_jid) }
+          next :no_phone if confirmed.empty?
+          next :ambiguous unless confirmed.all? { |phone| matches?(phone) }
+        elsif jid.present? && !matches?(Phone.from_jid(jid))
+          next :ambiguous
+        end
+        candidates = query(CUSTOMERS, q: @numbers.map { |n| "phone:+#{n}" }.join(' OR ')).fetch('customers')
+        next :incomplete if candidates.fetch('pageInfo').fetch('hasNextPage')
+        ids = candidates.fetch('nodes').filter_map do |c|
+          c.fetch('id') if matches?(c.dig('defaultPhoneNumber', 'phoneNumber'))
+        end.uniq
+        next :ambiguous if ids.many?
+
+        linked = @contact.customer
+        linked_id = linked&.shopify_customer_id.to_s.delete_prefix('gid://shopify/Customer/')
+        hints = ids.map { |id| numeric_id(id) }
+        hints << linked_id if linked_id.match?(/\A[1-9]\d*\z/)
+        terms = phone_terms + hints.uniq.map { |id| "customer_id:#{id}" }
+        @orders = pages(ORDERS, 'orders', q: terms.join(' OR ')).select do |row|
+          phones(row).any? { |phone| matches?(phone) }
+        end
+        next :not_found if @orders.empty?
+        next :ambiguous if @orders.any? { |row| conflicting_phone?(row) }
+
+        owners = @orders.map { |o| o.dig('customer', 'id') }.uniq
+        next :ambiguous unless owners.size == 1 && owners.first && (ids | owners).one?
+        @gid = owners.first
+        @customer_id = numeric_id(@gid)
+        next :conflict if linked && linked_id != @customer_id
+        :matched
+      end
+    end
+
+    def call(coupon_after: nil)
+      return { state: resolve } unless resolve == :matched
+
+      data = { state: :matched, orders: @orders.map { |o| summary(o) } }
+      data[:carts] = section { carts } unless coupon_after
+      data[:coupons] = section { PersonalCoupons.new(method(:query)).call(@gid, after: coupon_after) }
+      data
+    end
+
+    # O agente deve conferir o e-mail do pedido que a própria cliente escreveu.
+    # Uma troca automática exige também o número do MESMO pedido.
+    def verified_orders(email)
+      return [] unless %i[matched conflict].include?(resolve) && email.present?
+      @orders.select { |row| row['email'].to_s.strip.casecmp?(email) }
+    end
+
+    def correction_for(email, numbers)
+      return unless resolve == :conflict && numbers.one?
+      return unless verified_orders(email).one? { |row| row['name'].to_s.delete_prefix('#') == numbers.first }
+      Customer.where(shopify_customer_id: [@customer_id, @gid]).limit(2).to_a.then { |rows| rows.first if rows.one? }
+    end
+
+    def summary(row)
+      result = AgentTools.order_summary(row)
+      result[:rastreio].each do |track|
+        track[:link] = https_link(track[:link])
+        track.compact!
+      end
+      result.merge(moeda: row.dig('totalPriceSet', 'shopMoney', 'currencyCode'),
+                   frete: row.dig('totalShippingPriceSet', 'shopMoney'),
+                   desconto: row.dig('totalDiscountsSet', 'shopMoney')).compact
+    end
+
+    private
+
+    def numeric_id(gid)
+      gid.to_s[%r{\Agid://shopify/Customer/([1-9]\d*)\z}, 1] || raise(Incomplete)
+    end
+
+    def matches?(phone) = (@numbers & Phone.checkout_numbers(phone)).any?
+
+    def phones(row)
+      [row['phone'], row.dig('billingAddress', 'phone'), row.dig('shippingAddress', 'phone')].compact_blank
+    end
+
+    def conflicting_phone?(row) = phones(row).any? { |phone| !matches?(phone) }
+
+    def phone_terms
+      @numbers.flat_map { |n| n.start_with?('55') ? [n, n[2..]] : [n] }.map { |n| %("#{n}") }
+    end
+
+    def carts(link: true)
+      # A busca textual só reduz o universo. Mesmo que a Shopify retorne
+      # resultados aproximados, nunca aceite outro ID ou um telefone conflitante.
+      emails = @orders.filter_map { |o| o['email'] }.uniq.select { |e| e.match?(/\A[\w.+-]+@[\w.-]+\z/) }
+      terms = phone_terms + emails.first(5).map { |email| %("#{email}") }
+      q = "status:open recovery_state:not_recovered (#{terms.join(' OR ')})"
+      rows = pages(CARTS, 'abandonedCheckouts', q: q, link: link).filter_map do |row|
+        next if row.fetch('completedAt') || row.dig('customer', 'id') != @gid || conflicting_phone?(row)
+
+        { data: row['createdAt'], quantidade: row['lineItemsQuantity'], total: row.dig('totalPriceSet', 'shopMoney'),
+          link: https_link(row['abandonedCheckoutUrl']) }.compact
+      end
+      { items: rows, link_restricted: !link }
+    rescue Denied
+      raise unless link
+      carts(link: false)
+    end
+
+    def https_link(url)
+      uri = URI.parse(url.to_s)
+      url if uri.is_a?(URI::HTTPS) && uri.host.present? && !uri.userinfo && !url.include?('\\')
+    rescue URI::InvalidURIError
+      nil
+    end
+
+    def pages(document, field, **variables)
+      rows = []
+      cursor = nil
+      5.times do
+        page = query(document, **variables, after: cursor).fetch(field)
+        rows.concat(page.fetch('nodes'))
+        info = page.fetch('pageInfo')
+        return rows.uniq { |row| row.fetch('id') } if info.fetch('hasNextPage') == false
+        cursor = info['endCursor'].presence || raise(Incomplete)
+      end
+      # Não afirme unicidade nem conte um resultado parcial.
+      raise Incomplete
+    end
+
+    def section
+      result = protect { yield }
+      result.is_a?(Hash) ? result : { state: result }
+    end
+
+    def protect
+      Timeout.timeout(7) { yield }
+    rescue Denied
+      :restricted
+    rescue Incomplete
+      :incomplete
+    rescue StandardError => e
+      Rails.logger.warn("Whatsapp::ShopifyContext #{e.class}")
+      :error
+    end
+
+    def query(document, variables)
+      body = if @graphql
+        @graphql.call(document, variables)
+      else
+        @client ||= AgentTools.shopify_client(api_version: VERSION)
+        @client.query(query: document, variables: variables).body
+      end
+      if body['errors'].present?
+        raise Denied if body['errors'].any? { |e| e.dig('extensions', 'code') == 'ACCESS_DENIED' || e['message'].to_s.match?(/access denied|not approved/i) }
+        raise 'Shopify GraphQL'
+      end
+      raise Incomplete if Array(body.dig('extensions', 'search')).any? { |s| s['warnings'].present? }
+      body.fetch('data')
+    rescue ShopifyAPI::Errors::HttpResponseError => e
+      raise Denied if [401, 403].include?(e.response.code)
+      raise
+    end
+  end
+end

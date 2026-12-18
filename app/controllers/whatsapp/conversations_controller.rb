@@ -83,7 +83,7 @@ module Whatsapp
           raise ArgumentError, 'O agente só sugere resposta quando a última mensagem é do cliente.' unless last&.direction == 'incoming'
           raise ArgumentError, 'Nenhuma automação ligada neste número. Ligue uma em Automações.' unless Automation.active_for(conversation.connection_id)
           conversation.agent_note = AgentJob::THINKING
-          AgentJob.perform_later(conversation.id, last.id, true)
+          AgentJob.perform_later(conversation.id, last.id, true, current_user.id)
         else raise ArgumentError, 'Ação inválida.'
         end
         conversation.save!
@@ -98,12 +98,43 @@ module Whatsapp
       head :no_content
     end
 
+    def shopify_context
+      return head :forbidden unless ShopifyContext.allowed?(current_user)
+      conversation = authorized_conversations.find(params[:id])
+      contact = conversation.contact
+      return head :not_found if contact.group?
+      after = params[:coupon_after].presence
+      return head :bad_request if after && !(after.is_a?(String) && after.bytesize <= 1024)
+
+      version = contact.cache_key_with_version
+      result = ShopifyContext.new(contact).call(coupon_after: after)
+      # Não entregue o resultado de uma consulta lenta depois de troca de vínculo ou de acesso.
+      ActiveRecord::Base.uncached do
+        user = User.find(current_user.id)
+        return head :forbidden unless ShopifyContext.allowed?(user)
+        fresh = Conversation.visible_to(user).find(conversation.id).contact
+        return head :conflict unless fresh.cache_key_with_version == version
+        if result[:state] == :matched && fresh.customer
+          result[:customer] = customer_payload(fresh.customer)
+          result[:orders_url] = orders_path(customer_id: fresh.customer_id)
+        end
+        render json: result.merge(contact_version: version)
+      end
+    end
+
     def link_customer
       return head :forbidden unless current_user.can_access_screen?('customers')
       conversation = authorized_conversations.find(params[:id])
       raise ArgumentError, 'Grupo não se vincula a um cliente.' if conversation.contact.group?
       customer = params[:customer_id].present? ? Customer.find(params[:customer_id]) : nil
-      conversation.contact.update!(customer: customer)
+      conversation.with_lock do
+        contact = conversation.contact.lock!
+        if contact.customer_id.to_s != params[:expected_customer_id].to_s ||
+           (params[:contact_version] && params[:contact_version] != contact.cache_key_with_version)
+          return render json: { error: 'O vínculo mudou. Confira a conversa novamente.' }, status: :conflict
+        end
+        conversation.change_customer!(customer, user: current_user)
+      end
       render json: details(conversation)
     end
 
@@ -113,11 +144,11 @@ module Whatsapp
       q = params[:q].to_s.truncate(80)
       if q.present?
         term = "%#{ActiveRecord::Base.sanitize_sql_like(q)}%"
-        matches = Customer.where('name LIKE :q OR first_name LIKE :q OR last_name LIKE :q OR phone LIKE :q', q: term).limit(20)
+        matches = Customer.where('name LIKE :q OR first_name LIKE :q OR last_name LIKE :q OR phone LIKE :q OR email = :exact OR shopify_customer_id = :exact',
+                                 q: term, exact: q.strip).limit(20)
       else
         # MySQL 8 normalization handles formatting without changing the customer registry.
-        digits = conversation.contact.phone.to_s.delete_prefix('+')
-        candidates = [digits, digits.start_with?('55') ? digits[2..] : digits].reject(&:blank?)
+        candidates = Phone.checkout_numbers(conversation.contact.phone).flat_map { |n| n.start_with?('55') ? [n, n[2..]] : [n] }
         matches = Customer.where("REGEXP_REPLACE(phone, '[^0-9]', '') IN (?)", candidates).limit(20)
       end
       render json: { customers: matches.map { |c| customer_payload(c) } }
@@ -135,11 +166,13 @@ module Whatsapp
       people = User.active.order(:name).select { |u| Connection.visible_to(u).where(id: c.connection_id).exists? }
       result = summary(c).merge(assignees: people.map { |u| u.slice(:id, :name) },
         can_link_customer: current_user.can_access_screen?('customers') && !c.contact.group?,
+        can_view_shopify: ShopifyContext.allowed?(current_user) && !c.contact.group?,
+        contact_version: c.contact.cache_key_with_version,
         agent_note: c.agent_note, agent_draft: c.agent_draft, agent_draft_finish: c.agent_draft_finish,
         agent_paused_until: c.agent_paused_until, automation: automation_payload(c))
-      if current_user.can_access_screen?('customers') && c.contact.customer
-        result[:customer] = customer_payload(c.contact.customer)
-        result[:orders_url] = orders_path(customer_id: c.contact.customer_id) if current_user.can_access_screen?('orders')
+      if result[:can_link_customer] && c.contact.customer_id
+        # Nome, telefone e link de pedidos só depois da conferência com a compra.
+        result[:customer] = { id: c.contact.customer_id }
       end
       result
     end
@@ -153,7 +186,8 @@ module Whatsapp
         open_gaps: automation.gaps.open.where(conversation_id: c.id).count }
     end
     def customer_payload(customer)
-      { id: customer.id, name: customer.full_name.presence || customer.name, phone: customer.phone }
+      { id: customer.id, name: customer.full_name.presence || customer.name, phone: customer.phone,
+        shopify_id: customer.shopify_customer_id }
     end
   end
 end

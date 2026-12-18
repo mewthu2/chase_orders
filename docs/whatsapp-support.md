@@ -92,6 +92,24 @@ Primeiro número indicado pelo usuário para homologação: **+55 11 5196-4815**
 - `Na fila` e `Enviando` não são confirmação. `Enviada` requer retorno/eco do provedor; `Entregue`/`Lida` exigem recibo correspondente. Um erro após começar a requisição gera **Envio sem confirmação** e nunca provoca reenvio automático. O conteúdo continua no registro; um erro de transporte do navegador mantém o formulário e reutiliza a mesma chave de envio.
 - Não há notas internas nesta entrega; nenhuma informação de responsável/transferência é enviada como mensagem ao cliente.
 
+## Visão geral da cliente em Conversas
+
+A visão geral abre à direita quando há espaço. Em telas menores, use **Cliente** no cabeçalho da conversa. A seta circular atualiza as consultas sem interferir na mensagem digitada. O polling de mensagens não consulta a Shopify. Cada seção exibe primeiro o registro mais recente e permite abrir os anteriores.
+
+- A consulta usa a conexão B2C do Honey e requer acesso ao número, ao atendimento, a Clientes e a Pedidos. Os dados de pedido, carrinho e cupom são lidos na hora, sem sincronização adicional ou migração. O token e os escopos existentes não são alterados.
+- O telefone vem do contato individual. O cadastro atual da Shopify e um vínculo existente ajudam a localizar pedidos. A confirmação usa o telefone do pedido e dos endereços de cobrança ou entrega. O DDD é obrigatório em números nacionais e celulares brasileiros aceitam a variante antiga sem o nono dígito. Telefones divergentes, mais de uma identidade, ausência de ID e buscas incompletas bloqueiam a exibição. A visão cobre os pedidos localizados e acessíveis à integração, com até 100 candidatos e 10 itens resumidos por pedido.
+- Os carrinhos são checkouts abertos, sem conclusão, do mesmo ID Shopify e sem telefone conflitante. A busca usa o telefone e até cinco e-mails dos pedidos localizados, com até 200 resultados candidatos. Se faltar acesso ao link de recuperação, o Honey tenta consultar os demais campos. Uma seção indisponível não equivale a zero registros.
+- Em Cupons entram apenas descontos com um único código e uma única cliente explícita, ativos e vigentes, com usos disponíveis segundo a Shopify. São considerados os tipos básico, frete grátis e compre X e leve Y. A contagem de usos na Shopify pode ter atraso. O índice de IDs fica em cache por dois minutos. Cada busca percorre até 300 descontos ativos da loja e relê os detalhes dos candidatos. Quando houver mais páginas, use **Continuar busca de cupons**. A confirmação final de uso ocorre no checkout.
+- Em **Vincular cliente Shopify** ou **Trocar cliente Shopify**, confira o cadastro já importado no Honey pelo nome, telefone, e-mail exato ou ID Shopify e confirme. Também é possível desvincular. A troca registra uma atividade e limpa a sugestão do agente. O cadastro na loja e as mensagens permanecem intactos. A seleção manual não libera pedidos de um telefone diferente ou compartilhado.
+
+### Agente do WhatsApp
+
+A funcionalidade **Pedido da cliente** precisa estar ligada na automação ativa daquele número. O contexto só está disponível em conversas reais. Valem os acessos da pessoa que pediu a sugestão ou, na execução automática, da responsável pela conversa e, na ausência dela, de quem criou a automação. Nenhuma funcionalidade é ligada pela instalação.
+
+Além da correspondência do telefone, o agente confere o e-mail exato da compra escrito pela cliente nas últimas 24 horas, em até 30 mensagens recebidas. Ignora mensagens apagadas, importadas ou escritas pela equipe. Recebe até cinco pedidos e os resumos de até três carrinhos e cupons. Links de recuperação e códigos de cupom ficam com a atendente.
+
+Para corrigir um vínculo divergente, o agente exige também o número do mesmo pedido, por exemplo `#12345`, e um único cadastro no Honey para o ID Shopify encontrado. A troca só ocorre se o acesso, a evidência, o contato e o turno ainda conferem. A confirmação da troca ou a dúvida fica para a atendente revisar, sem envio automático nessa situação.
+
 ## Segurança e recuperação
 
 Webhooks usam `X-Honey-Webhook-Token` diferente por conexão, comparado em tempo constante. A instância no caminho, envelope e conteúdo deve corresponder. A Evolution 2.3.7 permite cabeçalhos customizados, mas não fornece aqui uma assinatura HMAC nativa de corpo usada pelo módulo; o segredo compartilhado exige transporte protegido e acesso restrito. O endpoint não usa login de navegador. As demais rotas, inclusive JSON, usam Devise, CSRF, usuário ativo e autorização por número.
