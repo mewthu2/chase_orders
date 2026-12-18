@@ -69,17 +69,18 @@
 
       <div class="od-panel" data-od-panel="envio" hidden>
         <div class="form-grid">
-          <% mode = @b2b_order.pickup? ? 'pickup' : (@b2b_order.freight_service.present? ? 'sedex' : (@b2b_order.carrier_id.present? ? 'carrier' : '')) %>
+          <% mode = @b2b_order.pickup? ? 'pickup' : (@b2b_order.freight_service == B2bOrder::SEDEX_12 ? 'sedex12' : @b2b_order.freight_service.present? ? 'sedex' : (@b2b_order.carrier_id.present? ? 'carrier' : '')) %>
           <div class="form-col-6" id="saleShippingSection">
             <label class="field-label">Forma de Envio</label>
             <select id="shippingModeSelect" class="field-input" required>
               <option value="" <%= 'selected' if mode.blank? %>>Selecione...</option>
-              <option value="sedex" <%= 'selected' if mode == 'sedex' %>>Correios Log</option>
+              <option value="sedex" <%= 'selected' if mode == 'sedex' %>>Correios Log · SEDEX</option>
+              <option value="sedex12" <%= 'selected' if mode == 'sedex12' %>>Correios Log · SEDEX 12</option>
               <option value="carrier" <%= 'selected' if mode == 'carrier' %>>Transportadora</option>
               <option value="pickup" <%= 'selected' if mode == 'pickup' %>>Retirada</option>
             </select>
-            <%# Correios Log vai como SEDEX; transportadora, pelo cadastro dela (CNPJ no Correios e na NF-e); retirada, sem frete. %>
-            <%= form.hidden_field :freight_service, id: 'freightServiceField', value: (mode == 'sedex' ? B2bOrder::SALE_FREIGHT_SERVICES.first : '') %>
+            <%# Correios Log vai como SEDEX (39888) ou SEDEX 12 (06599); transportadora, pelo cadastro dela (CNPJ no Correios e na NF-e); retirada, sem frete. %>
+            <%= form.hidden_field :freight_service, id: 'freightServiceField', value: { 'sedex' => B2bOrder::SALE_FREIGHT_SERVICES.first, 'sedex12' => B2bOrder::SEDEX_12 }[mode].to_s %>
             <%= form.hidden_field :pickup, id: 'pickupField', value: mode == 'pickup' %>
             <input type="hidden" name="b2b_order[carrier_id]" value="" id="saleCarrierBlank" <%= 'disabled' if mode == 'carrier' %>>
             <span class="text-muted-custom d-block mt-1" id="pickupHint" style="<%= 'display: none;' unless mode == 'pickup' %>"><i class="fas fa-info-circle me-1"></i>O cliente busca no galpão do Log: sem frete. No Correios entra como transportadora com o CNPJ do próprio cliente.</span>
@@ -698,7 +699,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
-  // Atacado: SEDEX (Correios Log) ou transportadora do cadastro. Sem Tiny: a escolha vai direto no pedido.
+  // Atacado: SEDEX ou SEDEX 12 (Correios Log) ou transportadora do cadastro. Sem Tiny: a escolha vai direto no pedido.
   var shippingMode = document.getElementById('shippingModeSelect');
   if (shippingMode) {
     var applyShippingMode = function () {
@@ -708,7 +709,7 @@ document.addEventListener('DOMContentLoaded', function () {
       carrierSelect.disabled = mode !== 'carrier';
       carrierSelect.required = mode === 'carrier';
       document.getElementById('saleCarrierBlank').disabled = mode === 'carrier';
-      document.getElementById('freightServiceField').value = mode === 'sedex' ? '<%= B2bOrder::SALE_FREIGHT_SERVICES.first %>' : '';
+      document.getElementById('freightServiceField').value = mode === 'sedex' ? '<%= B2bOrder::SALE_FREIGHT_SERVICES.first %>' : (mode === 'sedex12' ? '<%= B2bOrder::SEDEX_12 %>' : '');
       // Retirada: sem frete (some o bloco do frete e o valor vai zerado).
       var pickup = mode === 'pickup';
       document.getElementById('pickupField').value = pickup ? 'true' : 'false';
