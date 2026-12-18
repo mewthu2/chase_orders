@@ -62,7 +62,9 @@ module Nfe
       @tax = tax || { icms_situation: company.icms_situation, pis_cst: company.pis_cst, cofins_cst: company.cofins_cst }
       @fisco_info = fisco_info
       @purpose = purpose
-      @final_consumer = final_consumer
+      # Destinatário não contribuinte (indIEDest 9) é sempre consumidor final: com indFinal 0 a SEFAZ rejeita (696),
+      # mesmo numa natureza de atacado (cliente com CNPJ e sem IE).
+      @final_consumer = final_consumer || recipient[:ie_indicator].to_i == 9
       @presence = presence.to_s
       @freight_mode = freight_mode.to_s
       @payments = payments.presence || NO_PAYMENT
