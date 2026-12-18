@@ -1,0 +1,232 @@
+// Estado efêmero por seleção. Nenhum dado da Shopify no storage ou no histórico do chat.
+window.WhatsappCustomerPanel = function ({ $, el, api, json, safe, renderHeader }) {
+  const panel = $("wa-contact-panel"), shop = $("wa-shopify"), refresh = $("wa-shopify-refresh"),
+    picker = $("wa-customer-picker"), search = $("wa-customer-search"), results = $("wa-customer-results"),
+    linked = $("wa-linked"), toggle = $("wa-contact-toggle");
+  let contact, request, searchTicket = 0, closed = false;
+  const states = {
+    no_phone: "O WhatsApp ainda não confirmou o telefone deste contato.",
+    not_found: "Não encontramos pedido com este telefone na Shopify.",
+    ambiguous: "Telefone compartilhado ou dados divergentes. Confirme a identidade com a cliente.",
+    conflict: "O vínculo não confere com a compra. Confira o pedido e troque a cliente abaixo.",
+    restricted: "Acesso insuficiente na Shopify.",
+    incomplete: "A busca não foi concluída. Não foi possível confirmar todos os registros.",
+    error: "Não foi possível consultar a Shopify. Tente atualizar.",
+  };
+  const join = (...values) => values.filter(Boolean).join(" · ");
+  function money(value) {
+    if (value?.amount == null || value.amount === "" || !Number.isFinite(Number(value.amount))) return "";
+    const currency = value.currencyCode;
+    return currency && /^[A-Z]{3}$/.test(currency)
+      ? Number(value.amount).toLocaleString("pt-BR", { style: "currency", currency })
+      : String(value.amount);
+  }
+  function date(value) {
+    if (!value || isNaN(Date.parse(value))) return "";
+    return new Date(value).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
+  }
+  function link(target, url, label) {
+    if (!url || !/^https:\/\//i.test(url)) return;
+    const a = el("a", label);
+    a.href = url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    target.append(a);
+  }
+  function line(parent, text, cls = "") {
+    if (text) parent.append(el("div", text, cls));
+  }
+  function order(box, o) {
+    line(box, join(o.numero, o.feito_em), "wa-record-title");
+    line(box, join(o.cancelado && "Cancelado", o.pagamento, !o.cancelado && o.envio), "wa-record-status");
+    const total = money({ amount: o.total, currencyCode: o.moeda });
+    line(box, join(total && "Total " + total, money(o.frete) && "Frete " + money(o.frete),
+      money(o.desconto) && "Desconto " + money(o.desconto)));
+    for (const item of o.rastreio || []) {
+      line(box, join(item.transportadora, item.situacao, item.codigo));
+      link(box, item.link, "Acompanhar entrega ↗");
+    }
+    if (o.itens?.length) {
+      const items = el("details");
+      items.append(el("summary", "Itens do pedido"));
+      o.itens.forEach((item) => line(items, item));
+      box.append(items);
+    }
+  }
+  function cart(box, c) {
+    line(box, date(c.data), "wa-record-title");
+    line(box, join(c.quantidade != null && c.quantidade + (c.quantidade === 1 ? " item" : " itens"), money(c.total)));
+    link(box, c.link, "Abrir carrinho ↗");
+  }
+  function coupon(box, c) {
+    line(box, join(c.codigo, c.status), "wa-record-title");
+    const pct = c.percentual != null && Number(c.percentual).toLocaleString("pt-BR", { style: "percent", maximumFractionDigits: 2 });
+    line(box, join(pct || money(c.valor), c.validade && "Válido até " + date(c.validade)), "wa-record-status");
+    line(box, c.resumo);
+  }
+  function section(title, icon, data, draw, empty) {
+    const block = el("details", undefined, "wa-shop-block"), header = el("summary");
+    block.open = true;
+    header.append(el("i", undefined, "fas fa-" + icon), el("strong", title));
+    block.append(header);
+    if (!data?.items) {
+      line(block, states[data?.state] || states.error, "wa-shop-note");
+      return block;
+    }
+    const count = data.items.length;
+    header.append(el("span", data.next ? (count ? count + "+" : "…") : String(count), "wa-shop-count"));
+    if (!count) line(block, data.next ? "Nenhum nesta parte da busca." : empty, "wa-shop-note");
+    const more = el("details", undefined, "wa-shop-more");
+    if (count > 1) more.append(el("summary", "Ver anteriores (" + (count - 1) + ")"));
+    data.items.forEach((item, index) => {
+      const box = el("article", undefined, "wa-shop-record");
+      draw(box, item);
+      (index ? more : block).append(box);
+    });
+    if (count > 1) block.append(more);
+    if (data.link_restricted) line(block, "A Shopify não liberou os links de recuperação.", "wa-shop-note");
+    return block;
+  }
+  function showLinked(data) {
+    linked.replaceChildren();
+    if (!contact.customer) return;
+    line(linked, "Cadastro vinculado no Honey");
+    if (data?.customer && data.customer.id === contact.customer.id) {
+      linked.append(el("strong", join(data.customer.name, data.customer.phone)));
+      if (data.orders_url) {
+        const a = el("a", "Ver pedidos no Honey");
+        a.href = data.orders_url;
+        a.target = "_blank";
+        a.rel = "noopener";
+        linked.append(a);
+      }
+    } else {
+      line(linked, "Vínculo não confirmado com a compra.");
+    }
+  }
+  function display(data) {
+    shop.replaceChildren();
+    showLinked(data.state === "matched" ? data : null);
+    if (data.state !== "matched") {
+      line(shop, states[data.state] || states.error, "wa-shop-note");
+      return;
+    }
+    const coupons = section("Cupons", "ticket", data.coupons, coupon, "Nenhum cupom pessoal ativo encontrado.");
+    if (data.coupons?.next) {
+      const more = el("button", "Continuar busca de cupons", "wa-pill");
+      more.type = "button";
+      more.onclick = () => load(data);
+      coupons.append(more);
+    }
+    shop.append(section("Pedidos", "box", { items: data.orders }, order, "Nenhum pedido encontrado."),
+      section("Carrinhos", "cart-shopping", data.carts, cart, "Nenhum carrinho abandonado encontrado."), coupons);
+  }
+  async function load(previous) {
+    const current = contact;
+    if (!current?.can_view_shopify) return;
+    request?.abort();
+    const controller = request = new AbortController();
+    refresh.disabled = true;
+    shop.setAttribute("aria-busy", "true");
+    shop.replaceChildren(el("div", "Consultando a Shopify…", "wa-shop-note"));
+    showLinked(false);
+    const after = previous ? "?coupon_after=" + encodeURIComponent(previous.coupons.next) : "";
+    try {
+      const data = await api("/whatsapp/conversations/" + current.id + "/shopify_context.json" + after,
+        { signal: controller.signal, cache: "no-store" }, true);
+      if (controller !== request || current !== contact) return;
+      if (data.contact_version !== current.contact_version) throw new Error();
+      if (previous && data.state === "matched") {
+        data.carts = previous.carts;
+        if (data.coupons?.items) {
+          const codes = new Set(previous.coupons.items.map((c) => c.codigo));
+          data.coupons.items = previous.coupons.items.concat(data.coupons.items.filter((c) => !codes.has(c.codigo)));
+        }
+      }
+      display(data);
+    } catch (err) {
+      if (controller === request && current === contact) {
+        display({ state: [401, 403, 404].includes(err.status) ? "restricted" : "error" });
+      }
+    } finally {
+      if (controller === request) {
+        shop.setAttribute("aria-busy", "false");
+        refresh.disabled = false;
+      }
+    }
+  }
+  function visible(open) {
+    panel.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+    if (open && !shop.childElementCount) load();
+  }
+  function reset() {
+    request?.abort();
+    request = contact = null;
+    searchTicket++;
+    visible(false);
+    shop.replaceChildren();
+    linked.replaceChildren();
+    results.replaceChildren();
+    search.value = "";
+    picker.open = false;
+    panel.scrollTop = 0;
+  }
+  function select(c) {
+    if (contact?.id === c.id && contact.contact_version === c.contact_version &&
+        contact.can_view_shopify === c.can_view_shopify && contact.can_link_customer === c.can_link_customer) return;
+    const same = contact?.id === c.id, open = !panel.hidden;
+    reset();
+    contact = c;
+    shop.hidden = refresh.hidden = !c.can_view_shopify;
+    picker.hidden = !c.can_link_customer;
+    $("wa-link-label").textContent = c.customer ? "Trocar cliente Shopify" : "Vincular cliente Shopify";
+    $("wa-unlink").hidden = !c.customer;
+    showLinked(false);
+    const wide = window.matchMedia("(min-width: 1101px)").matches && panel.parentElement.clientWidth >= 1100;
+    visible(same ? open : wide && c.can_view_shopify && !closed);
+  }
+  const describe = (c) => join(c.name, c.phone, c.shopify_id && "Shopify " + c.shopify_id);
+  async function change(current, customer) {
+    if (contact !== current || !current.can_link_customer) return;
+    const prompt = customer ? "Confirma que esta é a cliente da conversa?\n" + describe(customer) : "Desvincular a cliente desta conversa?";
+    if (!window.confirm(prompt)) return;
+    const updated = await api("/whatsapp/conversations/" + current.id + "/link_customer",
+      json("PATCH", { customer_id: customer?.id || null, expected_customer_id: current.customer?.id || null,
+        contact_version: current.contact_version }), true);
+    if (contact === current) renderHeader(updated);
+  }
+  async function find() {
+    const current = contact, ticket = ++searchTicket;
+    if (!current?.can_link_customer || !picker.open) return;
+    results.replaceChildren(el("small", "Buscando…"));
+    try {
+      const data = await api("/whatsapp/conversations/" + current.id + "/customers?q=" + encodeURIComponent(search.value.trim()), {}, true);
+      if (ticket !== searchTicket || current !== contact) return;
+      results.replaceChildren();
+      data.customers.forEach((c) => {
+        const b = el("button", describe(c), "btn btn-light wa-customer-option");
+        b.type = "button";
+        b.disabled = c.id === current.customer?.id;
+        b.onclick = safe(() => change(current, c));
+        results.append(b);
+      });
+      if (!data.customers.length) line(results, "Nenhum cadastro encontrado no Honey.");
+    } catch (_) {
+      if (ticket === searchTicket) results.replaceChildren(el("small", "Não foi possível buscar cadastros."));
+    }
+  }
+  toggle.onclick = () => {
+    if (!contact) return;
+    closed = !panel.hidden;
+    visible(!closed);
+  };
+  $("wa-contact-hide").onclick = () => { closed = true; visible(false); toggle.focus(); };
+  refresh.onclick = () => load();
+  $("wa-customer-find").onclick = find;
+  $("wa-unlink").onclick = safe(() => change(contact, null));
+  picker.ontoggle = () => { if (picker.open) find(); };
+  search.onkeydown = (event) => { if (event.key === "Enter") { event.preventDefault(); find(); } };
+  window.addEventListener("pagehide", reset);
+  return { select, reset };
+};

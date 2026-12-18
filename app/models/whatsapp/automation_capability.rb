@@ -15,7 +15,7 @@ module Whatsapp
       'order_lookup' => {
         name: 'Pedido da cliente', icon: 'fas fa-box',
         trigger: 'a cliente perguntar sobre um pedido (situação, pagamento, entrega ou rastreio)',
-        does: 'Pede o e-mail usado na compra e procura o pedido na Shopify (situação, itens e rastreio).',
+        does: 'Confere a compra pelo e-mail e telefone. Em conversas autorizadas consulta também carrinhos e cupons pessoais. Para corrigir o vínculo, exige ainda o número do pedido.',
         tool: 'buscar_pedidos',
         guide: 'Se a cliente ainda não escreveu o e-mail da compra na conversa, NÃO chame a ferramenta: peça o e-mail na resposta. ' \
                'Com o e-mail escrito por ela, chame buscar_pedidos (com o número do pedido, se ela disse). ' \

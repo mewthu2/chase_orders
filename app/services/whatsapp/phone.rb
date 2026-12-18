@@ -5,6 +5,28 @@ module Whatsapp
       digits = "55#{digits}" if [10, 11].include?(digits.length) && !value.to_s.start_with?('+')
       digits.match?(/\A[1-9]\d{7,14}\z/) ? "+#{digits}" : nil
     end
+    # Comparação estrita com o checkout. Nunca use só o sufixo, nem complete o DDD.
+    def self.checkout_numbers(value)
+      raw = value.to_s.strip
+      return [] unless raw.match?(/\A\+?[\d\s().-]+\z/)
+
+      digits = raw.gsub(/\D/, '')
+      international = raw.start_with?('+', '00')
+      digits = digits.delete_prefix('00') if raw.start_with?('00')
+      unless international
+        digits = digits[1..] if digits.match?(/\A0[1-9]\d{9,10}\z/)
+        digits = "55#{digits}" if [10, 11].include?(digits.length)
+      end
+      return [] unless digits.match?(/\A[1-9]\d{7,14}\z/)
+      return international ? [digits] : [] unless digits.start_with?('55')
+      return [] unless digits.match?(/\A55[1-9][1-9](?:9\d{8}|[2-9]\d{7})\z/)
+
+      # O nono dígito não transforma um telefone fixo em celular.
+      return [digits] if digits.length == 13 && digits[5] < '6'
+
+      br_variants("#{digits}@s.whatsapp.net").map { |jid| jid.split('@').first }
+    end
+
     def self.individual_jid?(jid) = jid.to_s.match?(/\A[1-9]\d{4,20}(?::\d+)?@(s\.whatsapp\.net|lid)\z/)
     # Grupo: "120363...@g.us" (novo) ou "5511999999999-1600000000@g.us" (antigo). Status e canais ficam de fora.
     def self.group_jid?(jid) = jid.to_s.match?(/\A[1-9]\d{4,25}(?:-\d{6,15})?@g\.us\z/)
