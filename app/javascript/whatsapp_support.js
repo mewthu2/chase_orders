@@ -1250,14 +1250,11 @@
       localStorage.setItem("honey:wa-theme", theme);
     } catch (_) {}
   };
-  // Altura do chat: o painel vai até o pé da janela, qualquer que seja o monitor (antes era um número fixo
-  // e passava da tela). "Expandir" esconde o cabeçalho da página e dá esse espaço às mensagens; a escolha
-  // fica guardada neste navegador.
+  // Com os menus do Honey visíveis, desconta a altura do cabeçalho e o zoom.
+  // Na tela ampliada o próprio layout ocupa a janela inteira.
   const workspace = inbox.querySelector(".wa-workspace");
-  // O zoom do Honey (A-/A+) fica no <html>: a tela mede em pixels da janela, mas a altura em CSS é
-  // multiplicada pelo zoom. Por isso o espaço livre é dividido pelo zoom (em 80%, 100dvh dava 80% da tela).
   const fitHeight = () => {
-    if (!workspace) return;
+    if (!workspace || document.body.classList.contains("wa-tall")) return;
     const zoom = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
     const top = workspace.getBoundingClientRect().top + window.scrollY;
     const avail = (window.innerHeight - top) / zoom;
@@ -1270,7 +1267,8 @@
   const applyTall = (on) => {
     document.body.classList.toggle("wa-tall", on);
     const b = $("wa-tall-toggle");
-    b.title = on ? "Voltar ao tamanho normal" : "Expandir o chat";
+    b.title = on ? "Voltar ao Honey" : "Expandir o chat";
+    b.querySelector("span").textContent = b.title;
     b.setAttribute("aria-label", b.title);
     b.setAttribute("aria-pressed", String(on));
     b.firstElementChild.className = on ? "fas fa-compress" : "fas fa-expand";
@@ -1280,9 +1278,9 @@
     });
   };
   try {
-    applyTall(localStorage.getItem("honey:wa-tall") === "1");
+    applyTall(localStorage.getItem("honey:wa-tall") !== "0");
   } catch (_) {
-    applyTall(false);
+    applyTall(true);
   }
   $("wa-tall-toggle").onclick = () => {
     const on = !document.body.classList.contains("wa-tall");
