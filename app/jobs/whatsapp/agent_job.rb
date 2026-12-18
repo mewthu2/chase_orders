@@ -20,7 +20,7 @@ module Whatsapp
     end
 
     # force: pedido manual ("Pedir sugestão"), roda mesmo com o agente pausado e sempre como rascunho.
-    def perform(conversation_id, message_id, force = false)
+    def perform(conversation_id, message_id, force = false, requested_by_id = nil)
       conversation = Conversation.find_by(id: conversation_id) || return
       unless current_turn?(conversation, message_id, force)
         # Cliente escreveu de novo: o job da mensagem mais nova cuida. Outro motivo: para de "pensar".
@@ -34,7 +34,7 @@ module Whatsapp
       history = conversation.messages.where(historical: [false, true]).order(sent_at: :desc, id: :desc).limit(Agent::HISTORY).to_a.reverse
       rows = history.map { |m| { from: m.direction == 'incoming' ? 'cliente' : 'loja', text: m.deleted? ? '[mensagem apagada]' : m.body.presence || "[#{m.preview}]", at: m.sent_at } }
       decision = begin
-        Agent.new(automation).decide(rows, contact_name: conversation.contact.display_name, subject: conversation)
+        Agent.new(automation, requested_by_id: requested_by_id).decide(rows, contact_name: conversation.contact.display_name, subject: conversation)
       rescue Agent::NotConfigured, Agent::Failure => e
         conversation.update_columns(agent_note: "Agente indisponível: #{e.message}".truncate(500), updated_at: Time.current)
         return
@@ -42,13 +42,14 @@ module Whatsapp
 
       send_now = nil
       conversation.connection.with_lock do
-        conversation.reload
+        conversation.lock!
         # Alguém respondeu ou o cliente escreveu de novo enquanto o agente pensava.
         unless current_turn?(conversation, message_id, force)
           settle(conversation) unless newer_customer_message?(conversation, message_id)
           return
         end
         return settle(conversation) if conversation.agent_paused? && !force
+        decision.customer_context&.apply!(conversation, decision)
         apply(conversation, automation, decision, message_id, auto: automation.auto? && !force, force: force) { |m| send_now = m }
       end
       SendJob.perform_later(send_now.id) if send_now
