@@ -46,9 +46,10 @@ class B2bOrder < ApplicationRecord
 
   # Serviços de frete do Correios Log (forma_frete no Tiny). O fluxo dos Correios do Honey
   # (HoneyB2bLog) só aceita exatamente estes nomes.
-  FREIGHT_SERVICES = ['SEDEX CORREIOS LOG+', 'PAC CORREIOS LOG+', 'SEDEX HOJE LOG+'].freeze
-  # Pedido do atacado: Correios Log só por SEDEX (ou transportadora, que não usa serviço).
-  SALE_FREIGHT_SERVICES = ['SEDEX CORREIOS LOG+'].freeze
+  SEDEX_12 = 'SEDEX 12 CORREIOS LOG+'.freeze
+  FREIGHT_SERVICES = ['SEDEX CORREIOS LOG+', 'PAC CORREIOS LOG+', 'SEDEX HOJE LOG+', SEDEX_12].freeze
+  # Pedido do atacado: Correios Log por SEDEX ou SEDEX 12 (ou transportadora, que não usa serviço).
+  SALE_FREIGHT_SERVICES = ['SEDEX CORREIOS LOG+', SEDEX_12].freeze
   # Abastecimento por SEDEX normal (sem mão própria).
   STOCK_TRANSFER_SEDEX = 'SEDEX CORREIOS LOG+'.freeze
 
@@ -68,7 +69,7 @@ class B2bOrder < ApplicationRecord
   }.freeze
 
   validates :freight_service, inclusion: { in: FREIGHT_SERVICES }, allow_blank: true
-  validates :freight_service, inclusion: { in: SALE_FREIGHT_SERVICES, message: 'do atacado é só SEDEX' },
+  validates :freight_service, inclusion: { in: SALE_FREIGHT_SERVICES, message: 'do atacado é só SEDEX ou SEDEX 12' },
                               allow_blank: true, if: -> { sale? && freight_service_changed? }
   validates :freight_service, inclusion: { in: [STOCK_TRANSFER_SEDEX], message: 'do abastecimento é só SEDEX' },
                               allow_blank: true, if: -> { stock_transfer? && freight_service_changed? }
@@ -328,10 +329,12 @@ class B2bOrder < ApplicationRecord
     stock_transfer? && carrier_id.present?
   end
 
-  # "Correios Log", "Transportadora · Nome" ou "Retirada" (atacado).
+  # "Correios Log", "Correios Log · SEDEX 12", "Transportadora · Nome" ou "Retirada" (atacado).
   def shipping_label
     return 'Retirada' if pickup?
     return "Transportadora · #{carrier&.name}" if carrier_id.present? && freight_service.blank?
+
+    return 'Correios Log · SEDEX 12' if freight_service == SEDEX_12
 
     freight_service.present? ? 'Correios Log' : nil
   end

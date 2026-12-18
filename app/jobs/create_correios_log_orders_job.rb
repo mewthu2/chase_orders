@@ -179,6 +179,8 @@ class CreateCorreiosLogOrdersJob < ActiveJob::Base
                          '39870'
                        when 'SEDEX HOJE LOG+'
                          '06602'
+                       when 'SEDEX 12 CORREIOS LOG+'
+                         '06599'
                        else
                          attempt.update(error: 'Forma de Envio desconhecida', status: :error)
                          return attempt

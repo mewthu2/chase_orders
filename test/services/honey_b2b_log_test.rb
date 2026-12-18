@@ -62,6 +62,16 @@ class HoneyB2bLogTest < ActiveSupport::TestCase
     assert Attempt.create_correios_order_honey.where(b2b_order_id: o.id).success.exists?
   end
 
+  test 'a wholesale order by SEDEX 12 goes to Correios as 06599' do
+    o = order(freight_service: B2bOrder::SEDEX_12)
+    assert_equal 'Correios Log · SEDEX 12', o.shipping_label
+    sent = capture_creation { HoneyB2bLog.create_pending! }
+
+    assert_equal '06599', sent[:params][:forma_envio]
+    assert_nil sent[:params][:cnpj_transportadora]
+    assert_nil sent[:params][:mao_propria]
+  end
+
   test 'the same SKU in two lines goes to Correios as one item with the quantities added' do
     o = order
     o.b2b_order_items.create!(sku: 'sku1 ', name: 'Legging', quantity: 3, price: 50)

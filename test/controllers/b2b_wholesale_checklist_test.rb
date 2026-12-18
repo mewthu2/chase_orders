@@ -51,10 +51,11 @@ class B2bWholesaleChecklistTest < ActionDispatch::IntegrationTest
     get new_b2b_order_path
     assert_select '#fixedFreightSelect option[selected]', text: 'Frete da tabela (pelo valor do pedido)'
     assert_select 'input#freightValueField[value="300.0"]'
-    assert_select '#shippingModeSelect option', text: 'Correios Log'
+    assert_select '#shippingModeSelect option', text: 'Correios Log · SEDEX'
+    assert_select '#shippingModeSelect option', text: 'Correios Log · SEDEX 12'
     assert_select '#shippingModeSelect option', text: 'Transportadora'
     assert_select '#shippingModeSelect option', text: 'Retirada'
-    assert_select '#shippingModeSelect option', count: 4
+    assert_select '#shippingModeSelect option', count: 5
 
     big = { '0' => { sku: 'SKU1', name: 'Produto', quantity: 60, price: 100 } }
     post b2b_orders_path, params: { b2b_order: { client_id: @client.id, payment_method: 'pix', fixed_freight: 'true', freight_value: 1, b2b_order_items_attributes: big } }

@@ -10,6 +10,7 @@
 # autorizada na SEFAZ, e o XML autorizado vai para o Correios.
 class HoneyB2bLog
   SEDEX_SERVICE = '39888'.freeze
+  SEDEX_12_SERVICE = '06599'.freeze
   CARRIER_SERVICE = '74926'.freeze
   DECLARED_VALUE = '50.00'.freeze # o mesmo valor declarado que o fluxo do Tiny usa
   FALLBACK_EMAIL = 'contato@chasebrasil.com'.freeze
@@ -296,6 +297,8 @@ class HoneyB2bLog
                             [CARRIER_SERVICE, digits(@order.carrier.registration), false]
                           elsif @order.sale? && @order.freight_service.blank?
                             [nil, nil, false]
+                          elsif @order.sale? && @order.freight_service == B2bOrder::SEDEX_12
+                            [SEDEX_12_SERVICE, nil, false]
                           else
                             # Abastecimento por SEDEX: com mão própria, a não ser que tenha escolhido SEDEX normal.
                             [SEDEX_SERVICE, nil, @order.hand_delivery?]

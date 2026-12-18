@@ -92,12 +92,12 @@ class B2bOrderTest < ActiveSupport::TestCase
     assert order.valid?
   end
 
-  test 'freight_service only accepts the Correios Log services (or blank); a new wholesale order only SEDEX' do
+  test 'freight_service only accepts the Correios Log services (or blank); a new wholesale order only SEDEX or SEDEX 12' do
     base = { kind: :sale, user: @user, client: @client }
     pac = B2bOrder.new(base.merge(freight_service: 'PAC CORREIOS LOG+'))
     pac.b2b_order_items.build(sku: 'ABC', name: 'Produto', quantity: 1, price: 1)
     assert_not pac.valid?
-    assert_includes pac.errors[:freight_service], 'do atacado é só SEDEX'
+    assert_includes pac.errors[:freight_service], 'do atacado é só SEDEX ou SEDEX 12'
 
     B2bOrder::SALE_FREIGHT_SERVICES.each do |service|
       order = B2bOrder.new(base.merge(freight_service: service))
@@ -111,7 +111,7 @@ class B2bOrderTest < ActiveSupport::TestCase
     invalid = B2bOrder.new(base.merge(freight_service: 'FOGUETE EXPRESS'))
     invalid.b2b_order_items.build(sku: 'ABC', name: 'Produto', quantity: 1, price: 1)
     refute invalid.valid?
-    assert_equal %w[SEDEX\ CORREIOS\ LOG+ PAC\ CORREIOS\ LOG+ SEDEX\ HOJE\ LOG+], B2bOrder::FREIGHT_SERVICES
+    assert_equal %w[SEDEX\ CORREIOS\ LOG+ PAC\ CORREIOS\ LOG+ SEDEX\ HOJE\ LOG+ SEDEX\ 12\ CORREIOS\ LOG+], B2bOrder::FREIGHT_SERVICES
   end
 
   test 'stock transfers are Tiny orders, except the old ones that became a nota fiscal' do
