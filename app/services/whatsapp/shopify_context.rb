@@ -117,7 +117,8 @@ module Whatsapp
       end
     end
 
-    def call(coupon_after: nil, include_exchanges: false, use_confirmation: false)
+    def call(coupon_after: nil, include_exchanges: false, use_confirmation: false, include_martz: false)
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       # Só a visão geral da atendente usa a confirmação. O agente continua
       # exigindo a comprovação pelo telefone e pelas mensagens da cliente.
       manual = use_confirmation && @contact.confirmed_shopify_customer_id.present?
@@ -127,7 +128,8 @@ module Whatsapp
       data = { state: :matched, orders: @orders.map { |o| panel_order(o) } }
       data[:identity_confirmed] = true if manual
       data[:carts] = section { carts } unless coupon_after
-      data[:coupons] = section { PersonalCoupons.new(method(:query)).call(@gid, after: coupon_after) }
+      coupons = PersonalCoupons.new(method(:query))
+      data[:coupons] = section { coupons.call(@gid, after: coupon_after) }
       # A consulta do agente não inclui protocolos, vales ou reembolsos.
       if include_exchanges
         data[:exchanges] = section do
@@ -136,6 +138,18 @@ module Whatsapp
           args = { orders: @orders.map { |o| o.except('customAttributes') }, phone: @contact.phone }
           args[:confirmed_customer_id] = @gid if manual
           PodeTrocar.new.call(**args)
+        end
+      end
+      # Preserve os resultados anteriores se a consulta já estiver demorada.
+      # A continuação pagina somente o catálogo Shopify.
+      if include_martz && !coupon_after
+        remaining = 25 - (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started)
+        data[:martz] = if remaining.positive?
+          section(timeout: [remaining, 7].min) do
+            MartzBonuses.new(coupons).call(gid: @gid, orders: @orders, profile: @profile)
+          end
+        else
+          { state: :incomplete }
         end
       end
       data
@@ -270,13 +284,13 @@ module Whatsapp
       raise Incomplete
     end
 
-    def section
-      result = protect { yield }
+    def section(timeout: 7)
+      result = protect(timeout: timeout) { yield }
       result.is_a?(Hash) ? result : { state: result }
     end
 
-    def protect
-      Timeout.timeout(7) { yield }
+    def protect(timeout: 7)
+      Timeout.timeout(timeout) { yield }
     rescue Denied
       :restricted
     rescue Incomplete

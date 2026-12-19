@@ -135,7 +135,8 @@ module Whatsapp
       return head :bad_request if after && !(after.is_a?(String) && after.bytesize <= 1024)
 
       version = contact.cache_key_with_version
-      result = ShopifyContext.new(contact).call(coupon_after: after, include_exchanges: true, use_confirmation: true)
+      result = ShopifyContext.new(contact).call(coupon_after: after, include_exchanges: true,
+                                               use_confirmation: true, include_martz: true)
       # Não entregue o resultado de uma consulta lenta depois de troca de vínculo ou de acesso.
       ActiveRecord::Base.uncached do
         user = User.find(current_user.id)

@@ -25,6 +25,12 @@ class WhatsappShopifyContextTest < ActiveSupport::TestCase
     end
   end
 
+  test 'the agent does not receive Martz data or initiate Martz requests' do
+    Whatsapp::MartzBonuses.stub(:new, ->(*) { flunk 'Unexpected Martz lookup' }) do
+      refute lookup.key?(:martz)
+    end
+  end
+
   test 'an explicitly confirmed GID without orders can still have an open cart and a personal coupon' do
     @contact.customer = Customer.new(shopify_customer_id: GID)
     @contact.confirmed_shopify_customer_id = GID

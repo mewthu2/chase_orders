@@ -64,8 +64,63 @@ window.WhatsappCustomerPanel = function ({ $, el, api, json, safe, renderHeader 
   function coupon(box, c) {
     line(box, join(c.codigo, c.status), "wa-record-title");
     const pct = c.percentual != null && Number(c.percentual).toLocaleString("pt-BR", { style: "percent", maximumFractionDigits: 2 });
-    line(box, join(pct || money(c.valor), c.validade && "Válido até " + date(c.validade)), "wa-record-status");
+    const source = c.origem === "Martz" && (pct ? "Desconto Martz" : "Cashback Martz");
+    const minimum = money(c.minimo), created = date(c.gerado_em), expiry = date(c.validade);
+    line(box, join(source, pct, money(c.valor), expiry && "Válido até " + expiry), "wa-record-status");
+    line(box, minimum && "Compra mínima de " + minimum);
+    line(box, created && "Gerado em " + created);
     line(box, c.resumo);
+  }
+  // A primeira fonte tem prioridade. Complete os dados sem misturar dois tipos de desconto.
+  function mergeCoupons(first = [], second = []) {
+    const byCode = new Map();
+    for (const c of first.concat(second)) {
+      const code = c.codigo?.trim();
+      if (!code) continue;
+      const key = code.toUpperCase(), existing = byCode.get(key);
+      if (!existing) {
+        byCode.set(key, { ...c, codigo: code });
+        continue;
+      }
+      for (const field of ["status", "validade", "minimo", "gerado_em", "resumo"]) existing[field] ||= c[field];
+      if (!existing.valor && existing.percentual == null) {
+        existing.valor = c.valor;
+        existing.percentual = c.percentual;
+      }
+    }
+    return Array.from(byCode.values());
+  }
+  function coupons(data) {
+    const { coupons: shopify, martz } = data;
+    const notes = [];
+    if (!shopify?.items) {
+      notes.push(shopify?.state === "incomplete" ? "Busca de cupons incompleta na Shopify." : states[shopify?.state] || states.error);
+    }
+    if (!martz?.items) {
+      const messages = {
+        unconfigured: "A integração com a Martz ainda não foi configurada.",
+        restricted: "A Martz não autorizou a consulta.",
+        shopify_restricted: "A Shopify não autorizou a verificação dos bônus da Martz.",
+        rate_limited: "Limite de consultas da Martz atingido. Tente mais tarde.",
+        incomplete: "Busca de cupons incompleta na Martz.",
+        ambiguous: "Não foi possível confirmar a identidade da cliente na Martz.",
+        not_found: "Cadastro não encontrado na Martz.",
+      };
+      notes.push(messages[martz?.state] || "Não foi possível consultar a Martz. Tente atualizar.");
+    } else if (martz.partial) {
+      notes.push("Busca parcial na Martz. Só aparecem cupons verificados.");
+    }
+    const items = mergeCoupons(martz?.items, shopify?.items);
+    const block = section("Cupons", "ticket", { items, next: shopify?.next, partial: notes.length > 0 },
+      coupon, "Nenhum cupom pessoal ativo encontrado.");
+    for (const note of notes) line(block, note, "wa-shop-note");
+    if (shopify?.next) {
+      const current = contact, more = el("button", "Continuar busca de cupons", "wa-pill");
+      more.type = "button";
+      more.onclick = () => { if (current === contact) return load(data); };
+      block.append(more);
+    }
+    return block;
   }
   const exchangeStatuses = {
     pending: "Pendente", approved: "Aprovada", received: "Produto recebido",
@@ -176,16 +231,9 @@ window.WhatsappCustomerPanel = function ({ $, el, api, json, safe, renderHeader 
       line(shop, states[data.state] || states.error, "wa-shop-note");
       return;
     }
-    const coupons = section("Cupons", "ticket", data.coupons, coupon, "Nenhum cupom pessoal ativo encontrado.");
-    if (data.coupons?.next) {
-      const more = el("button", "Continuar busca de cupons", "wa-pill");
-      more.type = "button";
-      more.onclick = () => load(data);
-      coupons.append(more);
-    }
     shop.append(section("Pedidos", "box", { items: data.orders }, order, "Nenhum pedido encontrado."),
       exchanges(data.exchanges),
-      section("Carrinhos", "cart-shopping", data.carts, cart, "Nenhum carrinho abandonado encontrado."), coupons);
+      section("Carrinhos", "cart-shopping", data.carts, cart, "Nenhum carrinho abandonado encontrado."), coupons(data));
   }
   async function load(previous) {
     const current = contact;
@@ -204,9 +252,9 @@ window.WhatsappCustomerPanel = function ({ $, el, api, json, safe, renderHeader 
       if (data.contact_version !== current.contact_version) throw new Error();
       if (previous && data.state === "matched") {
         data.carts = previous.carts;
+        data.martz ??= previous.martz;
         if (data.coupons?.items) {
-          const codes = new Set(previous.coupons.items.map((c) => c.codigo));
-          data.coupons.items = previous.coupons.items.concat(data.coupons.items.filter((c) => !codes.has(c.codigo)));
+          data.coupons.items = mergeCoupons(previous.coupons.items, data.coupons.items);
         }
       }
       display(data);

@@ -345,6 +345,45 @@ class WhatsappShopifyContextAccessTest < ActionDispatch::IntegrationTest
     assert_equal 'PESSOAL', data.dig('coupons', 'items').sole['codigo']
   end
 
+  test 'only verified orders reach Martz and a failed lookup preserves personal coupons' do
+    @orders << @orders.first.merge('id' => 'gid://shopify/Order/2', 'name' => '#5002',
+                                   'customer' => { 'id' => OTHER }, 'shippingAddress' => { 'phone' => '21988887777' })
+    calls = []
+    lookup = lambda do |**args|
+      calls << args
+      { state: :restricted }
+    end
+    Whatsapp::MartzBonuses.stub(:new, ->(_coupons) { lookup }) do
+      with_exchange_lookup(->(**_) { { items: [] } }) do
+        get @route, params: { martz_id: 'ignored', email: 'wrong@example.test', customer_id: @wrong.id }
+        assert_response :success
+        assert_equal 'restricted', response.parsed_body.dig('martz', 'state')
+        assert_equal 'PESSOAL', response.parsed_body.dig('coupons', 'items').sole['codigo']
+        assert_equal GID, calls.sole[:gid]
+        assert_equal ['#5001'], calls.sole[:orders].pluck('name')
+        get @route, params: { coupon_after: 'more' }
+        refute response.parsed_body.key?('martz')
+        @conversation.contact.update!(customer: @wrong)
+        get @route
+        assert_equal 'conflict', response.parsed_body['state']
+        refute response.parsed_body.key?('martz')
+        assert_equal 1, calls.length
+      end
+    end
+  end
+
+  test 'changing the selected customer while reading Martz discards the entire response' do
+    lookup = lambda do |**_|
+      @conversation.contact.update!(customer: @wrong)
+      { items: [{ codigo: 'PRIVATE' }] }
+    end
+    Whatsapp::MartzBonuses.stub(:new, ->(_coupons) { lookup }) do
+      with_exchange_lookup(->(**_) { { items: [] } }) { get @route }
+    end
+    assert_response :conflict
+    assert_empty response.body
+  end
+
   private
 
   def confirmation
