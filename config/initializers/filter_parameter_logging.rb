@@ -9,3 +9,4 @@ Rails.application.config.filter_parameters += [
 
 # WhatsApp payloads and QR codes never appear in Rails request logs.
 Rails.application.config.filter_parameters += [:apikey, :qr_data, :base64, :media, :data, :body, :webhook, :authorization]
+Rails.application.config.filter_parameters += [:cpf, :customer_query]

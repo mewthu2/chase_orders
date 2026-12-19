@@ -2,7 +2,7 @@ module Whatsapp
   class ConversationsController < BaseController
     before_action :require_attendance
     before_action -> { head :forbidden unless current_user.can?('whatsapp_attend', 'C') }, only: :create
-    before_action -> { head :forbidden unless current_user.can?('whatsapp_attend', 'E') }, only: [:update, :bulk_close]
+    before_action -> { head :forbidden unless current_user.can?('whatsapp_attend', 'E') }, only: [:update, :bulk_close, :link_customer]
     def index
       @connections = authorized_connections.order(:name)
       respond_to do |format|
@@ -135,13 +135,16 @@ module Whatsapp
       return head :bad_request if after && !(after.is_a?(String) && after.bytesize <= 1024)
 
       version = contact.cache_key_with_version
-      result = ShopifyContext.new(contact).call(coupon_after: after, include_exchanges: true)
+      result = ShopifyContext.new(contact).call(coupon_after: after, include_exchanges: true, use_confirmation: true)
       # Não entregue o resultado de uma consulta lenta depois de troca de vínculo ou de acesso.
       ActiveRecord::Base.uncached do
         user = User.find(current_user.id)
         return head :forbidden unless ShopifyContext.allowed?(user) && user.can_access_screen?('whatsapp_attend')
         fresh = Conversation.visible_to(user).find(conversation.id).contact
         return head :conflict if fresh.group? || fresh.cache_key_with_version != version
+        if result[:identity_confirmed] && fresh.customer&.shopify_customer_id != contact.confirmed_shopify_customer_id
+          return head :conflict
+        end
         if result[:state] == :matched && fresh.customer
           result[:customer] = customer_payload(fresh.customer)
           result[:orders_url] = orders_path(customer_id: fresh.customer_id)
@@ -152,16 +155,25 @@ module Whatsapp
 
     def link_customer
       return head :forbidden unless current_user.can_access_screen?('customers')
+      confirm = params[:identity_confirmed] == true
+      return head :forbidden if confirm && !ShopifyContext.allowed?(current_user)
+      raise ArgumentError, 'Cadastro inválido.' if params[:customer_id].present? && !params[:customer_id].to_s.match?(/\A[1-9]\d*\z/)
       conversation = authorized_conversations.find(params[:id])
-      raise ArgumentError, 'Grupo não se vincula a um cliente.' if conversation.contact.group?
-      customer = params[:customer_id].present? ? Customer.find(params[:customer_id]) : nil
       conversation.with_lock do
         contact = conversation.contact.lock!
+        raise ArgumentError, 'Grupo não se vincula a um cliente.' if contact.group?
         if contact.customer_id.to_s != params[:expected_customer_id].to_s ||
-           (params[:contact_version] && params[:contact_version] != contact.cache_key_with_version)
+           ((confirm || params[:contact_version]) && params[:contact_version] != contact.cache_key_with_version)
           return render json: { error: 'O vínculo mudou. Confira a conversa novamente.' }, status: :conflict
         end
-        conversation.change_customer!(customer, user: current_user)
+        customer = Customer.lock.find(params[:customer_id]) if params[:customer_id].present?
+        if confirm
+          raise ArgumentError, 'Selecione um cadastro Shopify válido.' unless ShopifyContext.customer_gid(customer&.shopify_customer_id)
+          if params[:expected_shopify_id] != customer.shopify_customer_id
+            return render json: { error: 'O cadastro mudou. Busque a cliente novamente.' }, status: :conflict
+          end
+        end
+        conversation.change_customer!(customer, user: current_user, confirm_identity: confirm)
       end
       render json: details(conversation)
     end
@@ -169,8 +181,16 @@ module Whatsapp
     def customers
       return head :forbidden unless current_user.can_access_screen?('customers')
       conversation = authorized_conversations.find(params[:id])
-      q = params[:q].to_s.truncate(80)
-      if q.present?
+      return head :not_found if conversation.contact.group?
+      q = (params[:customer_query] || params[:q]).to_s.strip.truncate(80)
+      if params.key?(:cpf)
+        return head :forbidden unless ShopifyContext.allowed?(current_user)
+        cpf = request.request_parameters['cpf']
+        unless request.post? && cpf.is_a?(String) && CustomerByCpf.valid?(cpf)
+          raise ArgumentError, 'Informe um CPF válido com 11 dígitos.'
+        end
+        matches = CustomerByCpf.call(cpf).order(:id).limit(20)
+      elsif q.present?
         term = "%#{ActiveRecord::Base.sanitize_sql_like(q)}%"
         matches = Customer.where('name LIKE :q OR first_name LIKE :q OR last_name LIKE :q OR phone LIKE :q OR email = :exact OR shopify_customer_id = :exact',
                                  q: term, exact: q.strip).limit(20)
@@ -219,13 +239,13 @@ module Whatsapp
     def details(c)
       people = User.active.order(:name).select { |u| Connection.visible_to(u).where(id: c.connection_id).exists? }
       result = summary(c).merge(assignees: people.map { |u| u.slice(:id, :name) },
-        can_link_customer: current_user.can_access_screen?('customers') && !c.contact.group?,
+        can_link_customer: current_user.can?('whatsapp_attend', 'E') && current_user.can_access_screen?('customers') && !c.contact.group?,
         can_view_shopify: ShopifyContext.allowed?(current_user) && !c.contact.group?,
         contact_version: c.contact.cache_key_with_version,
         agent_note: c.agent_note, agent_draft: c.agent_draft, agent_draft_finish: c.agent_draft_finish,
         agent_paused_until: c.agent_paused_until, automation: automation_payload(c))
-      if result[:can_link_customer] && c.contact.customer_id
-        # Nome, telefone e link de pedidos só depois da conferência com a compra.
+      if (result[:can_link_customer] || result[:can_view_shopify]) && c.contact.customer_id
+        # Nome, telefone e link de pedidos só depois da conferência da identidade.
         result[:customer] = { id: c.contact.customer_id }
       end
       result

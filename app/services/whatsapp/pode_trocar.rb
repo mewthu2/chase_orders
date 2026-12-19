@@ -22,11 +22,17 @@ module Whatsapp
       @client_secret = client_secret
     end
 
-    def call(orders:, phone:)
+    def call(orders:, phone:, confirmed_customer_id: nil)
       return { state: :unconfigured } if @client_id.blank? || @client_secret.blank?
+      return { state: :incomplete } if orders.empty?
 
-      numbers = Phone.checkout_numbers(phone)
-      return { state: :incomplete } if numbers.empty? || orders.empty?
+      if confirmed_customer_id.nil?
+        contact_numbers = Phone.checkout_numbers(phone)
+        return { state: :incomplete } if contact_numbers.empty?
+      else
+        return { state: :incomplete } unless confirmed_customer_id.to_s.match?(%r{\Agid://shopify/Customer/[1-9]\d*\z})
+        return { state: :incomplete } unless orders.all? { |order| order.dig('customer', 'id') == confirmed_customer_id }
+      end
 
       by_id = orders.index_by { |order| order_id(order['id']) }
       return { state: :incomplete } if by_id.key?(nil) || by_id.size != orders.size
@@ -49,7 +55,7 @@ module Whatsapp
           next
         end
 
-        unless row['platform'] == 'shopify' && verified?(row, order, numbers) &&
+        unless row['platform'] == 'shopify' && verified?(row, order, contact_numbers) &&
                (OPEN.include?(row['status']) || CLOSED.include?(row['status']))
           partial = true
           next
@@ -81,17 +87,26 @@ module Whatsapp
     def number(value) = value.to_s.strip.delete_prefix('#')
     def email(value) = value.to_s.strip.downcase
 
-    def verified?(row, order, numbers)
+    def verified?(row, order, contact_numbers)
       return false unless number(row['order_number']) == number(order['name'])
 
       customer = row['customer']
       return false unless customer.is_a?(Hash)
-      if customer['phone'].present?
-        return false if (numbers & Phone.checkout_numbers(customer['phone'])).empty?
-      end
 
       expected = email(order['email'])
-      expected.empty? ? customer['phone'].present? : email(customer['email']) == expected
+      return false if expected.present? && email(customer['email']) != expected
+      return expected.present? if customer['phone'].blank?
+
+      actual = Phone.checkout_numbers(customer['phone'])
+      return contact_numbers.intersect?(actual) if contact_numbers
+
+      # Na confirmação manual só valem os telefones desta compra. Sem e-mail
+      # para confirmar, telefones divergentes deixam a troca ambígua.
+      phones = [order['phone'], order.dig('billingAddress', 'phone'), order.dig('shippingAddress', 'phone')].compact_blank
+      return expected.present? if phones.empty?
+
+      matches = phones.map { |phone| Phone.checkout_numbers(phone).intersect?(actual) }
+      expected.empty? ? matches.all? : matches.any?
     end
 
     def each_request(terms)

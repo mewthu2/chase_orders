@@ -2,11 +2,12 @@
 window.WhatsappCustomerPanel = function ({ $, el, api, json, safe, renderHeader }) {
   const panel = $("wa-contact-panel"), shop = $("wa-shopify"), refresh = $("wa-shopify-refresh"),
     picker = $("wa-customer-picker"), search = $("wa-customer-search"), results = $("wa-customer-results"),
-    linked = $("wa-linked"), toggle = $("wa-contact-toggle");
+    linked = $("wa-linked"), toggle = $("wa-contact-toggle"), cpf = $("wa-customer-cpf");
+  const defaultHint = search.placeholder;
   let contact, request, searchTicket = 0, closed = false;
   const states = {
     no_phone: "O WhatsApp ainda não confirmou o telefone deste contato.",
-    not_found: "Não encontramos pedido com este telefone na Shopify.",
+    not_found: "Não foi possível confirmar uma compra pelo telefone do WhatsApp.",
     ambiguous: "Telefone compartilhado ou dados divergentes. Confirme a identidade com a cliente.",
     conflict: "O vínculo não confere com a compra. Confira o pedido e troque a cliente abaixo.",
     restricted: "Acesso insuficiente na Shopify.",
@@ -151,7 +152,7 @@ window.WhatsappCustomerPanel = function ({ $, el, api, json, safe, renderHeader 
   function showLinked(data) {
     linked.replaceChildren();
     if (!contact.customer) return;
-    line(linked, "Cadastro vinculado no Honey");
+    line(linked, data?.identity_confirmed ? "Identidade confirmada pela equipe" : "Cadastro vinculado no Honey");
     if (data?.customer && data.customer.id === contact.customer.id) {
       linked.append(el("strong", join(data.customer.name, data.customer.phone)));
       if (data.orders_url) {
@@ -163,7 +164,9 @@ window.WhatsappCustomerPanel = function ({ $, el, api, json, safe, renderHeader 
       }
     } else if (["no_phone", "not_found", "ambiguous", "conflict"].includes(data)) {
       // Só depois de uma consulta concluída: carregando, erro ou sem acesso não é divergência.
-      line(linked, "Vínculo não confirmado com a compra.");
+      line(linked, contact.can_link_customer
+        ? "Confira a identidade e selecione novamente o cadastro em “Trocar cliente Shopify”."
+        : "Vínculo não confirmado com a compra.");
     }
   }
   function display(data) {
@@ -231,6 +234,9 @@ window.WhatsappCustomerPanel = function ({ $, el, api, json, safe, renderHeader 
     shop.replaceChildren();
     linked.replaceChildren();
     results.replaceChildren();
+    cpf.checked = false;
+    search.placeholder = defaultHint;
+    search.inputMode = "text";
     search.value = "";
     picker.open = false;
     panel.scrollTop = 0;
@@ -243,6 +249,7 @@ window.WhatsappCustomerPanel = function ({ $, el, api, json, safe, renderHeader 
     contact = c;
     shop.hidden = refresh.hidden = !c.can_view_shopify;
     picker.hidden = !c.can_link_customer;
+    $("wa-cpf-label").hidden = !c.can_view_shopify;
     $("wa-link-label").textContent = c.customer ? "Trocar cliente Shopify" : "Vincular cliente Shopify";
     $("wa-unlink").hidden = !c.customer;
     showLinked(false);
@@ -252,31 +259,47 @@ window.WhatsappCustomerPanel = function ({ $, el, api, json, safe, renderHeader 
   const describe = (c) => join(c.name, c.phone, c.shopify_id && "Shopify " + c.shopify_id);
   async function change(current, customer) {
     if (contact !== current || !current.can_link_customer) return;
-    const prompt = customer ? "Confirma que esta é a cliente da conversa?\n" + describe(customer) : "Desvincular a cliente desta conversa?";
+    const confirmIdentity = Boolean(customer?.shopify_id && current.can_view_shopify);
+    let prompt = "Desvincular a cliente desta conversa?";
+    if (customer) {
+      prompt = "Confirma que verificou a identidade da cliente e quer vincular este cadastro?\n\n" + describe(customer);
+      if (confirmIdentity) prompt += "\n\nO Honey mostrará os dados e as trocas deste cadastro mesmo se o telefone da compra for diferente.";
+    }
     if (!window.confirm(prompt)) return;
     const updated = await api("/whatsapp/conversations/" + current.id + "/link_customer",
       json("PATCH", { customer_id: customer?.id || null, expected_customer_id: current.customer?.id || null,
+        identity_confirmed: confirmIdentity, expected_shopify_id: confirmIdentity ? customer.shopify_id : undefined,
         contact_version: current.contact_version }), true);
     if (contact === current) renderHeader(updated);
   }
   async function find() {
     const current = contact, ticket = ++searchTicket;
     if (!current?.can_link_customer || !picker.open) return;
+    const value = search.value.trim(), byCpf = current.can_view_shopify && cpf.checked;
+    if (byCpf && !/^(?:\d{11}|\d{3}\.\d{3}\.\d{3}-\d{2})$/.test(value)) {
+      results.replaceChildren(el("small", "Informe o CPF completo com 11 dígitos."));
+      return;
+    }
     results.replaceChildren(el("small", "Buscando…"));
     try {
-      const data = await api("/whatsapp/conversations/" + current.id + "/customers?q=" + encodeURIComponent(search.value.trim()), {}, true);
+      const data = await api("/whatsapp/conversations/" + current.id + "/customers",
+        json("POST", byCpf ? { cpf: value } : { customer_query: value }), true);
       if (ticket !== searchTicket || current !== contact) return;
       results.replaceChildren();
+      if (byCpf && data.customers.length > 1) results.append(el("small", "Mais de um cadastro encontrado. Confira qual é o correto antes de vincular."));
       data.customers.forEach((c) => {
         const b = el("button", describe(c), "btn btn-light wa-customer-option");
         b.type = "button";
-        b.disabled = c.id === current.customer?.id;
+        if (c.id === current.customer?.id) {
+          b.disabled = !current.can_view_shopify || !c.shopify_id;
+          b.append(el("small", b.disabled ? "Cadastro atual" : "Confirmar identidade neste cadastro"));
+        }
         b.onclick = safe(() => change(current, c));
         results.append(b);
       });
-      if (!data.customers.length) line(results, "Nenhum cadastro encontrado no Honey.");
-    } catch (_) {
-      if (ticket === searchTicket) results.replaceChildren(el("small", "Não foi possível buscar cadastros."));
+      if (!data.customers.length) line(results, byCpf ? "Nenhum cadastro com este CPF nos pedidos do Honey." : "Nenhum cadastro encontrado no Honey.");
+    } catch (err) {
+      if (ticket === searchTicket) results.replaceChildren(el("small", byCpf && err.status === 422 ? "Confira se o CPF é válido." : "Não foi possível buscar cadastros."));
     }
   }
   toggle.onclick = () => {
@@ -288,7 +311,21 @@ window.WhatsappCustomerPanel = function ({ $, el, api, json, safe, renderHeader 
   refresh.onclick = () => load();
   $("wa-customer-find").onclick = find;
   $("wa-unlink").onclick = safe(() => change(contact, null));
-  picker.ontoggle = () => { if (picker.open) find(); };
+  search.oninput = () => { searchTicket++; results.replaceChildren(); };
+  cpf.onchange = () => {
+    search.value = "";
+    search.placeholder = cpf.checked ? "CPF com ou sem pontuação" : defaultHint;
+    search.inputMode = cpf.checked ? "numeric" : "text";
+    search.oninput();
+    search.focus();
+  };
+  picker.ontoggle = () => {
+    if (picker.open) find();
+    else {
+      search.value = "";
+      search.oninput();
+    }
+  };
   search.onkeydown = (event) => { if (event.key === "Enter") { event.preventDefault(); find(); } };
   window.addEventListener("pagehide", reset);
   return { select, reset };

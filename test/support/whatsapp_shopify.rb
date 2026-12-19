@@ -7,6 +7,7 @@ module WhatsappShopify
 
   def shopify_fixtures
     @queries = []
+    @shopify_customer = { 'id' => GID, 'defaultEmailAddress' => { 'emailAddress' => EMAIL } }
     @candidates = [{ 'id' => GID, 'defaultPhoneNumber' => { 'phoneNumber' => '+5511988887777' } }]
     @orders = [{ 'id' => 'gid://shopify/Order/1', 'name' => '#5001', 'email' => EMAIL,
                  'customer' => { 'id' => GID }, 'phone' => nil, 'shippingAddress' => { 'phone' => '(11) 8888-7777' },
@@ -41,6 +42,7 @@ module WhatsappShopify
     name = document[/query (\w+)/, 1]
     @queries << [name, variables]
     data = case name
+           when 'ConfirmedCustomer' then { 'customer' => @shopify_customer }
            when 'ContactCandidates' then { 'customers' => page(@candidates) }
            when 'ContactOrders' then { 'orders' => page(@orders) }
            when 'ContactCarts' then { 'abandonedCheckouts' => page(@carts) }

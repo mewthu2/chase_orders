@@ -7,6 +7,14 @@ module Whatsapp
     def group? = Phone.group_jid?(provider_jid)
     scope :groups, -> { where('whatsapp_contacts.provider_jid LIKE ?', '%@g.us') }
 
+    # Uma confirmação pertence a este contato e a este cadastro, não ao número em geral.
+    before_update do
+      if changed_number?(phone_change_to_be_saved) || changed_provider_number? || will_save_change_to_connection_id? ||
+         (will_save_change_to_customer_id? && !will_save_change_to_confirmed_shopify_customer_id?)
+        clear_shopify_confirmation
+      end
+    end
+
     # Grupo: um contato só, pelo JID do grupo. O nome (assunto) vem da Evolution na primeira mensagem.
     def self.group!(connection, jid, name: nil)
       raise ArgumentError, 'Grupo inválido' unless Phone.group_jid?(jid)
@@ -74,9 +82,26 @@ module Whatsapp
         self.name = name.presence || other.name
         self.customer_id ||= other.customer_id
         self.phone ||= other.phone
+        clear_shopify_confirmation
         save!
         other.reload.destroy!
       end
+    end
+
+    private
+
+    def clear_shopify_confirmation
+      # O ingresso de mensagens pode ter lido o contato antes da confirmação.
+      confirmed_shopify_customer_id_will_change!
+      self.confirmed_shopify_customer_id = nil
+    end
+
+    def changed_provider_number?
+      changed_number?(provider_jid_change_to_be_saved&.map { |jid| Phone.from_jid(jid) })
+    end
+
+    def changed_number?(change)
+      change && !Phone.checkout_numbers(change.first).intersect?(Phone.checkout_numbers(change.last))
     end
   end
 end
