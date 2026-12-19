@@ -114,7 +114,7 @@
       if (inbox && !panelOnly) {
         customerPanel.reset();
         $("wa-messages").replaceChildren();
-        $("wa-threads").replaceChildren();
+        resetList();
         $("wa-contact-panel").hidden = true;
         $("wa-selected").hidden = true;
       }
@@ -517,7 +517,107 @@
       $(id).disabled = locked;
     });
   }
+  const threads = new Map(), marked = new Map();
+  const bulkStart = $("wa-bulk-start"), bulkBar = $("wa-bulk-bar"),
+    bulkAll = $("wa-bulk-all"), bulkDialog = $("wa-bulk-dialog"),
+    bulkConfirm = $("wa-bulk-confirm"), more = $("wa-more-conversations");
+  const bulkLimit = Number(bulkStart?.dataset.limit);
+  let listRequest = 0, statusTimer;
+
+  function bulkStatus(text) {
+    clearTimeout(statusTimer);
+    $("wa-bulk-status").textContent = text;
+    $("wa-bulk-status").hidden = !text;
+    if (text) statusTimer = setTimeout(() => bulkStatus(""), 10000);
+  }
+  const eligible = (c) => c?.state === "open" && c.close_version &&
+    String(c.connection_id) === $("wa-number").value;
+  const candidates = () => [...threads.values()].filter(eligible);
+
+  function updateSelection() {
+    const available = candidates();
+    const batch = available.slice(0, bulkLimit);
+    bulkAll.disabled = !batch.length;
+    bulkAll.checked = !!batch.length && batch.every((c) => marked.has(c.id));
+    bulkAll.indeterminate = !!marked.size && !bulkAll.checked;
+    $("wa-bulk-scope").textContent = available.length > bulkLimit ? `Primeiras ${bulkLimit}` : "Todas da lista";
+    $("wa-bulk-finish").textContent = `Finalizar (${marked.size})`;
+    $("wa-bulk-finish").disabled = !marked.size;
+    $("wa-threads").querySelectorAll("input").forEach((box) => {
+      const id = Number(box.value);
+      box.checked = marked.has(id);
+      box.disabled = !eligible(threads.get(id)) || (!box.checked && marked.size >= bulkLimit);
+    });
+  }
+  function setSelecting(on) {
+    marked.clear();
+    bulkStatus("");
+    $("wa-list-head").hidden = on;
+    bulkBar.hidden = !on;
+    renderThreads();
+    (on ? bulkAll : bulkStart)?.focus();
+  }
+  if (bulkStart) bulkStart.onclick = () => setSelecting(true);
+  $("wa-bulk-cancel").onclick = () => setSelecting(false);
+  bulkAll.onchange = () => {
+    marked.clear();
+    if (bulkAll.checked) candidates().slice(0, bulkLimit).forEach((c) => marked.set(c.id, c.close_version));
+    updateSelection();
+  };
+  $("wa-bulk-finish").onclick = () => {
+    if (!marked.size) return;
+    $("wa-bulk-title").textContent = marked.size === 1 ? "Finalizar 1 conversa?" : `Finalizar ${marked.size} conversas?`;
+    bulkDialog.showModal();
+  };
+  $("wa-bulk-back").onclick = () => bulkDialog.close();
+  bulkDialog.oncancel = (event) => { if (bulkConfirm.disabled) event.preventDefault(); };
+  bulkConfirm.onclick = safe(async () => {
+    if (!bulkDialog.open || bulkConfirm.disabled || !marked.size) return;
+    const conversations = Array.from(marked, ([id, version]) => ({ id, version }));
+    bulkStatus("");
+    bulkConfirm.disabled = $("wa-bulk-back").disabled = true;
+    bulkConfirm.textContent = "Finalizando…";
+    let closed;
+    try {
+      const result = await api("/whatsapp/conversations/bulk_close", json("PATCH", {
+        connection_id: Number($("wa-number").value), conversations,
+      }));
+      if (!Array.isArray(result.closed_ids)) throw new Error();
+      closed = result.closed_ids;
+    } catch (e) {
+      if (bulkBar.hidden) throw e; // a sessão ou o acesso mudou
+      bulkStatus("Não foi possível confirmar a finalização. Confira a lista antes de tentar novamente.");
+      return;
+    } finally {
+      bulkConfirm.disabled = $("wa-bulk-back").disabled = false;
+      bulkConfirm.textContent = "Finalizar";
+      bulkDialog.close();
+    }
+    resetList();
+    const skipped = conversations.length - closed.length;
+    const summary = closed.length === 1 ? "1 conversa finalizada." : `${closed.length} conversas finalizadas.`;
+    bulkStatus(skipped ? `${summary} ${skipped} sem alteração. Confira a lista atualizada.` : summary);
+    await Promise.all([refreshList(), closed.includes(selected?.id) && refreshHeader()]);
+  });
+
+  function resetList() {
+    ++listRequest;
+    listPage = 1;
+    threads.clear();
+    marked.clear();
+    bulkStatus("");
+    if (bulkDialog.open) bulkDialog.close();
+    bulkBar.hidden = true;
+    $("wa-list-head").hidden = false;
+    if (bulkStart) bulkStart.hidden = true;
+    more.hidden = true;
+    more.disabled = false;
+    $("wa-threads").replaceChildren();
+  }
   async function refreshList(append = false) {
+    if (bulkDialog.open) return;
+    const request = ++listRequest;
+    const page = append ? listPage + 1 : 1;
     const p = new URLSearchParams({
       q: $("wa-search").value,
       connection_id: $("wa-number").value,
@@ -526,19 +626,36 @@
       unread: $("wa-unread").checked ? "1" : "",
       human: $("wa-human").checked ? "1" : "",
       groups: $("wa-groups").checked ? "1" : "",
-      page: listPage,
+      page,
     });
     const result = await api(`/whatsapp/conversations.json?${p}`);
+    if (request !== listRequest || bulkDialog.open) return;
+    listPage = page;
     numbers = result.connections;
     renderTabs();
-    if (!append) $("wa-threads").replaceChildren();
-    result.conversations.forEach((c) => {
+    if (!append) threads.clear();
+    result.conversations.forEach((c) => threads.set(c.id, c));
+    // O polling nunca seleciona conversas novas nem substitui a versão que a pessoa marcou.
+    const count = marked.size;
+    marked.forEach((version, id) => {
+      const c = threads.get(id);
+      if (!eligible(c) || c.close_version !== version) marked.delete(id);
+    });
+    if (count !== marked.size) bulkStatus("A lista mudou. Desmarcamos as conversas alteradas ou fora do filtro.");
+    renderThreads();
+    more.hidden = !result.more;
+  }
+  function renderThreads() {
+    const selecting = !bulkBar.hidden;
+    const list = $("wa-threads");
+    const focusId = list.contains(document.activeElement) ? document.activeElement.value : null;
+    list.replaceChildren();
+    threads.forEach((c) => {
       const button = el(
-        "button",
+        selecting ? "label" : "button",
         undefined,
-        `wa-thread ${selected?.id === c.id ? "selected" : ""}`,
+        `wa-thread ${!selecting && selected?.id === c.id ? "selected" : ""}`,
       );
-      button.type = "button";
       if (c.unread_count) button.classList.add("has-unread");
       const body = el("span", undefined, "wa-thread-body"),
         top = el("span", undefined, "wa-thread-top"),
@@ -558,6 +675,21 @@
         foot.append(d);
       }
       body.append(top, bottom, foot);
+      if (selecting) {
+        const box = el("input");
+        box.type = "checkbox";
+        box.value = c.id;
+        box.setAttribute("aria-label", `Selecionar ${c.name}`);
+        box.onchange = () => {
+          if (box.checked && eligible(c) && marked.size < bulkLimit) marked.set(c.id, c.close_version);
+          else marked.delete(c.id);
+          updateSelection();
+        };
+        button.append(box, body);
+        list.append(button);
+        return;
+      }
+      button.type = "button";
       button.append(paintAvatar(el("span", undefined, "wa-avatar"), c.name, c.group), body);
       button.onclick = safe(() => selectConversation(c.id, c.name));
       // Finalizar (ou reabrir) direto da lista, sem abrir a conversa.
@@ -577,10 +709,10 @@
         await refreshList();
       });
       row.append(button, quick);
-      $("wa-threads").append(row);
+      list.append(row);
     });
-    if (!result.conversations.length && !append)
-      $("wa-threads").append(
+    if (!threads.size)
+      list.append(
         el(
           "p",
           numbers.length
@@ -589,7 +721,11 @@
           "wa-empty",
         ),
       );
-    $("wa-more-conversations").hidden = !result.more;
+    if (bulkStart) bulkStart.hidden = !candidates().length;
+    if (selecting) {
+      updateSelection();
+      if (focusId) list.querySelector(`input[value="${focusId}"]`)?.focus({ preventScroll: true });
+    }
   }
   function renderHeader(c) {
     selected = c;
@@ -901,10 +1037,14 @@
     if (ticket !== generation) return;
     renderMessages(result.messages);
     afterId = result.after_id;
-    const c = await api(`/whatsapp/conversations/${id}.json`);
-    if (ticket !== generation) return;
-    renderHeader(c);
-    await markRead();
+    await refreshHeader();
+    if (ticket === generation) await markRead();
+  }
+  async function refreshHeader() {
+    if (!selected || switching) return;
+    const ticket = generation;
+    const c = await api(`/whatsapp/conversations/${selected.id}.json`);
+    if (ticket === generation) renderHeader(c);
   }
   $("wa-older").onclick = safe(async () => {
     if (!before || !selected) return;
@@ -1168,6 +1308,7 @@
   const tabsRoot = $("wa-number-tabs");
   const tabButtons = () => [...tabsRoot.querySelectorAll(".wa-number-tab")];
   function setNumber(id) {
+    resetList();
     $("wa-number").value = id ? String(id) : "";
     tabButtons().forEach((b) => {
       const on = b.dataset.id === String(id);
@@ -1194,8 +1335,6 @@
     b.onclick = safe(async () => {
       if (b.dataset.id === $("wa-number").value) return;
       setNumber(b.dataset.id);
-      listPage = 1;
-      $("wa-threads").replaceChildren();
       await refreshList();
     });
   });
@@ -1304,19 +1443,18 @@
     (id) => {
       $(id).addEventListener(id === "wa-search" ? "input" : "change", () => {
         clearTimeout(debounce);
-        debounce = setTimeout(
-          safe(async () => {
-            listPage = 1;
-            await refreshList();
-          }),
-          250,
-        );
+        resetList();
+        debounce = setTimeout(safe(refreshList), 250);
       });
     },
   );
-  $("wa-more-conversations").onclick = safe(async () => {
-    listPage += 1;
-    await refreshList(true);
+  more.onclick = safe(async () => {
+    more.disabled = true;
+    try {
+      await refreshList(true);
+    } finally {
+      more.disabled = false;
+    }
   });
   $("wa-new").onclick = () => {
     $("wa-start-number").replaceChildren(new Option("Escolha um número", ""));
@@ -1340,12 +1478,12 @@
     );
     $("wa-new-dialog").close();
     await selectConversation(c.id);
-    listPage = 1;
+    resetList();
     await refreshList();
   });
   safe(refreshList)();
   poll(async () => {
-    if (listPage === 1) await refreshList();
+    if (listPage === 1 && !more.disabled) await refreshList();
     await refreshSelected();
   });
 })();

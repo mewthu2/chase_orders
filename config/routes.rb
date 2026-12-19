@@ -35,6 +35,7 @@ Rails.application.routes.draw do
       end
     end
     resources :conversations, only: [:index, :show, :create, :update] do
+      patch :bulk_close, on: :collection
       member do
         post :read
         patch :link_customer

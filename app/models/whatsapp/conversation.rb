@@ -7,6 +7,7 @@ module Whatsapp
     has_many :reads, dependent: :delete_all
     has_many :activities, dependent: :restrict_with_exception
     has_many :gaps, class_name: 'Whatsapp::AutomationGap', dependent: :delete_all
+    BULK_CLOSE_LIMIT = 100
     STAGES = { 'pending' => 'Pendente', 'responding' => 'Respondendo', 'finished' => 'Finalizado' }.freeze
     validates :state, inclusion: { in: %w[open closed] }
     validates :stage, inclusion: { in: STAGES.keys }
@@ -28,6 +29,20 @@ module Whatsapp
     validate { errors.add(:contact, 'de outro número') if contact && contact.connection_id != connection_id }
 
     def self.visible_to(user) = where(connection_id: Connection.visible_to(user).select(:id))
+
+    # A prévia pode não mudar se a mensagem chegar atrasada ou repetir o texto e a hora.
+    # Leia o maior ID no mesmo SELECT da conversa para a versão corresponder à lista exibida.
+    scope :with_message_cursor, -> {
+      select('whatsapp_conversations.*',
+        '(SELECT MAX(m.id) FROM whatsapp_messages m WHERE m.conversation_id = whatsapp_conversations.id) AS max_message_id')
+    }
+
+    def close_version
+      return unless state == 'open' && has_attribute?(:max_message_id)
+      # Contact#absorb! pode trocar o contato sem alterar updated_at.
+      "#{cache_key_with_version}:#{contact_id}:#{self[:max_message_id].to_i}"
+    end
+
     def unread_count(user)
       cursor = reads.find_by(user_id: user.id)&.last_message_id || 0
       messages.where(direction: 'incoming', historical: false).where('id > ?', cursor).count

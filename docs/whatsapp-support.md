@@ -92,6 +92,14 @@ Primeiro número indicado pelo usuário para homologação: **+55 11 5196-4815**
 - `Na fila` e `Enviando` não são confirmação. `Enviada` requer retorno/eco do provedor; `Entregue`/`Lida` exigem recibo correspondente. Um erro após começar a requisição gera **Envio sem confirmação** e nunca provoca reenvio automático. O conteúdo continua no registro; um erro de transporte do navegador mantém o formulário e reutiliza a mesma chave de envio.
 - Não há notas internas nesta entrega; nenhuma informação de responsável/transferência é enviada como mensagem ao cliente.
 
+## Finalizar várias conversas
+
+Em **Atendimento WhatsApp → Conversas**, escolha o número e os filtros. Clique em **Selecionar**, marque as conversas abertas e confira a quantidade em **Finalizar** antes de confirmar. Para sair sem finalizar, use o **X**. A ação exige a mesma permissão de edição usada para finalizar uma conversa.
+
+**Todas da lista** marca somente as abertas já carregadas. Use **Mais conversas** para carregar outras e marque as adicionais se quiser incluí-las. O limite é de 100 por vez. Acima disso, **Primeiras 100** marca as 100 primeiras abertas. Mudar de número, busca ou filtro limpa a seleção.
+
+O Honey confere novamente cada conversa ao confirmar. Se chegar uma mensagem ou houver outra alteração na conversa, confira a situação atual antes de selecioná-la de novo. A finalização mantém o histórico, registra a ação da atendente em cada conversa e não envia mensagens nem marca as conversas como lidas.
+
 ## Visão geral da cliente em Conversas
 
 A visão geral abre à direita quando há espaço. Em telas menores, use **Cliente** no cabeçalho da conversa. A seta circular atualiza as consultas sem interferir na mensagem digitada. O polling de mensagens não consulta a Shopify. Cada seção exibe primeiro o registro mais recente e permite abrir os anteriores.

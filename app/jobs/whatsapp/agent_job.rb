@@ -69,6 +69,9 @@ module Whatsapp
 
     # A resposta automática ignora o histórico importado; o pedido manual (force) não.
     def current_turn?(conversation, message_id, force = false)
+      # A atendente pode ter finalizado a conversa com o agente na fila ou já pensando.
+      return false unless conversation.state == 'open'
+
       scope = force ? conversation.messages : conversation.messages.where(historical: false)
       last = scope.order(sent_at: :desc, id: :desc).first
       last && last.id == message_id.to_i && last.direction == 'incoming'
