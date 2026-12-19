@@ -131,6 +131,34 @@ class WhatsappAgentTest < ActiveSupport::TestCase
     assert_nil @conversation.reload.agent_draft
   end
 
+  test 'a queued agent does not start a reply for a finished conversation' do
+    @conversation.update!(state: 'closed')
+    Whatsapp::Agent.stub(:new, ->(*, **) { flunk 'Não deve consultar o agente' }) do
+      Whatsapp::AgentJob.perform_now(@conversation.id, @message.id)
+    end
+    assert_nil @conversation.reload.agent_draft
+  end
+
+  test 'finishing while the agent thinks prevents both sending and saving a suggestion' do
+    @automation.update!(mode: 'auto')
+    conversation = @conversation
+    result = decision('reply', reply: 'Resposta atrasada')
+    fake = Object.new
+    fake.define_singleton_method(:decide) do |*args, **kwargs|
+      conversation.update!(state: 'closed')
+      result
+    end
+    [false, true].each do |force|
+      conversation.update!(state: 'open')
+      assert_no_enqueued_jobs(only: Whatsapp::SendJob) do
+        Whatsapp::Agent.stub(:new, fake) { Whatsapp::AgentJob.perform_now(conversation.id, @message.id, force) }
+      end
+      assert_equal %w[closed finished], conversation.reload.values_at(:state, :stage)
+      assert_nil conversation.agent_draft
+      assert_equal 1, conversation.messages.count
+    end
+  end
+
   test 'message typed on the company phone pauses the agent; paused agent does nothing unless asked' do
     @a.with_lock { Whatsapp::Ingest.new(@a).message!(wa_message('celular', from_me: true, text: 'Oi, aqui é a Ana', at: 1.second.from_now)) }
     @conversation.reload

@@ -2,13 +2,13 @@ module Whatsapp
   class ConversationsController < BaseController
     before_action :require_attendance
     before_action -> { head :forbidden unless current_user.can?('whatsapp_attend', 'C') }, only: :create
-    before_action -> { head :forbidden unless current_user.can?('whatsapp_attend', 'E') }, only: :update
+    before_action -> { head :forbidden unless current_user.can?('whatsapp_attend', 'E') }, only: [:update, :bulk_close]
     def index
       @connections = authorized_connections.order(:name)
       respond_to do |format|
         format.html
         format.json do
-          scope = authorized_conversations.includes(:connection, :contact, :assignee)
+          scope = authorized_conversations.with_message_cursor.preload(:connection, :contact, :assignee)
           scope = scope.where(connection_id: params[:connection_id]) if params[:connection_id].present?
           scope = scope.where(state: params[:state]) if %w[open closed].include?(params[:state])
           scope = scope.where(stage: params[:state]) if %w[pending responding].include?(params[:state])
@@ -32,7 +32,7 @@ module Whatsapp
           people = authorized_conversations.where.not(contact_id: Contact.groups.select(:id))
           pending = people.where(stage: 'pending').group(:connection_id).count
           human = people.where(needs_human: true, state: 'open').group(:connection_id).count
-          render json: { conversations: rows.first(50).map { |c| summary(c) }, more: rows.length > 50,
+          render json: { conversations: rows.first(50).map { |c| summary(c).merge(close_version: c.close_version) }, more: rows.length > 50,
             connections: @connections.map { |c| c.slice(:id, :name, :phone, :state).merge(connected: c.connected?, pending_count: pending[c.id].to_i, human_count: human[c.id].to_i) } }
         end
       end
@@ -68,7 +68,9 @@ module Whatsapp
           target = User.active.find(params.require(:assignee_id))
           raise ArgumentError, 'Essa pessoa não tem acesso a este número.' unless Connection.visible_to(target).where(id: conversation.connection_id).exists?
           conversation.assignee = target
-        when 'close' then conversation.state = 'closed'
+        when 'close'
+          next if conversation.state == 'closed'
+          conversation.state = 'closed'
         when 'reopen' then conversation.state = 'open'
         when 'pause_agent' then conversation.agent_paused = true
         when 'resume_agent' then conversation.assign_attributes(agent_paused: false)
@@ -86,10 +88,36 @@ module Whatsapp
           AgentJob.perform_later(conversation.id, last.id, true, current_user.id)
         else raise ArgumentError, 'Ação inválida.'
         end
-        conversation.save!
-        conversation.activities.create!(user: current_user, action: action, assignee: conversation.assignee)
+        save_operation!(conversation, action)
       end
       render json: details(conversation)
+    end
+
+    def bulk_close
+      connection_id, versions = bulk_selection
+      raise ArgumentError, 'Seleção de conversas inválida.' unless versions
+
+      connection = authorized_connections.find_by(id: connection_id)
+      return render json: { closed_ids: [] } unless connection
+
+      # Mesma ordem de bloqueio da entrada de mensagens e do agente: número, depois conversa.
+      closed_ids = connection.with_lock do
+        Conversation.uncached do
+          user = User.find(current_user.id)
+          next [] unless user.can?('whatsapp_attend', 'E')
+
+          conversations = Conversation.visible_to(user).where(connection_id: connection.id, id: versions.keys, state: 'open')
+            .with_message_cursor.preload(:connection, :contact, :assignee).order(:id).lock
+          conversations.filter_map do |conversation|
+            next unless conversation.close_version == versions.fetch(conversation.id)
+
+            conversation.state = 'closed'
+            save_operation!(conversation, 'close')
+            conversation.id
+          end
+        end
+      end
+      render json: { closed_ids: closed_ids }
     end
 
     def read
@@ -107,13 +135,13 @@ module Whatsapp
       return head :bad_request if after && !(after.is_a?(String) && after.bytesize <= 1024)
 
       version = contact.cache_key_with_version
-      result = ShopifyContext.new(contact).call(coupon_after: after)
+      result = ShopifyContext.new(contact).call(coupon_after: after, include_exchanges: true)
       # Não entregue o resultado de uma consulta lenta depois de troca de vínculo ou de acesso.
       ActiveRecord::Base.uncached do
         user = User.find(current_user.id)
-        return head :forbidden unless ShopifyContext.allowed?(user)
+        return head :forbidden unless ShopifyContext.allowed?(user) && user.can_access_screen?('whatsapp_attend')
         fresh = Conversation.visible_to(user).find(conversation.id).contact
-        return head :conflict unless fresh.cache_key_with_version == version
+        return head :conflict if fresh.group? || fresh.cache_key_with_version != version
         if result[:state] == :matched && fresh.customer
           result[:customer] = customer_payload(fresh.customer)
           result[:orders_url] = orders_path(customer_id: fresh.customer_id)
@@ -155,6 +183,32 @@ module Whatsapp
     end
 
     private
+    def save_operation!(conversation, action)
+      conversation.save!
+      conversation.activities.create!(user: current_user, action: action, assignee: conversation.assignee)
+    end
+
+    def bulk_selection
+      return unless request.media_type == 'application/json'
+      # O Rails remove valores null de arrays em params. Valide o lote original por inteiro.
+      body = JSON.parse(request.raw_post)
+      return unless body.is_a?(Hash) && body.size == 2 && valid_record_id?(body['connection_id'])
+      items = body['conversations']
+      return unless items.is_a?(Array) && items.size.between?(1, Conversation::BULK_CLOSE_LIMIT)
+
+      versions = {}
+      items.each do |item|
+        return unless item.is_a?(Hash) && item.size == 2 && valid_record_id?(item['id']) && !versions.key?(item['id'])
+        return unless item['version'].is_a?(String) && item['version'].present?
+        versions[item['id']] = item['version']
+      end
+      [body['connection_id'], versions]
+    end
+
+    def valid_record_id?(value)
+      value.is_a?(Integer) && value.between?(1, 2**63 - 1)
+    end
+
     def summary(c)
       c.slice(:id, :state, :stage, :needs_human, :agent_paused, :last_message_at, :last_message_preview, :assignee_id).merge(
         stage_label: c.contact.group? ? 'Grupo' : c.stage_label, has_draft: !c.agent_draft.nil?, group: c.contact.group?,

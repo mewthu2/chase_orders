@@ -20,7 +20,7 @@ class WhatsappShopifyContextAccessTest < ActionDispatch::IntegrationTest
   end
 
   test 'panel uses server-side contact, not caller parameters, and polling stays local' do
-    with_shopify do
+    with_exchange_lookup(->(**_) { { items: [], history: [] } }) do
       get whatsapp_conversations_path
       assert_response :success
       assert_select '#wa-shopify'
@@ -74,7 +74,7 @@ class WhatsappShopifyContextAccessTest < ActionDispatch::IntegrationTest
     assert_nil @conversation.reload.agent_draft
     assert_equal @right, @conversation.contact.customer
     assert_equal 'link_customer', @conversation.activities.sole.action
-    with_shopify { get @route }
+    with_exchange_lookup(->(**_) { { items: [], history: [] } }) { get @route }
     assert_equal 'matched', response.parsed_body['state']
     assert_equal 'Ana', response.parsed_body.dig('customer', 'name')
     assert_equal orders_path(customer_id: @right.id), response.parsed_body['orders_url']
@@ -109,5 +109,93 @@ class WhatsappShopifyContextAccessTest < ActionDispatch::IntegrationTest
     Whatsapp::ShopifyContext.stub(:new, ->(_contact) { lookup }) { get @route }
     assert_response :conflict
     assert_empty response.body
+  end
+
+  test 'PodeTrocar receives only verified orders and the phone of the conversation' do
+    verified = @orders.first
+    @orders << verified.merge('id' => 'gid://shopify/Order/2', 'name' => '#5002', 'email' => 'other@example.test',
+                              'customAttributes' => [{ 'key' => 'staff_name', 'value' => 'Outra vendedora' }],
+                              'shippingAddress' => { 'phone' => '21911112222' })
+    verified['customAttributes'] = [{ 'key' => 'location_name', 'value' => 'Loja Teste' },
+                                    { 'key' => 'staff_name', 'value' => 'Vera' }]
+    calls = []
+    exchanges = { items: [{ protocol: 'EX-1' }], history: [{ protocol: 'EX-2' }] }
+    lookup = lambda do |orders:, phone:|
+      calls << { orders: orders, phone: phone }
+      exchanges
+    end
+    with_exchange_lookup(lookup) do
+      get @route, params: { customer_id: @wrong.id, phone: '21911112222', email: 'other@example.test',
+                            order_id: '2', order_number: '5002' }
+    end
+    assert_response :success
+    assert_equal({ orders: [verified.except('customAttributes')], phone: @conversation.contact.phone }, calls.sole)
+    assert_equal ['Loja Teste', 'Vera'], response.parsed_body['orders'].sole.values_at('loja', 'vendedora')
+    refute_includes response.body, 'Outra vendedora'
+    assert_equal exchanges.as_json, response.parsed_body['exchanges']
+    refute_includes response.body, '#5002'
+    refute_includes response.body, EMAIL
+  end
+
+  test 'a conflicting link or ambiguous identity prevents a PodeTrocar lookup' do
+    with_exchange_lookup(->(**_) { flunk 'Unexpected PodeTrocar lookup' }) do
+      @conversation.contact.update!(customer: @wrong)
+      get @route
+      assert_response :success
+      assert_equal 'conflict', response.parsed_body['state']
+      refute response.parsed_body.key?('exchanges')
+
+      @conversation.contact.update!(customer: nil)
+      @candidates << @candidates.first.merge('id' => OTHER)
+      get @route
+      assert_response :success
+      assert_equal 'ambiguous', response.parsed_body['state']
+      refute response.parsed_body.key?('exchanges')
+    end
+  end
+
+  test 'groups and unauthorized conversations never query PodeTrocar' do
+    group = @a.contacts.create!(provider_jid: '120363401234567890@g.us')
+    other = Whatsapp::Ingest.new(@b).message!(wa_message('other')).conversation
+    with_exchange_lookup(->(**_) { flunk 'Unexpected PodeTrocar lookup' }) do
+      get shopify_context_whatsapp_conversation_path(@a.conversations.create!(contact: group)), as: :json
+      assert_response :not_found
+      get shopify_context_whatsapp_conversation_path(other), as: :json
+      assert_response :not_found
+      [%w[whatsapp_attend customers], %w[whatsapp_attend orders], %w[customers orders]].each do |keys|
+        @profile.screen_keys = keys
+        @profile.save!
+        get @route
+        assert_response :forbidden
+      end
+    end
+  end
+
+  test 'revoking attendance during a PodeTrocar lookup discards the entire response' do
+    lookup = lambda do |**_|
+      @profile.screen_keys = %w[customers orders]
+      @profile.save!
+      { items: [{ protocol: 'EX-1' }], history: [] }
+    end
+    with_exchange_lookup(lookup) { get @route }
+    assert_includes [403, 404], response.status
+    assert_empty response.body
+  end
+
+  test 'an unavailable PodeTrocar section preserves the verified Shopify results' do
+    with_exchange_lookup(->(**_) { { state: :error } }) { get @route }
+    assert_response :success
+    data = response.parsed_body
+    assert_equal 'matched', data['state']
+    assert_equal({ 'state' => 'error' }, data['exchanges'])
+    assert_equal '#5001', data['orders'].sole['numero']
+    assert_equal 3, data.dig('carts', 'items').sole['quantidade']
+    assert_equal 'PESSOAL', data.dig('coupons', 'items').sole['codigo']
+  end
+
+  private
+
+  def with_exchange_lookup(lookup, &request)
+    Whatsapp::PodeTrocar.stub(:new, -> { lookup }) { with_shopify(&request) }
   end
 end

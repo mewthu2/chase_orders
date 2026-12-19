@@ -92,15 +92,34 @@ Primeiro número indicado pelo usuário para homologação: **+55 11 5196-4815**
 - `Na fila` e `Enviando` não são confirmação. `Enviada` requer retorno/eco do provedor; `Entregue`/`Lida` exigem recibo correspondente. Um erro após começar a requisição gera **Envio sem confirmação** e nunca provoca reenvio automático. O conteúdo continua no registro; um erro de transporte do navegador mantém o formulário e reutiliza a mesma chave de envio.
 - Não há notas internas nesta entrega; nenhuma informação de responsável/transferência é enviada como mensagem ao cliente.
 
+## Finalizar várias conversas
+
+Em **Atendimento WhatsApp → Conversas**, escolha o número e os filtros. Clique em **Selecionar**, marque as conversas abertas e confira a quantidade em **Finalizar** antes de confirmar. Para sair sem finalizar, use o **X**. A ação exige a mesma permissão de edição usada para finalizar uma conversa.
+
+**Todas da lista** marca somente as abertas já carregadas. Use **Mais conversas** para carregar outras e marque as adicionais se quiser incluí-las. O limite é de 100 por vez. Acima disso, **Primeiras 100** marca as 100 primeiras abertas. Mudar de número, busca ou filtro limpa a seleção.
+
+O Honey confere novamente cada conversa ao confirmar. Se chegar uma mensagem ou houver outra alteração na conversa, confira a situação atual antes de selecioná-la de novo. A finalização mantém o histórico, registra a ação da atendente em cada conversa e não envia mensagens nem marca as conversas como lidas.
+
 ## Visão geral da cliente em Conversas
 
 A visão geral abre à direita quando há espaço. Em telas menores, use **Cliente** no cabeçalho da conversa. A seta circular atualiza as consultas sem interferir na mensagem digitada. O polling de mensagens não consulta a Shopify. Cada seção exibe primeiro o registro mais recente e permite abrir os anteriores.
 
 - A consulta usa a conexão B2C do Honey e requer acesso ao número, ao atendimento, a Clientes e a Pedidos. Os dados de pedido, carrinho e cupom são lidos na hora, sem sincronização adicional ou migração. O token e os escopos existentes não são alterados.
+- Em **Pedidos**, cada compra mostra **Loja** (`location_name`) e **Vendedora** (`staff_name`) quando esses dados constam nos atributos adicionais do próprio pedido na Shopify. Campos vazios ou com valores conflitantes são omitidos. Os nomes ficam no painel da atendente.
 - O telefone vem do contato individual. O cadastro atual da Shopify e um vínculo existente ajudam a localizar pedidos. A confirmação usa o telefone do pedido e dos endereços de cobrança ou entrega. O DDD é obrigatório em números nacionais e celulares brasileiros aceitam a variante antiga sem o nono dígito. Telefones divergentes, mais de uma identidade, ausência de ID e buscas incompletas bloqueiam a exibição. A visão cobre os pedidos localizados e acessíveis à integração, com até 100 candidatos e 10 itens resumidos por pedido.
 - Os carrinhos são checkouts abertos, sem conclusão, do mesmo ID Shopify e sem telefone conflitante. A busca usa o telefone e até cinco e-mails dos pedidos localizados, com até 200 resultados candidatos. Se faltar acesso ao link de recuperação, o Honey tenta consultar os demais campos. Uma seção indisponível não equivale a zero registros.
 - Em Cupons entram apenas descontos com um único código e uma única cliente explícita, ativos e vigentes, com usos disponíveis segundo a Shopify. São considerados os tipos básico, frete grátis e compre X e leve Y. A contagem de usos na Shopify pode ter atraso. O índice de IDs fica em cache por dois minutos. Cada busca percorre até 300 descontos ativos da loja e relê os detalhes dos candidatos. Quando houver mais páginas, use **Continuar busca de cupons**. A confirmação final de uso ocorre no checkout.
 - Em **Vincular cliente Shopify** ou **Trocar cliente Shopify**, confira o cadastro já importado no Honey pelo nome, telefone, e-mail exato ou ID Shopify e confirme. Também é possível desvincular. A troca registra uma atividade e limpa a sugestão do agente. O cadastro na loja e as mensagens permanecem intactos. A seleção manual não libera pedidos de um telefone diferente ou compartilhado.
+
+### Trocas e devoluções no PodeTrocar
+
+Em **Cliente → Trocas em aberto**, a contagem inclui solicitações pendentes, aprovadas, recebidas ou em reembolso. A mais recente aparece primeiro. Abra **Concluídas e recusadas** para consultar solicitações encerradas. A seta de atualização recarrega a visão geral. Quando a consulta é parcial, a tela indica isso em vez de afirmar que não há trocas.
+
+O registro pode mostrar protocolo, pedido, data, etapa, itens, forma de devolução, rastreio de retorno, cupom de troca com valor e validade e os reembolsos com valor, meio e situação. O cupom é o registrado na troca, sem garantia de saldo ou de validade atual. O rastreio não serve como autorização de postagem. **Abrir solicitação no PodeTrocar** leva ao painel da loja, sujeito à sessão e às permissões da atendente. A [API v1 documentada](https://app.podetrocar.com.br/api/openapi.yaml) não fornece reemissão de reversa nem arquivo de comprovante de estorno. O Honey não aprova, recebe ou conclui trocas.
+
+Para habilitar, configure `PODETROCAR_CLIENT_ID` e `PODETROCAR_CLIENT_SECRET` no ambiente do servidor com uma chave de consulta da mesma loja Shopify B2C. Não grave valores no Git nem no navegador. A integração usa HTTP Basic sobre HTTPS exclusivamente em `GET /api/v1/exchange_requests`, sem redirecionamentos. Não precisa de permissão de escrita do PDV. A ausência das variáveis deixa só esta seção indisponível.
+
+A consulta usa os pedidos que passaram pela verificação de telefone, vínculo e permissões da visão geral. A busca parcial por e-mail da compra só seleciona candidatos. Cada registro deve corresponder à plataforma Shopify, ao ID e ao número do mesmo pedido e ao e-mail daquela compra. Um telefone divergente bloqueia a exibição. Se o pedido não tiver e-mail, a busca usa seu número e exige que o telefone na troca também corresponda. O limite é de cinco páginas de até 100 registros no total por consulta. Os dados não são persistidos no Honey, incluídos nas sugestões do agente ou enviados no WhatsApp.
 
 ### Agente do WhatsApp
 

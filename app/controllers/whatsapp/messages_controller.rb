@@ -35,6 +35,8 @@ module Whatsapp
         if message
           raise ArgumentError, 'Identificador usado em outra conversa.' unless message.conversation_id == @conversation.id
         else
+          # A conversa pode ter sido finalizada enquanto o envio aguardava o bloqueio do número.
+          @conversation.lock!
           body = params[:body].to_s
           upload = params[:file]
           raise ArgumentError, 'Escreva uma mensagem ou selecione um arquivo.' if body.blank? && upload.blank?

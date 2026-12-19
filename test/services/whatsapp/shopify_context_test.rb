@@ -17,6 +17,41 @@ class WhatsappShopifyContextTest < ActiveSupport::TestCase
     end
   end
 
+  test 'default context used by the agent never queries PodeTrocar' do
+    Whatsapp::PodeTrocar.stub(:new, -> { flunk 'Unexpected PodeTrocar lookup' }) do
+      data = lookup
+      assert_equal :matched, data[:state]
+      refute data.key?(:exchanges)
+    end
+  end
+
+  test 'each order shows only its own unambiguous store and salesperson attributes' do
+    original = @orders.first
+    @orders << original.merge('id' => 'two', 'name' => '#5002', 'customAttributes' => [
+      { 'key' => 'staff_name', 'value' => '  Lívia   Souza ' },
+      { 'key' => 'location_name', 'value' => 'Loja Sul' },
+      { 'key' => 'staff_name', 'value' => 'Lívia Souza' },
+      { 'key' => 'additional_cpf_cnpj', 'value' => 'documento-privado' }
+    ])
+    @orders << original.merge('id' => 'three', 'name' => '#5003', 'customAttributes' => [
+      { 'key' => 'location_name', 'value' => 'Loja Norte' },
+      { 'key' => 'staff_name', 'value' => ' ' },
+      { 'key' => 'staff_ID', 'value' => 'id-interno' }
+    ])
+    @orders << original.merge('id' => 'four', 'name' => '#5004', 'customAttributes' => [
+      { 'key' => 'location_name', 'value' => 'Loja A' },
+      { 'key' => 'location_name', 'value' => 'Loja B' },
+      { 'key' => 'staff_name', 'value' => 'Bia' }
+    ])
+
+    data = lookup
+    assert_match(/customAttributes\s*\{\s*key\s+value\s*\}/, Whatsapp::ShopifyContext::ORDERS)
+    assert_equal 1, @queries.count { |name, _| name == 'ContactOrders' }
+    assert_equal [{}, { loja: 'Loja Sul', vendedora: 'Lívia Souza' }, { loja: 'Loja Norte' }, { vendedora: 'Bia' }],
+                 data.fetch(:orders).map { |o| o.slice(:loja, :vendedora) }
+    refute_match(/customAttributes|documento-privado|id-interno|Loja A|Loja B/, data.to_json)
+  end
+
   test 'checkout phone includes DDI, DDD, old mobile and trunk but not suffixes or fixed lines' do
     ['+55 (11) 98888-7777', '0055 11 98888 7777', '011988887777', '11 8888.7777', '5511988887777'].each do |phone|
       assert_includes Whatsapp::Phone.checkout_numbers(phone), '5511988887777'
