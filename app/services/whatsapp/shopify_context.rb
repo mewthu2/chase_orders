@@ -102,12 +102,16 @@ module Whatsapp
       end
     end
 
-    def call(coupon_after: nil)
+    def call(coupon_after: nil, include_exchanges: false)
       return { state: resolve } unless resolve == :matched
 
       data = { state: :matched, orders: @orders.map { |o| summary(o) } }
       data[:carts] = section { carts } unless coupon_after
       data[:coupons] = section { PersonalCoupons.new(method(:query)).call(@gid, after: coupon_after) }
+      # A consulta do agente não inclui protocolos, vales ou reembolsos.
+      if include_exchanges
+        data[:exchanges] = section { PodeTrocar.new.call(orders: @orders, phone: @contact.phone) }
+      end
       data
     end
 

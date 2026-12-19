@@ -17,6 +17,14 @@ class WhatsappShopifyContextTest < ActiveSupport::TestCase
     end
   end
 
+  test 'default context used by the agent never queries PodeTrocar' do
+    Whatsapp::PodeTrocar.stub(:new, -> { flunk 'Unexpected PodeTrocar lookup' }) do
+      data = lookup
+      assert_equal :matched, data[:state]
+      refute data.key?(:exchanges)
+    end
+  end
+
   test 'checkout phone includes DDI, DDD, old mobile and trunk but not suffixes or fixed lines' do
     ['+55 (11) 98888-7777', '0055 11 98888 7777', '011988887777', '11 8888.7777', '5511988887777'].each do |phone|
       assert_includes Whatsapp::Phone.checkout_numbers(phone), '5511988887777'

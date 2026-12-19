@@ -107,13 +107,13 @@ module Whatsapp
       return head :bad_request if after && !(after.is_a?(String) && after.bytesize <= 1024)
 
       version = contact.cache_key_with_version
-      result = ShopifyContext.new(contact).call(coupon_after: after)
+      result = ShopifyContext.new(contact).call(coupon_after: after, include_exchanges: true)
       # Não entregue o resultado de uma consulta lenta depois de troca de vínculo ou de acesso.
       ActiveRecord::Base.uncached do
         user = User.find(current_user.id)
-        return head :forbidden unless ShopifyContext.allowed?(user)
+        return head :forbidden unless ShopifyContext.allowed?(user) && user.can_access_screen?('whatsapp_attend')
         fresh = Conversation.visible_to(user).find(conversation.id).contact
-        return head :conflict unless fresh.cache_key_with_version == version
+        return head :conflict if fresh.group? || fresh.cache_key_with_version != version
         if result[:state] == :matched && fresh.customer
           result[:customer] = customer_payload(fresh.customer)
           result[:orders_url] = orders_path(customer_id: fresh.customer_id)

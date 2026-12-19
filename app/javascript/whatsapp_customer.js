@@ -1,4 +1,4 @@
-// Estado efêmero por seleção. Nenhum dado da Shopify no storage ou no histórico do chat.
+// Estado efêmero por seleção. Nenhum dado do painel no storage ou no histórico do chat.
 window.WhatsappCustomerPanel = function ({ $, el, api, json, safe, renderHeader }) {
   const panel = $("wa-contact-panel"), shop = $("wa-shopify"), refresh = $("wa-shopify-refresh"),
     picker = $("wa-customer-picker"), search = $("wa-customer-search"), results = $("wa-customer-results"),
@@ -64,18 +64,77 @@ window.WhatsappCustomerPanel = function ({ $, el, api, json, safe, renderHeader 
     line(box, join(pct || money(c.valor), c.validade && "Válido até " + date(c.validade)), "wa-record-status");
     line(box, c.resumo);
   }
-  function section(title, icon, data, draw, empty) {
+  const exchangeStatuses = {
+    pending: "Pendente", approved: "Aprovada", received: "Produto recebido",
+    refunding: "Em reembolso", completed: "Concluída", rejected: "Recusada",
+  };
+  const returnModes = { agencia: "Agência dos Correios", coleta: "Coleta", ponto: "Ponto de entrega", loja: "Loja física" };
+  const refundModes = { manual: "Manual", automatic: "Automático", store_credit: "Crédito na loja" };
+  const reais = (amount) => money({ amount, currencyCode: "BRL" });
+  function exchange(box, record) {
+    const kind = { exchange: "Troca", return: "Devolução" }[record.kind] || "Solicitação";
+    line(box, join(kind, record.order && "Pedido " + record.order), "wa-record-title");
+    line(box, join(record.status_label || exchangeStatuses[record.status], date(record.created_at)), "wa-record-status");
+    line(box, record.protocol && "Protocolo " + record.protocol);
+    line(box, join(returnModes[record.return_mode], record.tracking && "Rastreio de retorno " + record.tracking));
+    const voucher = record.coupon;
+    if (voucher) {
+      const expiry = date(voucher.expires_at);
+      line(box, join("Cupom de troca", voucher.code, reais(voucher.amount), expiry && "Validade " + expiry));
+    }
+    for (const refund of record.refunds || []) {
+      const status = { pending: "Pendente", done: "Pago" }[refund.status];
+      line(box, join("Reembolso", status, reais(refund.amount), refundModes[refund.mode]));
+    }
+    if (record.products?.length) {
+      const products = el("details");
+      products.append(el("summary", "Itens da solicitação"));
+      for (const product of record.products) {
+        const name = product.quantity && product.name ? product.quantity + "× " + product.name : product.name;
+        line(products, join(name, product.variant));
+      }
+      box.append(products);
+    }
+    if (record.panel_url) {
+      link(box, record.panel_url, "Abrir solicitação no PodeTrocar ↗");
+      line(box, "Consulte lá as opções de reversa e os comprovantes disponíveis.", "wa-shop-note");
+    }
+  }
+  function exchanges(data) {
+    const messages = {
+      unconfigured: "A integração com o PodeTrocar ainda não foi configurada.",
+      restricted: "O PodeTrocar não autorizou a consulta.",
+      rate_limited: "Limite do PodeTrocar atingido. Tente atualizar em um minuto.",
+      incomplete: "Não foi possível confirmar a identidade para consultar as trocas.",
+    };
+    const block = section("Trocas em aberto", "right-left", data, exchange,
+      "Nenhuma troca ou devolução em aberto nos pedidos consultados.",
+      messages[data?.state] || "Não foi possível consultar o PodeTrocar. Tente atualizar.");
+    if (data?.partial) line(block, "Busca parcial. Só aparecem solicitações verificadas.", "wa-shop-note");
+    if (data?.history?.length) {
+      const history = el("details", undefined, "wa-shop-more");
+      history.append(el("summary", "Concluídas e recusadas (" + data.history.length + ")"));
+      for (const record of data.history) {
+        const box = el("article", undefined, "wa-shop-record");
+        exchange(box, record);
+        history.append(box);
+      }
+      block.append(history);
+    }
+    return block;
+  }
+  function section(title, icon, data, draw, empty, unavailable) {
     const block = el("details", undefined, "wa-shop-block"), header = el("summary");
     block.open = true;
     header.append(el("i", undefined, "fas fa-" + icon), el("strong", title));
     block.append(header);
     if (!data?.items) {
-      line(block, states[data?.state] || states.error, "wa-shop-note");
+      line(block, unavailable || states[data?.state] || states.error, "wa-shop-note");
       return block;
     }
     const count = data.items.length;
-    header.append(el("span", data.next ? (count ? count + "+" : "…") : String(count), "wa-shop-count"));
-    if (!count) line(block, data.next ? "Nenhum nesta parte da busca." : empty, "wa-shop-note");
+    header.append(el("span", data.next || data.partial ? (count ? count + "+" : "…") : String(count), "wa-shop-count"));
+    if (!count && !data.partial) line(block, data.next ? "Nenhum nesta parte da busca." : empty, "wa-shop-note");
     const more = el("details", undefined, "wa-shop-more");
     if (count > 1) more.append(el("summary", "Ver anteriores (" + (count - 1) + ")"));
     data.items.forEach((item, index) => {
@@ -120,6 +179,7 @@ window.WhatsappCustomerPanel = function ({ $, el, api, json, safe, renderHeader 
       coupons.append(more);
     }
     shop.append(section("Pedidos", "box", { items: data.orders }, order, "Nenhum pedido encontrado."),
+      exchanges(data.exchanges),
       section("Carrinhos", "cart-shopping", data.carts, cart, "Nenhum carrinho abandonado encontrado."), coupons);
   }
   async function load(previous) {
@@ -129,7 +189,7 @@ window.WhatsappCustomerPanel = function ({ $, el, api, json, safe, renderHeader 
     const controller = request = new AbortController();
     refresh.disabled = true;
     shop.setAttribute("aria-busy", "true");
-    shop.replaceChildren(el("div", "Consultando a Shopify…", "wa-shop-note"));
+    shop.replaceChildren(el("div", "Consultando os dados da cliente…", "wa-shop-note"));
     showLinked(false);
     const after = previous ? "?coupon_after=" + encodeURIComponent(previous.coupons.next) : "";
     try {
