@@ -49,11 +49,14 @@ class WhatsappAgentCustomerContextTest < ActiveSupport::TestCase
 
   test 'real graph sees verified summaries, not private recovery links, coupon codes or Shopify IDs' do
     @automation.update!(mode: 'approve')
+    @orders.first['customAttributes'] = [{ 'key' => 'location_name', 'value' => 'Loja Teste' },
+                                         { 'key' => 'staff_name', 'value' => 'Vera' }]
     run_context_tool
     assert_equal 'BR123', @output['pedidos'].sole['rastreio'].sole['codigo']
     assert_equal 3, @output['carrinhos'].sole['quantidade']
     assert_equal 0.15, @output['cupons'].sole['percentual']
     refute_match(/recovery|PESSOAL|gid:|ana@example/, @output.to_json)
+    refute_match(/customAttributes|Loja Teste|Vera/, @output.to_json)
     assert_equal 'Resposta do modelo.', @conversation.agent_draft
     assert_nil @conversation.contact.customer_id
   end

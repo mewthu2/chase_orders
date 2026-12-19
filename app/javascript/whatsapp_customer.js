@@ -39,6 +39,8 @@ window.WhatsappCustomerPanel = function ({ $, el, api, json, safe, renderHeader 
   function order(box, o) {
     line(box, join(o.numero, o.feito_em), "wa-record-title");
     line(box, join(o.cancelado && "Cancelado", o.pagamento, !o.cancelado && o.envio), "wa-record-status");
+    if (o.loja) line(box, join("Loja", o.loja));
+    if (o.vendedora) line(box, join("Vendedora", o.vendedora));
     const total = money({ amount: o.total, currencyCode: o.moeda });
     line(box, join(total && "Total " + total, money(o.frete) && "Frete " + money(o.frete),
       money(o.desconto) && "Desconto " + money(o.desconto)));

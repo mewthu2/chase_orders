@@ -23,6 +23,7 @@ module Whatsapp
           pageInfo { hasNextPage endCursor }
           nodes {
             id name createdAt cancelledAt phone email customer { id }
+            customAttributes { key value }
             billingAddress { phone } shippingAddress { phone }
             displayFinancialStatus displayFulfillmentStatus
             totalPriceSet { shopMoney { amount currencyCode } }
@@ -105,12 +106,14 @@ module Whatsapp
     def call(coupon_after: nil, include_exchanges: false)
       return { state: resolve } unless resolve == :matched
 
-      data = { state: :matched, orders: @orders.map { |o| summary(o) } }
+      data = { state: :matched, orders: @orders.map { |o| panel_order(o) } }
       data[:carts] = section { carts } unless coupon_after
       data[:coupons] = section { PersonalCoupons.new(method(:query)).call(@gid, after: coupon_after) }
       # A consulta do agente não inclui protocolos, vales ou reembolsos.
       if include_exchanges
-        data[:exchanges] = section { PodeTrocar.new.call(orders: @orders, phone: @contact.phone) }
+        data[:exchanges] = section do
+          PodeTrocar.new.call(orders: @orders.map { |o| o.except('customAttributes') }, phone: @contact.phone)
+        end
       end
       data
     end
@@ -140,6 +143,21 @@ module Whatsapp
     end
 
     private
+
+    # O agente usa summary. Somente o painel recebe os nomes registrados na venda.
+    def panel_order(row)
+      summary(row).merge(loja: order_attribute(row, 'location_name'),
+                         vendedora: order_attribute(row, 'staff_name')).compact
+    end
+
+    def order_attribute(row, key)
+      values = Array(row['customAttributes']).filter_map do |attr|
+        next unless attr.is_a?(Hash) && attr['key'] == key && attr['value'].is_a?(String)
+
+        attr['value'].squish.presence
+      end.uniq
+      values.first if values.one?
+    end
 
     def numeric_id(gid)
       gid.to_s[%r{\Agid://shopify/Customer/([1-9]\d*)\z}, 1] || raise(Incomplete)

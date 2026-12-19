@@ -114,7 +114,10 @@ class WhatsappShopifyContextAccessTest < ActionDispatch::IntegrationTest
   test 'PodeTrocar receives only verified orders and the phone of the conversation' do
     verified = @orders.first
     @orders << verified.merge('id' => 'gid://shopify/Order/2', 'name' => '#5002', 'email' => 'other@example.test',
+                              'customAttributes' => [{ 'key' => 'staff_name', 'value' => 'Outra vendedora' }],
                               'shippingAddress' => { 'phone' => '21911112222' })
+    verified['customAttributes'] = [{ 'key' => 'location_name', 'value' => 'Loja Teste' },
+                                    { 'key' => 'staff_name', 'value' => 'Vera' }]
     calls = []
     exchanges = { items: [{ protocol: 'EX-1' }], history: [{ protocol: 'EX-2' }] }
     lookup = lambda do |orders:, phone:|
@@ -126,7 +129,9 @@ class WhatsappShopifyContextAccessTest < ActionDispatch::IntegrationTest
                             order_id: '2', order_number: '5002' }
     end
     assert_response :success
-    assert_equal({ orders: [verified], phone: @conversation.contact.phone }, calls.sole)
+    assert_equal({ orders: [verified.except('customAttributes')], phone: @conversation.contact.phone }, calls.sole)
+    assert_equal ['Loja Teste', 'Vera'], response.parsed_body['orders'].sole.values_at('loja', 'vendedora')
+    refute_includes response.body, 'Outra vendedora'
     assert_equal exchanges.as_json, response.parsed_body['exchanges']
     refute_includes response.body, '#5002'
     refute_includes response.body, EMAIL
