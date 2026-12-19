@@ -55,10 +55,12 @@ module Whatsapp
     def allowed?(resource, filters)
       case resource
       when 'orders', 'customers'
+        return valid_id?(filters[:customer_id]) if resource == 'orders' && filters.keys == [:customer_id]
+
         filters.keys == [:search] && filters[:search].is_a?(String) && filters[:search].present?
       when 'bonus'
         id = filters[:customer_id]
-        valid_id?(id) && filters == { customer_id: id, used: false, expired: false, only_canceled: false }
+        valid_id?(id) && filters == { customer_id: id, used: false, expired: false }
       end
     end
 

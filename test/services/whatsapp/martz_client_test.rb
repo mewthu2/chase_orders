@@ -9,7 +9,7 @@ class WhatsappMartzClientTest < ActiveSupport::TestCase
   BASE = 'https://public.martzapis.com.br/v1'
   KEY = 'fictitious-test-key'
   SEARCH = { search: '5001' }.freeze
-  BONUS = { customer_id: 123, used: false, expired: false, only_canceled: false }.freeze
+  BONUS = { customer_id: 123, used: false, expired: false }.freeze
 
   setup { @client = Whatsapp::MartzClient.new(api_key: KEY) }
   teardown { WebMock.reset! }
@@ -29,10 +29,20 @@ class WhatsappMartzClientTest < ActiveSupport::TestCase
     assert_state(:incomplete) { @client.list('orders') }
     assert_state(:incomplete) { @client.list('customers', search: ' ') }
     assert_state(:incomplete) { @client.list('orders', search: '5001', page: 2) }
+    assert_state(:incomplete) { @client.list('orders', customer_id: '') }
+    assert_state(:incomplete) { @client.list('orders', customer_id: 123, search: '5001') }
+    assert_state(:incomplete) { @client.list('customers', customer_id: 123) }
     assert_state(:incomplete) { @client.list('bonus', **BONUS.merge(customer_id: nil)) }
     assert_state(:incomplete) { @client.list('bonus', **BONUS.merge(used: true)) }
+    assert_state(:incomplete) { @client.list('bonus', **BONUS.merge(only_canceled: false)) }
     assert_state(:incomplete) { @client.list('../orders', **SEARCH) }
     assert_not_requested :any, /.*/
+  end
+
+  test 'orders can be scoped to a single Martz customer' do
+    request = stub_list('orders', { customer_id: 'martz-42' }).to_return(body: payload([{ id: 42 }]))
+    assert_equal [{ 'id' => 42 }], @client.list('orders', customer_id: 'martz-42')
+    assert_requested request, times: 1
   end
 
   test 'customer searches encode the full email and return string keys' do
@@ -44,7 +54,7 @@ class WhatsappMartzClientTest < ActiveSupport::TestCase
     assert_requested request, times: 1
   end
 
-  test 'bonus keeps all false filters and distinguishes an empty result' do
+  test 'bonus omits only_canceled and distinguishes an empty result' do
     request = stub_list('bonus', BONUS).to_return(body: payload([]))
     assert_equal [], @client.list('bonus', **BONUS)
     assert_requested request, times: 1

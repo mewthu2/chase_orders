@@ -4,6 +4,8 @@ module Whatsapp
   # A busca da Martz é textual. O ID do pedido na integração e o número da
   # compra identificam a titular, nunca o nome ou o prefixo do cupom.
   class MartzBonuses
+    EMAIL = /\A[\w.+-]+@[\w.-]+\z/
+
     def initialize(coupons, client: MartzClient.new)
       @coupons = coupons
       @client = client
@@ -15,10 +17,12 @@ module Whatsapp
         return { state: :ambiguous }
       end
 
-      owner = customer_from_order(orders.first) || customer_from_contact(profile, orders.first)
+      owner = identify_customer(orders.first, profile)
       return { state: :not_found } unless owner
 
-      rows = @client.list('bonus', customer_id: owner, used: false, expired: false, only_canceled: false)
+      # A presença de only_canceled, mesmo falso, pode excluir os bônus vigentes.
+      # Cada bônus passa pela verificação local de cancelamento.
+      rows = @client.list('bonus', customer_id: owner, used: false, expired: false)
       return { state: :ambiguous } unless rows.all? { |row| row.dig('customer', 'id').to_s == owner }
 
       active = rows.select { |row| active?(row) }
@@ -42,14 +46,34 @@ module Whatsapp
 
     private
 
-    def customer_from_order(order)
+    def customer_by_email(email)
+      matches = @client.list('customers', search: email).select { |c| c['email'].to_s.strip.casecmp?(email) }
+      return if matches.empty?
+      raise MartzClient::Error, :ambiguous unless matches.one?
+
+      matches.first
+    end
+
+    def customer_from_order(order, candidate)
       return unless order
       id = order['id'].to_s[%r{\Agid://shopify/Order/([1-9]\d*)\z}, 1]
       number = order['name'].to_s.delete_prefix('#')
       return unless id && number.present?
 
-      matches = @client.list('orders', search: id).select do |row|
-        row['integration_id'].to_s.delete_prefix('gid://shopify/Order/') == id
+      # A pesquisa geral por ID pode exceder o prazo do painel. O cadastro
+      # restringe a busca, mas ainda exigimos a mesma compra na Shopify.
+      filters = candidate ? { customer_id: candidate.fetch('id') } : { search: id }
+      rows = @client.list('orders', **filters)
+      if candidate && rows.any? { |row| row.dig('customer', 'id').to_s != candidate['id'].to_s }
+        raise MartzClient::Error, :ambiguous
+      end
+      matches = rows.select do |row|
+        same_id = row['integration_id'].to_s.delete_prefix('gid://shopify/Order/') == id
+        if candidate && !same_id && row['integration_name'].to_s.casecmp?('shopify') &&
+           row['order_number'].to_s.delete_prefix('#') == number
+          raise MartzClient::Error, :ambiguous
+        end
+        same_id
       end
       return if matches.empty?
       raise MartzClient::Error, :ambiguous unless matches.one?
@@ -63,22 +87,25 @@ module Whatsapp
       row.dig('customer', 'id').to_s.presence || raise(MartzClient::Error, :incomplete)
     end
 
-    # Um cadastro confirmado pode não ter pedidos na Martz. Exija e-mail
-    # completo e telefone do mesmo registro Shopify, sem usar o WhatsApp.
-    def customer_from_contact(profile, order)
+    def identify_customer(order, profile)
+      order_email = order&.dig('email').to_s.strip
+      candidate = customer_by_email(order_email) if order_email.match?(EMAIL)
+      owner = customer_from_order(order, candidate)
+      return owner if owner
+
+      # Sem a compra na Martz, exija e-mail e telefone do mesmo registro Shopify.
       email = profile&.dig('defaultEmailAddress', 'emailAddress').to_s.strip
       numbers = Phone.checkout_numbers(profile&.dig('defaultPhoneNumber', 'phoneNumber'))
       if (email.blank? || numbers.empty?) && order
-        email = order['email'].to_s.strip
+        email = order_email
         phones = [order['phone'], order.dig('billingAddress', 'phone'), order.dig('shippingAddress', 'phone')].compact_blank
         numbers = phones.map { |phone| Phone.checkout_numbers(phone) }.reduce(:&) || []
       end
-      raise MartzClient::Error, :incomplete unless email.match?(/\A[\w.+-]+@[\w.-]+\z/) && numbers.any?
+      raise MartzClient::Error, :incomplete unless email.match?(EMAIL) && numbers.any?
 
-      matches = @client.list('customers', search: email).select { |c| c['email'].to_s.strip.casecmp?(email) }
-      return if matches.empty?
-      raise MartzClient::Error, :ambiguous unless matches.one?
-      customer = matches.first
+      customer = email.casecmp?(order_email) ? candidate : customer_by_email(email)
+      return unless customer
+
       country = customer['phone_country_code'].to_s.delete_prefix('+')
       actual = Phone.checkout_numbers(customer['phone'])
       unless actual.intersect?(numbers) && (country.empty? || actual.any? { |n| n.start_with?(country) })

@@ -43,8 +43,8 @@ class WhatsappMartzBonusesTest < ActiveSupport::TestCase
     @client.orders.unshift('integration_id' => '101', 'order_number' => '5001', 'customer' => { 'id' => 'wrong' })
     result = lookup
     item = result[:items].sole
-    assert_equal ['orders', { search: '1' }], @client.requests.first
-    assert_equal ['bonus', { customer_id: 'martz-42', used: false, expired: false, only_canceled: false }], @client.requests.last
+    assert_equal ['orders', { search: '1' }], @client.requests.assoc('orders')
+    assert_equal ['bonus', { customer_id: 'martz-42', used: false, expired: false }], @client.requests.last
     assert_equal ['MTZ-ONE', 'Martz', 'Ativo', @bonus['expires_at']], item.values_at(:codigo, :origem, :status, :validade)
     assert_equal '50.00', item.dig(:valor, 'amount')
     assert_equal '175.00', item.dig(:minimo, 'amount')
@@ -60,6 +60,57 @@ class WhatsappMartzBonusesTest < ActiveSupport::TestCase
     end
     @client.bonus = []
     assert_empty lookup[:items]
+  end
+
+  test 'the conversation panel verifies only the live cashback and keeps personal Shopify coupons' do
+    @client.customers = [{ 'id' => 'martz-42', 'email' => EMAIL.upcase }]
+    @client.bonus << @bonus.merge('code' => 'CANCELED', 'canceled_at' => 1.hour.ago.iso8601)
+    @client.bonus << @bonus.merge('code' => 'EXPIRED', 'expires_at' => 1.minute.ago.iso8601)
+    @coupons << discount('PESSOAL')
+    contact = Whatsapp::Contact.new(phone: '+5511988887777', provider_jid: '5511988887777@s.whatsapp.net')
+    query = lambda do |document, variables|
+      next graphql(document, variables) unless document.include?('MartzCouponDetails')
+
+      { 'data' => lookup_codes(document, variables) }
+    end
+
+    data = Rails.stub(:cache, ActiveSupport::Cache::MemoryStore.new) do
+      Whatsapp::MartzClient.stub(:new, @client) do
+        Whatsapp::ShopifyContext.new(contact, graphql: query).call(include_martz: true)
+      end
+    end
+
+    assert_equal :matched, data[:state]
+    assert_equal [['customers', { search: EMAIL }], ['orders', { customer_id: 'martz-42' }],
+                  ['bonus', { customer_id: 'martz-42', used: false, expired: false }]], @client.requests
+    assert_equal 'PESSOAL', data.dig(:coupons, :items).sole[:codigo]
+    assert_equal ['MTZ-ONE', 'Martz', 'Ativo'], data.dig(:martz, :items).sole.values_at(:codigo, :origem, :status)
+    assert_equal false, data.dig(:martz, :partial)
+    assert_equal({ 'c0' => 'MTZ-ONE' }, @queries.last.last)
+    refute_match(/CANCELED|EXPIRED|martz-42|sensitive/, data.to_json)
+  end
+
+  test 'email only narrows the search and never overrides a conflicting order or customer' do
+    @client.customers = [{ 'id' => 'martz-42', 'email' => EMAIL }]
+    @client.orders.first['customer']['id'] = 'wrong'
+    assert_equal :ambiguous, lookup[:state]
+    @client.orders.first['customer']['id'] = 'martz-42'
+    @client.orders.first['order_number'] = 'different'
+    assert_equal :ambiguous, lookup[:state]
+    @client.orders.clear
+    assert_equal :ambiguous, lookup[:state]
+    @client.customers << { 'id' => 'other', 'email' => EMAIL }
+    assert_equal :ambiguous, lookup[:state]
+    refute @client.requests.assoc('bonus')
+    assert_empty @queries
+  end
+
+  test 'a conflicting Shopify order ID cannot fall back to an exact email and phone' do
+    @client.customers = [{ 'id' => 'martz-42', 'email' => EMAIL, 'phone' => '11988887777' }]
+    @client.orders.first['integration_id'] = '999'
+    assert_equal :ambiguous, lookup[:state]
+    refute @client.requests.assoc('bonus')
+    assert_empty @queries
   end
 
   test 'exact owner, code, usage and status are checked during Shopify revalidation' do
