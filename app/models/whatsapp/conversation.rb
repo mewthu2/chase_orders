@@ -58,14 +58,16 @@ module Whatsapp
 
     # Chamado com conversa e contato bloqueados. A troca só afeta o vínculo
     # local. Nunca edita o cadastro Shopify, mescla clientes ou envia mensagem.
-    def change_customer!(customer, user:, agent: false)
-      return if contact.customer_id == customer&.id
+    def change_customer!(customer, user:, agent: false, confirm_identity: false)
+      confirmation = customer.shopify_customer_id if confirm_identity && !agent && customer
+      return if contact.customer_id == customer&.id && (!confirmation || confirmation == contact.confirmed_shopify_customer_id)
 
-      contact.update!(customer: customer)
+      contact.update!(customer: customer, confirmed_shopify_customer_id: confirmation)
       clear_agent_draft
       self.agent_note = nil
       save!
-      activities.create!(user: user, action: agent ? 'agent_link_customer' : 'link_customer')
+      action = agent ? 'agent_link_customer' : 'link_customer'
+      activities.create!(user: user, action: confirmation ? 'confirm_customer' : action)
     end
 
     # O cliente escreveu: conversa finalizada volta a ficar pendente, e o agente volta a valer.

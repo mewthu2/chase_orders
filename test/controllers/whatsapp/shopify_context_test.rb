@@ -98,6 +98,158 @@ class WhatsappShopifyContextAccessTest < ActionDispatch::IntegrationTest
     assert_nil @conversation.contact.reload.customer_id
   end
 
+  test 'reconfirming the current link loads only its Shopify orders, carts, coupons and exchanges' do
+    contact = @conversation.contact
+    contact.update!(customer: @right)
+    @orders.first['shippingAddress'] = { 'phone' => '21 98888-7777' }
+    @carts.first['billingAddress'] = { 'phone' => '21 98888-7777' }
+    with_shopify { get @route, params: { identity_confirmed: true, customer_id: @right.id } }
+    assert_equal 'not_found', response.parsed_body['state']
+    assert_nil contact.reload.confirmed_shopify_customer_id
+    @queries.clear
+    @orders << @orders.first.merge('id' => 'gid://shopify/Order/2', 'name' => '#5002', 'shippingAddress' => nil)
+    @orders << @orders.first.merge('id' => 'gid://shopify/Order/3', 'name' => '#5003', 'customer' => { 'id' => OTHER },
+                                   'shippingAddress' => { 'phone' => contact.phone })
+    @carts << @carts.first.merge('id' => 'other', 'customer' => { 'id' => OTHER })
+    @coupons << discount('OUTRA', owners: [OTHER])
+    version = contact.cache_key_with_version
+    @conversation.update!(agent_draft: 'Antes da confirmação')
+    patch @link, params: confirmation, as: :json
+    assert_response :success
+    assert_not_equal version, response.parsed_body['contact_version']
+    assert_equal '42', contact.reload.confirmed_shopify_customer_id
+    assert_nil @conversation.reload.agent_draft
+    activity = @conversation.activities.sole
+    assert_equal ['confirm_customer', @agent.id], [activity.action, activity.user_id]
+    calls = []
+    lookup = lambda do |**args|
+      calls << args
+      { items: [{ protocol: 'PT-1' }], history: [] }
+    end
+    with_exchange_lookup(lookup) { get @route }
+    assert_response :success
+    data = response.parsed_body
+    assert_equal 'matched', data['state']
+    assert data['identity_confirmed']
+    assert_equal %w[#5001 #5002], data['orders'].pluck('numero')
+    assert_equal 'BR123', data['orders'].first['rastreio'].sole['codigo']
+    assert_equal 3, data.dig('carts', 'items').sole['quantidade']
+    assert_equal 'PESSOAL', data.dig('coupons', 'items').sole['codigo']
+    assert_equal 'PT-1', data.dig('exchanges', 'items').sole['protocol']
+    assert_equal GID, calls.sole[:confirmed_customer_id]
+    assert_equal %w[#5001 #5002], calls.sole[:orders].pluck('name')
+    assert_equal GID, @queries.assoc('ConfirmedCustomer').last[:id]
+    assert_equal 'customer_id:42', @queries.assoc('ContactOrders').last[:q]
+    assert_includes @queries.assoc('ContactCarts').last[:q], EMAIL
+    refute @queries.assoc('ContactCandidates')
+    refute_includes @queries.to_s, '11988887777'
+    refute_match(/5003|OUTRA|ana@example/, response.body)
+  end
+
+  test 'manual confirmation checks access, version, expected owner and group' do
+    patch @link, params: confirmation.except(:contact_version), as: :json
+    assert_response :conflict
+    patch @link, params: confirmation.merge(expected_shopify_id: '84'), as: :json
+    assert_response :conflict
+    group = @a.contacts.create!(provider_jid: '120363401234567890@g.us')
+    patch link_customer_whatsapp_conversation_path(@a.conversations.create!(contact: group)), params: confirmation, as: :json
+    assert_response :unprocessable_entity
+    @profile.screen_keys = %w[whatsapp_attend customers]
+    @profile.save!
+    patch @link, params: confirmation, as: :json
+    assert_response :forbidden
+    assert_nil @conversation.contact.reload.customer_id
+    assert_empty @conversation.activities
+  end
+
+  test 'a stale or missing Shopify account never falls back to a different phone owner' do
+    patch @link, params: confirmation, as: :json
+    assert_response :success
+    with_exchange_lookup(->(**_) { flunk 'unexpected exchange request' }) do
+      [nil, { 'id' => OTHER }].each do |profile|
+        @shopify_customer = profile
+        get @route
+        assert_equal 'conflict', response.parsed_body['state']
+        refute response.parsed_body.key?('orders')
+      end
+      @right.update!(shopify_customer_id: '99')
+      get @route
+      assert_equal 'conflict', response.parsed_body['state']
+    end
+    assert_equal %w[ConfirmedCustomer ConfirmedCustomer], @queries.map(&:first)
+  end
+
+  test 'unlink, phone changes and replacement invalidate manual identity confirmation' do
+    contact = @conversation.contact
+    patch @link, params: confirmation, as: :json
+    assert_equal '42', contact.reload.confirmed_shopify_customer_id
+    patch @link, params: { expected_customer_id: @right.id, customer_id: nil }, as: :json
+    assert_response :success
+    assert_nil contact.reload.confirmed_shopify_customer_id
+    patch @link, params: confirmation, as: :json
+    assert_equal '42', contact.reload.confirmed_shopify_customer_id
+    contact.update!(phone: '+551188887777', provider_jid: '551188887777@s.whatsapp.net')
+    assert_equal '42', contact.reload.confirmed_shopify_customer_id
+    contact.update!(phone: '+5521988887777')
+    assert_nil contact.reload.confirmed_shopify_customer_id
+    patch @link, params: confirmation, as: :json
+    assert_equal '42', contact.reload.confirmed_shopify_customer_id
+    contact.update!(customer: @wrong)
+    assert_nil contact.reload.confirmed_shopify_customer_id
+  end
+
+  test 'a read-only attendant cannot grant or remove a confirmation' do
+    @profile.update!(screen_actions: { 'whatsapp_attend' => 'V', 'customers' => 'V', 'orders' => 'V' })
+    get whatsapp_conversation_path(@conversation), as: :json
+    assert response.parsed_body['can_view_shopify']
+    refute response.parsed_body['can_link_customer']
+    patch @link, params: confirmation, as: :json
+    assert_response :forbidden
+    assert_nil @conversation.contact.reload.confirmed_shopify_customer_id
+    assert_empty @conversation.activities
+  end
+
+  test 'a stale contact changing its provider number clears a concurrent confirmation' do
+    previous = Whatsapp::Contact.find(@conversation.contact_id)
+    patch @link, params: confirmation, as: :json
+    assert_response :success
+    previous.update!(provider_jid: '5521988887777@s.whatsapp.net')
+    assert_nil previous.reload.confirmed_shopify_customer_id
+  end
+
+  test 'changing the Shopify mapping during exchange lookup discards all results' do
+    patch @link, params: confirmation, as: :json
+    lookup = lambda do |**_|
+      @right.update!(shopify_customer_id: '99')
+      { items: [{ protocol: 'private' }] }
+    end
+    with_exchange_lookup(lookup) { get @route }
+    assert_response :conflict
+    assert_empty response.body
+  end
+
+  test 'CPF search is explicit, private, permission checked and never links automatically' do
+    path = customers_whatsapp_conversation_path(@conversation)
+    Order.create!(customer: @right, note_attributes: [{ 'name' => 'additional_cpf_cnpj', 'value' => '52998224725' }])
+    post path, params: { cpf: '529.982.247-25' }, as: :json
+    assert_response :success
+    assert_match 'no-store', response.headers['Cache-Control']
+    assert_equal @right.id, response.parsed_body['customers'].sole['id']
+    refute_match(/52998224725|529\.982\.247-25/, response.body)
+    assert_nil @conversation.contact.reload.customer_id
+    post path, params: { cpf: '52998224726', customer_query: EMAIL }, as: :json
+    assert_response :unprocessable_entity
+    post path, params: { customer_query: EMAIL }, as: :json
+    assert_equal @right.id, response.parsed_body['customers'].sole['id']
+    other = Whatsapp::Ingest.new(@b).message!(wa_message('other')).conversation
+    post customers_whatsapp_conversation_path(other), params: { cpf: '52998224725' }, as: :json
+    assert_response :not_found
+    @profile.screen_keys = %w[whatsapp_attend customers]
+    @profile.save!
+    post path, params: { cpf: '52998224725' }, as: :json
+    assert_response :forbidden
+  end
+
   test 'an in-flight result is discarded when the contact changes' do
     lookup = Object.new
     contact = @conversation.contact
@@ -193,7 +345,69 @@ class WhatsappShopifyContextAccessTest < ActionDispatch::IntegrationTest
     assert_equal 'PESSOAL', data.dig('coupons', 'items').sole['codigo']
   end
 
+  test 'only verified orders reach Martz and a failed lookup preserves personal coupons' do
+    @orders << @orders.first.merge('id' => 'gid://shopify/Order/2', 'name' => '#5002',
+                                   'customer' => { 'id' => OTHER }, 'shippingAddress' => { 'phone' => '21988887777' })
+    calls = []
+    lookup = lambda do |**args|
+      calls << args
+      { state: :restricted }
+    end
+    Whatsapp::MartzBonuses.stub(:new, ->(_coupons) { lookup }) do
+      with_exchange_lookup(->(**_) { { items: [] } }) do
+        get @route, params: { martz_id: 'ignored', email: 'wrong@example.test', customer_id: @wrong.id }
+        assert_response :success
+        assert_equal 'restricted', response.parsed_body.dig('martz', 'state')
+        assert_equal 'PESSOAL', response.parsed_body.dig('coupons', 'items').sole['codigo']
+        assert_equal GID, calls.sole[:gid]
+        assert_equal ['#5001'], calls.sole[:orders].pluck('name')
+        get @route, params: { coupon_after: 'more' }
+        refute response.parsed_body.key?('martz')
+        @conversation.contact.update!(customer: @wrong)
+        get @route
+        assert_equal 'conflict', response.parsed_body['state']
+        refute response.parsed_body.key?('martz')
+        assert_equal 1, calls.length
+      end
+    end
+  end
+
+  test 'coupon pages can only be combined while the resolved Shopify owner is the same' do
+    Whatsapp::MartzBonuses.stub(:new, ->(_) { ->(**_) { { items: [] } } }) do
+      with_exchange_lookup(->(**_) { { items: [] } }) do
+        get @route
+        key = response.parsed_body.fetch('coupon_owner')
+        assert_predicate key, :present?
+        refute_includes key, GID
+        get @route, params: { coupon_after: 'more' }
+        assert_equal key, response.parsed_body.fetch('coupon_owner')
+        @candidates.first['id'] = OTHER
+        @orders.first['customer']['id'] = OTHER
+        get @route, params: { coupon_after: 'more' }
+        refute_equal key, response.parsed_body.fetch('coupon_owner')
+      end
+    end
+  end
+
+  test 'changing the selected customer while reading Martz discards the entire response' do
+    lookup = lambda do |**_|
+      @conversation.contact.update!(customer: @wrong)
+      { items: [{ codigo: 'PRIVATE' }] }
+    end
+    Whatsapp::MartzBonuses.stub(:new, ->(_coupons) { lookup }) do
+      with_exchange_lookup(->(**_) { { items: [] } }) { get @route }
+    end
+    assert_response :conflict
+    assert_empty response.body
+  end
+
   private
+
+  def confirmation
+    contact = @conversation.contact.reload
+    { customer_id: @right.id, expected_customer_id: contact.customer_id, identity_confirmed: true,
+      expected_shopify_id: @right.shopify_customer_id, contact_version: contact.cache_key_with_version }
+  end
 
   def with_exchange_lookup(lookup, &request)
     Whatsapp::PodeTrocar.stub(:new, -> { lookup }) { with_shopify(&request) }

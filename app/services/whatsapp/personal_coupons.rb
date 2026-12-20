@@ -21,18 +21,19 @@ module Whatsapp
       codes(first: 2) { nodes { code } }
       #{OWNER}
     GRAPHQL
+    BASIC = <<~GRAPHQL
+      #{FIELDS}
+      customerGets { value {
+        ... on DiscountPercentage { percentage }
+        ... on DiscountAmount { amount { amount currencyCode } }
+      } }
+    GRAPHQL
     DETAILS = <<~GRAPHQL
       query PersonalCouponDetails($ids: [ID!]!) {
         nodes(ids: $ids) {
           ... on DiscountCodeNode {
             id codeDiscount {
-              ... on DiscountCodeBasic {
-                #{FIELDS}
-                customerGets { value {
-                  ... on DiscountPercentage { percentage }
-                  ... on DiscountAmount { amount { amount currencyCode } }
-                } }
-              }
+              ... on DiscountCodeBasic { #{BASIC} }
               ... on DiscountCodeFreeShipping { #{FIELDS} }
               ... on DiscountCodeBxgy { #{FIELDS} }
             }
@@ -62,6 +63,44 @@ module Whatsapp
         end
       end
       { items: items, next: after }.compact
+    end
+
+    # Os códigos vieram de um único cadastro já identificado na Martz.
+    # Lookup direto, sem depender de quantas páginas do catálogo foram lidas.
+    def verified_bonuses(gid, codes)
+      codes.each_slice(10).flat_map do |batch|
+        keys = batch.each_index.map { |i| "c#{i}" }
+        definitions = keys.map { |key| "$#{key}: String!" }.join(', ')
+        lookups = keys.map { |key| "#{key}: codeDiscountNodeByCode(code: $#{key}) { ...BonusFields }" }
+        document = <<~GRAPHQL
+          query MartzCouponDetails(#{definitions}) { #{lookups.join("\n")} }
+          fragment BonusFields on DiscountCodeNode {
+            id codeDiscount {
+              ... on DiscountCodeBasic {
+                #{BASIC}
+                minimumRequirement {
+                  ... on DiscountMinimumSubtotal { greaterThanOrEqualToSubtotal { amount currencyCode } }
+                }
+              }
+            }
+          }
+        GRAPHQL
+        variables = keys.zip(batch).to_h
+        nodes = @query.call(document, variables)
+        variables.filter_map do |key, code|
+          node = nodes.fetch(key)
+          next unless node
+          data = node.fetch('codeDiscount')
+          # A Martz atribui o código à cliente. A loja permite o resgate por
+          # qualquer comprador, inclusive sem definir limite de uso na Shopify.
+          open_to_all = data.dig('context', '__typename') == 'DiscountBuyerSelectionAll'
+          next unless (owner(data) == gid || open_to_all) && data['asyncUsageCount'] == 0
+          item = coupon(data)
+          next unless item && item[:codigo].strip.casecmp?(code)
+
+          item.merge(minimo: data.dig('minimumRequirement', 'greaterThanOrEqualToSubtotal')).compact
+        end
+      end
     end
 
     private

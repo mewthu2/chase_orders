@@ -79,6 +79,69 @@ class WhatsappPodeTrocarTest < ActiveSupport::TestCase
     assert result[:partial]
   end
 
+  test 'manual confirmation verifies the purchase even when WhatsApp has a different number' do
+    stub_page([exchange, exchange(2, status: 'completed', customer: { email: EMAIL.upcase })])
+    @phone = '+5521988887777'
+
+    assert_empty lookup(confirmed_customer_id: nil).fetch(:items)
+    result = lookup(confirmed_customer_id: GID)
+    assert_equal 'PT-1', result.fetch(:items).sole[:protocol]
+    assert_equal 'PT-2', result.fetch(:history).sole[:protocol]
+    refute result[:partial]
+  end
+
+  test 'manual confirmation requires a full customer GID and rejects mixed or missing owners before querying' do
+    assert_equal :incomplete, lookup(confirmed_customer_id: OTHER)[:state]
+    @orders << @orders.first.merge('id' => 'gid://shopify/Order/2', 'name' => '#5002', 'customer' => { 'id' => OTHER })
+    assert_equal :incomplete, lookup(confirmed_customer_id: GID)[:state]
+    @orders.last['customer'] = nil
+    assert_equal :incomplete, lookup(confirmed_customer_id: GID)[:state]
+    @orders.each { |order| order['customer'] = { 'id' => '42' } }
+    assert_equal :incomplete, lookup(confirmed_customer_id: '42')[:state]
+    assert_not_requested :any, /.*/
+  end
+
+  test 'matching purchase email permits any phone on that order or no exchange phone' do
+    @orders.first['billingAddress'] = { 'phone' => '+5521988887777' }
+    stub_page([exchange, exchange(2, customer: { email: EMAIL, phone: '(21) 98888-7777' }),
+               exchange(3, customer: { email: EMAIL }), exchange(4, customer: { email: EMAIL, phone: '+5531988887777' })])
+    @phone = '+5531988887777'
+
+    result = lookup(confirmed_customer_id: GID)
+    assert_equal %w[PT-1 PT-2 PT-3], result.fetch(:items).pluck(:protocol).sort
+    assert result[:partial]
+  end
+
+  test 'a confirmed order with no recorded phone still requires its exact email' do
+    @orders.first.delete('shippingAddress')
+    stub_page([exchange, exchange(2, customer: { phone: @phone })])
+    @phone = nil
+    result = lookup(confirmed_customer_id: GID)
+    assert_equal 'PT-1', result.fetch(:items).sole[:protocol]
+    assert result[:partial]
+  end
+
+  test 'without email a confirmed order cannot borrow the phone from WhatsApp or a different purchase' do
+    @orders.first['email'] = nil
+    @orders << @orders.first.merge('id' => 'gid://shopify/Order/2', 'name' => '#5002',
+                                  'phone' => '+5521988887777', 'shippingAddress' => nil)
+    @phone = '+5531988887777'
+    stub_page([exchange(1, customer: { phone: '+5511988887777' }), exchange(2, customer: { phone: '+5521988887777' }),
+               exchange(3), exchange(4, customer: {}), exchange(5, order_id: '2', order_number: '5002',
+                                                               customer: { phone: '(21) 8888-7777' })])
+    result = lookup(confirmed_customer_id: GID)
+    assert_equal %w[PT-1 PT-5], result.fetch(:items).pluck(:protocol).sort
+    assert result[:partial]
+  end
+
+  test 'conflicting order phones cannot verify a manually confirmed exchange without purchase email' do
+    @orders.first.merge!('email' => nil, 'phone' => '+5521988887777')
+    stub_page([exchange])
+    result = lookup(confirmed_customer_id: GID)
+    assert_empty result.fetch(:items)
+    assert result[:partial]
+  end
+
   test 'orders cannot borrow the email of another purchase' do
     @orders << @orders.first.merge('id' => 'gid://shopify/Order/2', 'name' => '#5002', 'email' => 'other@example.test')
     stub_page([exchange(order_id: '2', order_number: '#5002')])
@@ -120,12 +183,13 @@ class WhatsappPodeTrocarTest < ActiveSupport::TestCase
       target[field] = different_value
       request = stub_page([row])
 
-      result = lookup
-      assert_requested request
-      assert_empty Array(result[:items])
-      assert_empty Array(result[:history])
-      refute_includes result.to_json, row[:protocol]
-      refute_includes result.to_json, row.dig(:coupon, :code)
+      [lookup, lookup(confirmed_customer_id: GID)].each do |result|
+        assert_empty result.fetch(:items)
+        assert_empty result.fetch(:history)
+        refute_includes result.to_json, row[:protocol]
+        refute_includes result.to_json, row.dig(:coupon, :code)
+      end
+      assert_requested request, times: 2
     end
   end
 
@@ -151,8 +215,9 @@ class WhatsappPodeTrocarTest < ActiveSupport::TestCase
 
   private
 
-  def lookup(client_id: 'test', client_secret: 'test')
-    Whatsapp::PodeTrocar.new(client_id: client_id, client_secret: client_secret).call(orders: @orders, phone: @phone)
+  def lookup(client_id: 'test', client_secret: 'test', **options)
+    Whatsapp::PodeTrocar.new(client_id: client_id, client_secret: client_secret)
+      .call(orders: @orders, phone: @phone, **options)
   end
 
   def stub_lookup(page = 1)

@@ -39,7 +39,7 @@ Rails.application.routes.draw do
       member do
         post :read
         patch :link_customer
-        get :customers
+        match :customers, via: [:get, :post]
         get :shopify_context
       end
       resources :messages, only: [:index, :create, :update, :destroy] do

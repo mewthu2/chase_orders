@@ -66,9 +66,21 @@ class WhatsappAgentCustomerContextTest < ActiveSupport::TestCase
     assert_no_enqueued_jobs(only: Whatsapp::SendJob) { run_context_tool }
     assert_equal @right.id, @conversation.contact.customer_id
     assert_equal 'agent_link_customer', @conversation.activities.sole.action
+    assert_nil @conversation.contact.confirmed_shopify_customer_id
     assert @conversation.needs_human?
     assert_nil @conversation.agent_draft
     assert_nil @output['pedidos']
+  end
+
+  test 'an agent cannot replace an attendant confirmation or use it as phone evidence' do
+    @conversation.change_customer!(@wrong, user: @agent, confirm_identity: true)
+    run_context_tool
+    assert @conversation.needs_human?
+    assert_nil @output['pedidos']
+    assert_equal @wrong.id, @conversation.contact.customer_id
+    assert_equal '84', @conversation.contact.confirmed_shopify_customer_id
+    assert_equal 'confirm_customer', @conversation.activities.sole.action
+    refute @queries.assoc('ConfirmedCustomer')
   end
 
   test 'ambiguous phone or email without a matching order number requires an attendant' do

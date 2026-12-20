@@ -25,6 +25,39 @@ class WhatsappShopifyContextTest < ActiveSupport::TestCase
     end
   end
 
+  test 'the agent does not receive Martz data or initiate Martz requests' do
+    Whatsapp::MartzBonuses.stub(:new, ->(*) { flunk 'Unexpected Martz lookup' }) do
+      refute lookup.key?(:martz)
+    end
+  end
+
+  test 'an explicitly confirmed GID without orders can still have an open cart and a personal coupon' do
+    @contact.customer = Customer.new(shopify_customer_id: GID)
+    @contact.confirmed_shopify_customer_id = GID
+    @orders.clear
+    @carts.first['shippingAddress'] = { 'phone' => '21 98888-7777' }
+    context = Whatsapp::ShopifyContext.new(@contact, graphql: method(:graphql))
+    data = Whatsapp::PodeTrocar.stub(:new, -> { flunk 'Unexpected lookup without orders' }) do
+      context.call(use_confirmation: true, include_exchanges: true)
+    end
+    assert_equal :matched, data[:state]
+    assert_empty data[:orders]
+    assert_empty data[:exchanges][:items]
+    assert_equal 3, data[:carts][:items].sole[:quantidade]
+    assert_equal 'PESSOAL', data[:coupons][:items].sole[:codigo]
+    assert_includes @queries.assoc('ContactCarts').last[:q], EMAIL
+  end
+
+  test 'a confirmed customer without search terms never causes a shop-wide checkout search' do
+    @contact.customer = Customer.new(shopify_customer_id: '42')
+    @contact.confirmed_shopify_customer_id = '42'
+    @orders.clear
+    @shopify_customer = { 'id' => GID }
+    data = Whatsapp::ShopifyContext.new(@contact, graphql: method(:graphql)).call(use_confirmation: true)
+    assert_equal :incomplete, data.dig(:carts, :state)
+    refute @queries.assoc('ContactCarts')
+  end
+
   test 'each order shows only its own unambiguous store and salesperson attributes' do
     original = @orders.first
     @orders << original.merge('id' => 'two', 'name' => '#5002', 'customAttributes' => [

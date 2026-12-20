@@ -1488,6 +1488,14 @@
 #wa-inbox #wa-customer-picker { display: block; }
 #wa-inbox #wa-customer-picker[open] > * { margin-bottom: 8px; }
 #wa-inbox #wa-customer-picker small { display: block; }
+#wa-inbox .wa-customer-search-mode {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+}
+#wa-inbox #wa-cpf-label { cursor: pointer; }
+#wa-inbox #wa-customer-cpf { accent-color: var(--wa-accent); }
 @media (max-width: 700px) {
   #wa-inbox #wa-contact-toggle span { display: none; }
 }
@@ -1522,6 +1530,8 @@
 #wa-inbox .wa-customer-option {
   display: block;
   width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
   margin: 6px 0;
   padding: 10px 12px;
   border: 1px solid var(--wa-line);
