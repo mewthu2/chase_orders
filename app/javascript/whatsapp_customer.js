@@ -64,7 +64,7 @@ window.WhatsappCustomerPanel = function ({ $, el, api, json, safe, renderHeader 
   function coupon(box, c) {
     line(box, join(c.codigo, c.status), "wa-record-title");
     const pct = c.percentual != null && Number(c.percentual).toLocaleString("pt-BR", { style: "percent", maximumFractionDigits: 2 });
-    const source = c.origem === "Martz" && (pct ? "Desconto Martz" : "Cashback Martz");
+    const source = c.origem === "Martz" && (pct ? "Desconto Martz" : money(c.valor) ? "Cashback Martz" : "Cupom Martz");
     const minimum = money(c.minimo), created = date(c.gerado_em), expiry = date(c.validade);
     line(box, join(source, pct, money(c.valor), expiry && "Válido até " + expiry), "wa-record-status");
     line(box, minimum && "Compra mínima de " + minimum);
@@ -93,7 +93,9 @@ window.WhatsappCustomerPanel = function ({ $, el, api, json, safe, renderHeader 
   function coupons(data) {
     const { coupons: shopify, martz } = data;
     const notes = [];
-    if (!shopify?.items) {
+    if (shopify?.state === "incomplete" && shopify.items) {
+      notes.push("Busca incompleta na Shopify. Tente continuar novamente.");
+    } else if (!shopify?.items) {
       notes.push(shopify?.state === "incomplete" ? "Busca de cupons incompleta na Shopify." : states[shopify?.state] || states.error);
     }
     if (!martz?.items) {
@@ -251,10 +253,13 @@ window.WhatsappCustomerPanel = function ({ $, el, api, json, safe, renderHeader 
       if (controller !== request || current !== contact) return;
       if (data.contact_version !== current.contact_version) throw new Error();
       if (previous && data.state === "matched") {
+        if (!data.coupon_owner || data.coupon_owner !== previous.coupon_owner) return load();
         data.carts = previous.carts;
         data.martz ??= previous.martz;
         if (data.coupons?.items) {
           data.coupons.items = mergeCoupons(previous.coupons.items, data.coupons.items);
+        } else if (data.coupons?.state === "incomplete") {
+          data.coupons = { ...previous.coupons, state: "incomplete" };
         }
       }
       display(data);
@@ -314,11 +319,15 @@ window.WhatsappCustomerPanel = function ({ $, el, api, json, safe, renderHeader 
       if (confirmIdentity) prompt += "\n\nO Honey mostrará os dados e as trocas deste cadastro mesmo se o telefone da compra for diferente.";
     }
     if (!window.confirm(prompt)) return;
-    const updated = await api("/whatsapp/conversations/" + current.id + "/link_customer",
-      json("PATCH", { customer_id: customer?.id || null, expected_customer_id: current.customer?.id || null,
-        identity_confirmed: confirmIdentity, expected_shopify_id: confirmIdentity ? customer.shopify_id : undefined,
-        contact_version: current.contact_version }), true);
-    if (contact === current) renderHeader(updated);
+    try {
+      const updated = await api("/whatsapp/conversations/" + current.id + "/link_customer",
+        json("PATCH", { customer_id: customer?.id || null, expected_customer_id: current.customer?.id || null,
+          identity_confirmed: confirmIdentity, expected_shopify_id: confirmIdentity ? customer.shopify_id : undefined,
+          contact_version: current.contact_version }), true);
+      if (contact === current) renderHeader(updated);
+    } catch (err) {
+      if (contact === current) throw err;
+    }
   }
   async function find() {
     const current = contact, ticket = ++searchTicket;

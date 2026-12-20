@@ -372,6 +372,23 @@ class WhatsappShopifyContextAccessTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test 'coupon pages can only be combined while the resolved Shopify owner is the same' do
+    Whatsapp::MartzBonuses.stub(:new, ->(_) { ->(**_) { { items: [] } } }) do
+      with_exchange_lookup(->(**_) { { items: [] } }) do
+        get @route
+        key = response.parsed_body.fetch('coupon_owner')
+        assert_predicate key, :present?
+        refute_includes key, GID
+        get @route, params: { coupon_after: 'more' }
+        assert_equal key, response.parsed_body.fetch('coupon_owner')
+        @candidates.first['id'] = OTHER
+        @orders.first['customer']['id'] = OTHER
+        get @route, params: { coupon_after: 'more' }
+        refute_equal key, response.parsed_body.fetch('coupon_owner')
+      end
+    end
+  end
+
   test 'changing the selected customer while reading Martz discards the entire response' do
     lookup = lambda do |**_|
       @conversation.contact.update!(customer: @wrong)

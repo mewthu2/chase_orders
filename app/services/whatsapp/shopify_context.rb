@@ -126,6 +126,12 @@ module Whatsapp
       return { state: state } unless state == :matched
 
       data = { state: :matched, orders: @orders.map { |o| panel_order(o) } }
+      # O titular na Shopify pode mudar sem atualizar o contato no Honey.
+      # Permite comparar páginas sem entregar o ID da cliente ao navegador.
+      if include_martz
+        key = Rails.application.key_generator.generate_key('whatsapp/coupon-owner')
+        data[:coupon_owner] = OpenSSL::HMAC.hexdigest('SHA256', key, "#{@contact.id}/#{@gid}")
+      end
       data[:identity_confirmed] = true if manual
       data[:carts] = section { carts } unless coupon_after
       coupons = PersonalCoupons.new(method(:query))

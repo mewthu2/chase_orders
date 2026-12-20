@@ -92,6 +92,7 @@
         })
       : "";
   async function api(path, options = {}, panelOnly = false) {
+    const ticket = inbox ? generation : null;
     const headers = {
       Accept: "application/json",
       "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]')
@@ -111,7 +112,7 @@
       );
     }
     if (response.redirected || [401, 403, 404].includes(response.status)) {
-      if (inbox && !panelOnly) {
+      if (inbox && !panelOnly && (response.status !== 404 || ticket === generation)) {
         customerPanel.reset();
         $("wa-messages").replaceChildren();
         resetList();
@@ -946,6 +947,7 @@
     const ticket = ++generation;
     switching = true;
     customerPanel.reset();
+    $("wa-selected").hidden = true;
     $("wa-send").disabled = true;
     $("wa-text").readOnly = true;
     $("wa-messages").replaceChildren();
@@ -955,13 +957,12 @@
     try {
       loaded = await loadConversation(id, ticket);
     } catch (e) {
+      if (ticket !== generation) return;
       // Não deixa a conversa anterior aberta pela metade, pronta para receber o envio.
-      if (ticket === generation) {
-        selected = undefined;
-        customerPanel.reset();
-        $("wa-selected").hidden = true;
-        $("wa-empty").hidden = false;
-      }
+      selected = undefined;
+      customerPanel.reset();
+      $("wa-selected").hidden = true;
+      $("wa-empty").hidden = false;
       throw e;
     } finally {
       if (ticket === generation) {
@@ -1042,9 +1043,13 @@
   }
   async function refreshHeader() {
     if (!selected || switching) return;
-    const ticket = generation;
-    const c = await api(`/whatsapp/conversations/${selected.id}.json`);
-    if (ticket === generation) renderHeader(c);
+    const ticket = generation, current = selected;
+    try {
+      const c = await api(`/whatsapp/conversations/${current.id}.json`);
+      if (ticket === generation && current === selected) renderHeader(c);
+    } catch (err) {
+      if (ticket === generation && current === selected) throw err;
+    }
   }
   $("wa-older").onclick = safe(async () => {
     if (!before || !selected) return;
@@ -1333,7 +1338,21 @@
   }
   tabButtons().forEach((b) => {
     b.onclick = safe(async () => {
-      if (b.dataset.id === $("wa-number").value) return;
+      if (busy || b.dataset.id === $("wa-number").value) return;
+      // O contexto e o envio pertencem à conversa do número anterior.
+      if (selected || switching) {
+        saveDraft();
+        stopRecording();
+        ++generation;
+        selected = undefined;
+        switching = false;
+        customerPanel.reset();
+        $("wa-messages").replaceChildren();
+        $("wa-selected").hidden = true;
+        $("wa-empty").hidden = false;
+        $("wa-send").disabled = true;
+        document.querySelector(".wa-workspace").classList.remove("chat-open");
+      }
       setNumber(b.dataset.id);
       await refreshList();
     });
