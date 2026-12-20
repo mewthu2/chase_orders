@@ -34,6 +34,7 @@
     <div class="filters-panel">
       <form method="get">
         <%= hidden_field_tag :tiny_order_id, params[:tiny_order_id] %>
+        <%= hidden_field_tag :b2b_order_id, params[:b2b_order_id] if params[:b2b_order_id].present? %>
         <div class="filter-section">
           <div class="row g-3">
             <div class="col-md-3">

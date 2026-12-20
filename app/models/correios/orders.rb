@@ -93,7 +93,8 @@ module Correios::Orders
       itensPedido: params[:itens]
     }
 
-    safe_update(attempt, requisition: body)
+    # O JSON exatamente como vai ao Correios (antes ficava o Hash do Ruby), para conferir e reenviar à mão.
+    safe_update(attempt, requisition: JSON.pretty_generate(body))
 
     begin
       request = HTTParty.post(

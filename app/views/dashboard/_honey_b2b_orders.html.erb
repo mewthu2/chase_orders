@@ -76,6 +76,8 @@
              hc_row_action('fas fa-play', step, run_honey_b2b_step_dashboard_index_path(id: order.id), method: :post,
                            confirm: (stage == 'invoice' ? { title: "Emitir a NF-e do pedido ##{order.id}?", text: 'O Honey gera a nota, autoriza na SEFAZ e manda o XML ao Correios.', ok: 'Emitir e enviar' } : nil))
            end),
+          link_to(content_tag(:i, '', class: 'fas fa-paperclip'), verify_attempts_attempts_path(b2b_order_id: order.id, channel: 'b2b'), class: 'action-btn', target: '_blank',
+                  data: { tip: 'Verificar tentativas (o que foi enviado ao Correios e a resposta)' }, 'aria-label': 'Verificar tentativas'),
           (if stage == 'invoice' && screen_can?(:dashboard_correios_b2b, :execute)
              hc_row_action('fas fa-flag-checkered', 'Concluir e tirar da fila', complete_honey_order_b2b_dashboard_index_path(id: order.id), method: :post,
                            confirm: { title: "Concluir o pedido ##{order.id}?", text: 'Conclua quando o pedido já tiver saído. O Honey não emite a NF-e nem envia o XML, e ele não entra na fila do rastreio.', ok: 'Concluir' })

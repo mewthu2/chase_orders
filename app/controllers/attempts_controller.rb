@@ -17,8 +17,13 @@ class AttemptsController < ApplicationController
     @attempts_scope = @attempts_scope.where(kinds: Attempt::B2C_KINDS) if params[:channel] == 'b2c'
   end
 
+  # Por pedido do Tiny (tiny_order_id) ou por pedido feito no Honey (b2b_order_id, que não tem id no Tiny).
   def verify_attempts
-    @attempts = Attempt.where(tiny_order_id: params[:tiny_order_id])
+    @attempts = if params[:b2b_order_id].present?
+                  Attempt.where(b2b_order_id: params[:b2b_order_id])
+                else
+                  Attempt.where(tiny_order_id: params[:tiny_order_id])
+                end
 
     @attempts = @attempts.where(kinds: params[:kinds]) if params[:kinds].present?
 
