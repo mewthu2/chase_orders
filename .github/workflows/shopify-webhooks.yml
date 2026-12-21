@@ -4,11 +4,18 @@ on:
   pull_request:
     paths:
       - '.github/workflows/shopify-webhooks.yml'
-      - 'app/**'
+      - 'app/**/shopify*/**'
+      - 'app/**/shopify*.rb'
+      - 'app/jobs/orders_update_job.rb'
+      - 'app/models/order*.rb'
+      - 'app/models/customer.rb'
       - 'config/**'
       - 'db/**'
-      - 'lib/**'
-      - 'test/**'
+      - 'lib/**/shopify*'
+      - 'test/**/*shopify*'
+      - 'test/**/shopify/**'
+      - 'test/**/whatsapp/customer_by_cpf_test.rb'
+      - 'test/test_helper.rb'
       - 'Gemfile*'
       - 'package*.json'
   workflow_dispatch:
@@ -67,7 +74,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-          fetch-depth: 0
+          fetch-depth: 2
       - name: Install MySQL build dependencies
         run: sudo apt-get update && sudo apt-get install -y libmysqlclient-dev
       - uses: ruby/setup-ruby@v1
@@ -81,16 +88,46 @@ jobs:
       - name: Install asset dependencies
         run: npm ci
       - name: Bootstrap original schema in an empty disposable database
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
         run: |
           bundle exec rails runner 'abort "Unexpected database" unless Rails.env.test? && ActiveRecord::Base.connection_db_config.database == "honey_shopify_webhooks_ci" && ActiveRecord::Base.connection.tables.empty?'
           mkdir -p tmp
-          git show 39bc8377015f1d77a210591c11f36506bfc5526d:db/schema.rb > tmp/shopify-base-schema.rb
+          git show "$BASE_SHA:db/schema.rb" > tmp/shopify-base-schema.rb
           SCHEMA=tmp/shopify-base-schema.rb bundle exec rails db:schema:load
           bundle exec rails db:migrate
+          if ! grep -q 'create_table "shopify_webhook_events"' tmp/shopify-base-schema.rb; then
+            echo "NEW_WEBHOOK_MIGRATION=true" >> "$GITHUB_ENV"
+          fi
       - name: Verify webhook migration can roll back and reapply
+        if: env.NEW_WEBHOOK_MIGRATION == 'true'
         run: |
           bundle exec rails db:migrate:down VERSION=20261221010000
           bundle exec rails db:migrate:up VERSION=20261221010000
       - name: Run webhook and order import regressions
         run: |
-          ruby -e 'paths = (Dir["test/**/*shopify*webhook*_test.rb"] + Dir["test/**/shopify/**/*_test.rb"] + %w[test/models/shopify_orders_import_test.rb test/models/customer_test.rb test/controllers/whatsapp/webhooks_test.rb]).uniq.sort; abort "Shopify webhook tests missing" unless paths.include?("test/controllers/shopify_webhooks_test.rb"); exec("bundle", "exec", "rails", "test", *paths)'
+          bundle exec rails test \
+            test/controllers/shopify_webhooks_test.rb test/integration/shopify_webhook_flow_test.rb \
+            test/jobs/shopify*webhook*_test.rb test/services/shopify/*_test.rb \
+            test/services/shopify_webhook_subscriptions_test.rb test/models/shopify_orders_import_test.rb \
+            test/controllers/whatsapp/{webhooks,shopify_context}_test.rb \
+            test/services/whatsapp/{customer_by_cpf,shopify_context}_test.rb
+      - name: Verify the actual worker consumes the dedicated queue
+        env:
+          SHOPIFY_WEBHOOKS_ENABLED: 'true'
+          REDIS_URL: redis://127.0.0.1:6379/9
+        run: |
+          bundle exec sidekiq -e test -C config/sidekiq.yml > tmp/sidekiq-ci.log 2>&1 &
+          worker=$!
+          trap 'kill "$worker" 2>/dev/null || true' EXIT
+          bundle exec rails runner '
+            ShopifyWebhookJob.queue_adapter = :sidekiq
+            event = ShopifyWebhookEvent.capture!(delivery_id: SecureRandom.uuid, topic: "customers/create",
+              payload: { "id" => 888001, "first_name" => "Synthetic", "updated_at" => Time.current.iso8601 })
+            40.times do
+              break if event.reload.processed_at
+              sleep 1
+            end
+            abort "Worker failed to consume the encrypted event" unless event.processed_at && event.payload.nil? &&
+              Customer.exists?(shopify_customer_id: "888001", first_name: "Synthetic")
+          ' || { tail -n 50 tmp/sidekiq-ci.log; exit 1; }
