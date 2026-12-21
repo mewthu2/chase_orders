@@ -735,8 +735,10 @@
     paintAvatar($("wa-contact-avatar-lg"), c.name, c.group);
     $("wa-company-number").textContent =
       `Pelo número ${c.connection_name}${c.connection_phone ? " · " + c.connection_phone : ""} · ${stateLabels[c.connection_state] || c.connection_state}`;
+    const stage = c.auto_closed_at ? "Finalizado automaticamente após 24 h" : c.stage_label;
     $("wa-owner").textContent =
-      `${c.stage_label} · Responsável: ${c.assignee_name || "ninguém"}`;
+      `${stage} · Responsável: ${c.assignee_name || "ninguém"}`;
+    $("wa-text").placeholder = c.auto_closed_at ? "Clique em Reabrir para continuar" : "Digite uma mensagem";
     $("wa-close").replaceChildren(
       el("i", undefined, c.state === "closed" ? "fas fa-rotate-left" : "fas fa-circle-check"),
       document.createTextNode(c.state === "closed" ? " Reabrir" : " Finalizar"),
@@ -761,7 +763,7 @@
       ? "Grupo do WhatsApp · o agente não responde aqui"
       : c.phone || "Telefone ainda não informado pelo WhatsApp";
     customerPanel.select(c);
-    $("wa-send").disabled = busy || c.connection_state !== "connected";
+    $("wa-send").disabled = busy || !!c.auto_closed_at || c.connection_state !== "connected";
   }
   function renderMessages(rows, { older = false } = {}) {
     const wasBottom = nearBottom(),
@@ -967,7 +969,7 @@
     } finally {
       if (ticket === generation) {
         switching = false;
-        $("wa-send").disabled = busy || selected?.id !== id || selected?.connection_state !== "connected";
+        $("wa-send").disabled = busy || selected?.id !== id || !!selected?.auto_closed_at || selected?.connection_state !== "connected";
         lockDraft(!!draftRequest);
       }
     }
@@ -1107,6 +1109,8 @@
   $("wa-compose").onsubmit = safe(async (e) => {
     e.preventDefault();
     if (busy || !selected || switching) return;
+    if (selected.auto_closed_at && !draftRequest)
+      throw new Error("Clique em Reabrir para continuar o atendimento.");
     if (mediaRecorder?.state === "recording")
       throw new Error("Pare a gravação antes de enviar.");
     const file = recordedFile || $("wa-file").files[0];
@@ -1157,7 +1161,7 @@
       throw failure;
     } finally {
       busy = false;
-      $("wa-send").disabled = selected?.connection_state !== "connected";
+      $("wa-send").disabled = !!selected?.auto_closed_at || selected?.connection_state !== "connected";
     }
   });
   const mime =

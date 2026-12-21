@@ -102,9 +102,13 @@ class OrdersUpdateJob < ApplicationJob
 
     session = build_shopify_session
 
-    Order.where.not(shopify_order_id: nil)
-         .where('customer_id IS NULL OR shopify_customer_repair_pending = ?', true)
-         .find_in_batches(batch_size: batch_size) do |orders|
+    missing = Order.where(customer_id: nil).where.not(shopify_order_id: nil)
+    if ShopifyWebhookEvent.enabled?
+      ShopifyCustomerRepairJob.schedule_safely
+      missing = missing.where(shopify_customer_repair_pending: false)
+    end
+
+    missing.find_in_batches(batch_size: batch_size) do |orders|
 
       orders.each do |order|
         sync_customer_for_order(order, session)
@@ -133,16 +137,6 @@ class OrdersUpdateJob < ApplicationJob
 
     shopify_customer = shopify_order.customer
 
-    customer = Shopify::Orders.import_webhook_customer!(shopify_customer.as_json)
-
-    # A webhook may have linked the customer while the network call was in flight.
-    ShopifyImportLock.with_order(remote_id) do
-      order.reload(lock: true)
-      next unless Shopify::OrderImporter.remote_id(order.shopify_order_id, 'Order') == remote_id
-      next if order.reconciled_into_order_id.present?
-      next if order.customer_id && order.customer_id != customer.id
-
-      order.update!(customer_id: customer.id, shopify_customer_repair_pending: false)
-    end
+    ShopifyCustomerRepairJob.link!(order, remote_id, shopify_customer.as_json)
   end
 end

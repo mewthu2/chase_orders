@@ -118,10 +118,10 @@ jobs:
       - name: Verify webhook migration can roll back and reapply
         if: env.NEW_WEBHOOK_MIGRATION == 'true'
         run: |
-          bundle exec rails db:migrate:down VERSION=20261221020000
-          bundle exec rails db:migrate:down VERSION=20261221010000
-          bundle exec rails db:migrate:up VERSION=20261221010000
-          bundle exec rails db:migrate:up VERSION=20261221020000
+          bundle exec rails db:migrate:down VERSION=20261221050000
+          bundle exec rails db:migrate:down VERSION=20261221040000
+          bundle exec rails db:migrate:up VERSION=20261221040000
+          bundle exec rails db:migrate:up VERSION=20261221050000
       - name: Run webhook and order import regressions
         run: |
           bundle exec rails test \

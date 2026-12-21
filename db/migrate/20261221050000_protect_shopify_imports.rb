@@ -2,6 +2,8 @@ class ProtectShopifyImports < ActiveRecord::Migration[8.1]
   def change
     add_column :orders, :reconciled_into_order_id, :bigint
     add_column :orders, :shopify_customer_repair_pending, :boolean, null: false, default: false
+    add_column :orders, :shopify_customer_repair_at, :datetime, precision: 6
+    add_index :orders, %i[shopify_customer_repair_pending shopify_customer_repair_at], name: 'idx_orders_shopify_repair'
     add_column :order_items, :tiny_original_quantity, :integer
     add_column :order_items, :shopify_original_quantity, :integer
     add_column :shopify_webhook_events, :throttle_deferrals, :integer, null: false, default: 0

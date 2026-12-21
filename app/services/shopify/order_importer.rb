@@ -129,7 +129,10 @@ module Shopify
       end
       if customer&.persisted?
         order.customer = customer
-        order.shopify_customer_repair_pending = false unless only_id
+        unless only_id
+          order.shopify_customer_repair_pending = false
+          order.shopify_customer_repair_at = nil
+        end
       else
         order.shopify_customer_repair_pending = true
       end

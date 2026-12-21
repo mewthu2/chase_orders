@@ -139,6 +139,50 @@ class ShopifyImportSafetyTest < ActiveJob::TestCase
     assert_nil event.failed_at
   end
 
+  test 'bad profiles are repaired in small batches without adding calls to the polling client' do
+    6.times { |n| Order.create!(shopify_order_id: (8700 + n).to_s, shopify_customer_repair_pending: true) }
+    ShopifyAPI::Order.stub(:find, ->(**) { flunk 'repair bypassed the background budget' }) do
+      assert_enqueued_jobs 1, only: ShopifyCustomerRepairJob do
+        OrdersUpdateJob.new.sync_customers_from_orders(batch_size: 40)
+      end
+    end
+    calls = []
+    get = lambda do |path:, query:|
+      calls << path
+      id = path.split('/').last
+      raise ActiveRecord::RecordInvalid if id == '8700'
+      Response.new({ 'order' => { 'id' => id, 'customer' => @client } })
+    end
+    Shopify::WebhookRest.stub(:get, get) do
+      ShopifyCustomerRepairJob.perform_now
+      assert_equal 5, calls.length
+      assert_equal 4, Order.where.not(customer_id: nil).count
+      assert_equal ['8705'], ShopifyCustomerRepairJob.due.pluck(:shopify_order_id)
+      ShopifyCustomerRepairJob.perform_now
+      assert_equal 6, calls.length
+      assert_empty ShopifyCustomerRepairJob.due
+      travel 16.minutes
+      assert_equal ['8700'], ShopifyCustomerRepairJob.due.pluck(:shopify_order_id)
+    end
+  end
+
+  test 'a pending repair preserves a buyer linked during the request and stops on a throttle' do
+    other = Customer.create!(shopify_customer_id: '9000')
+    sale = Order.create!(shopify_order_id: '8303', shopify_customer_repair_pending: true)
+    second = Order.create!(shopify_order_id: '8304', shopify_customer_repair_pending: true)
+    third = Order.create!(shopify_order_id: '8305', shopify_customer_repair_pending: true)
+    get = lambda do |path:, query:|
+      raise Shopify::WebhookRest::Waiting.new(2.minutes.from_now) unless path == 'orders/8303'
+      sale.update!(customer: other)
+      Response.new({ 'order' => @sale })
+    end
+    Shopify::WebhookRest.stub(:get, get) { ShopifyCustomerRepairJob.perform_now }
+    assert_equal other, sale.reload.customer
+    assert sale.shopify_customer_repair_pending?
+    assert_operator second.reload.shopify_customer_repair_at, :>, 1.minute.from_now
+    assert_nil third.reload.shopify_customer_repair_at
+  end
+
   test 'a throttle postpones background reads across jobs and leaves the existing polling client untouched' do
     uri = %r{https://chasebrasil\.myshopify\.com/admin/api/2026-07/orders/8303\.json}
     request = stub_request(:get, uri).to_return(status: 429, headers: { 'Content-Type' => 'application/json', 'Retry-After' => '12' },
