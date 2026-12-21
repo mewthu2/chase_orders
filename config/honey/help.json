@@ -424,6 +424,23 @@
     ]
    ]
   },
+  "produtos-catalogo": {
+   "title": "Catálogo de produtos",
+   "subtitle": "Confira os dados no Honey e corrija várias variantes de uma vez.",
+   "purpose": "Encontrar cadastros incompletos ou inconsistentes por SKU. Os alertas indicam o que vale revisar.",
+   "when": "Antes de corrigir preços, dados fiscais ou informações comerciais.",
+   "actions": [
+    "Selecione Pendências ou filtre por campo. Clique no alerta da linha para ir ao próximo campo sinalizado.",
+    "Em Colunas, escolha o que exibir. As lojas disponíveis dependem do seu perfil.",
+    "Com permissão de edição, cole um intervalo ou marque linhas, digite o valor numa célula e use Ctrl+D.",
+    "Revise o resumo antes de confirmar. Nome, fornecedor e tags afetam todas as variantes do mesmo produto.",
+    "Dados fiscais ficam no Honey. SKU, opções existentes, preços, custo e dados comuns também são enviados à Shopify."
+   ],
+   "terms": [
+    ["SKU", "Identifica a variante. A alteração do código não atualiza o Tiny nem a logística."],
+    ["Cadeado", "Saldos, vínculos, imagens e datas são de consulta."]
+   ]
+  },
   "loja-cashback": {
    "title": "Cupons de cashback",
    "subtitle": "Unifique dois cupons MTZ da mesma cliente em um novo cupom UNF.",
@@ -1767,6 +1784,7 @@
   "loja-transf": "estoque loja transferir interna",
   "log-abastecimento": "reposicao repor loja estoque",
   "eco-cupons": "cupom desconto promocao",
+  "produtos-catalogo": "produtos catálogo sku variantes preços custo fiscal ncm edição em massa shopify",
   "loja-cashback": "cupom cashback mtz unf",
   "wa-conversas": "whatsapp zap mensagem cliente atendimento",
   "wa-automacoes": "whatsapp agente ia robo automacao resposta automatica gpt comandos",

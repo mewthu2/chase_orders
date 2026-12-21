@@ -51,6 +51,11 @@ module Navigation
              path: ->(v) { v.cashback_unifications_path }, perm: 'cashback_unifications', active: ctrl('cashback_unifications'))
       ]),
 
+      area('produtos', [
+        link('produtos-catalogo', 'Catálogo de produtos', 'fas fa-table-cells', 'Revise as variantes e edite vários SKUs de uma vez.',
+             path: ->(v) { v.product_catalog_path }, perm: 'product_catalog', active: ctrl('product_catalog'))
+      ]),
+
       area('ecommerce', [
         group('log03', 'Envios Log03', 'fas fa-mail-bulk', 'Envios da loja online pelo Correios: da criação ao rastreio (etapas 1 a 4).', aka: 'Correios B2C', children: [
           sub('Visão geral'),
