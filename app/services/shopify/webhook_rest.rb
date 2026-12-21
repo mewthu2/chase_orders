@@ -17,13 +17,14 @@ module Shopify
     class Waiting < Deferred; end
 
     KEY = 'rest:shopify-webhooks'
+    API_VERSION = '2026-07'.freeze
     INTERVAL = 0.5
     MAX_WAIT = 1.5
 
     class << self
       def get(path:, query:)
         reserve!
-        response = ShopifyAPI::Clients::Rest::Admin.new(session: Orders.orders_session).get(path: path, query: query)
+        response = ShopifyAPI::Clients::Rest::Admin.new(session: Orders.orders_session, api_version: API_VERSION).get(path: path, query: query)
         used, capacity = header(response, 'x-shopify-shop-api-call-limit').split('/').map(&:to_i)
         postpone(2) if capacity.to_i > 0 && used.to_i >= capacity * 0.75
         response

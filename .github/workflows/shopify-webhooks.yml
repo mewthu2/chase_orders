@@ -12,6 +12,10 @@ on:
       - 'app/models/tiny/orders.rb'
       - 'app/services/tiny/**'
       - 'app/models/attempt.rb'
+      - 'app/services/stock_withdrawal_processor.rb'
+      - 'app/services/internal_transfer_reservation_processor.rb'
+      - 'test/services/stock_withdrawal_processor_test.rb'
+      - 'test/services/internal_transfer_reservation_processor_test.rb'
       - 'app/services/cashback/**'
       - 'app/services/customer_coupon_eligibility_service.rb'
       - 'app/services/whatsapp/**'
@@ -135,6 +139,7 @@ jobs:
           SHOPIFY_WEBHOOKS_ENABLED: 'true'
           REDIS_URL: redis://127.0.0.1:6379/9
         run: |
+          bundle exec rails runner test/support/shopify_worker_restart.rb prepare
           bundle exec sidekiq -e test -C config/sidekiq.yml > tmp/sidekiq-ci.log 2>&1 &
           worker=$!
           trap 'kill "$worker" 2>/dev/null || true' EXIT
@@ -149,6 +154,7 @@ jobs:
             abort "Worker failed to consume the encrypted event" unless event.processed_at && event.payload.nil? &&
               Customer.exists?(shopify_customer_id: "888001", first_name: "Synthetic")
           ' || { tail -n 50 tmp/sidekiq-ci.log; exit 1; }
+          bundle exec rails runner test/support/shopify_worker_restart.rb verify
           bundle exec rails runner test/support/shopify_worker_burst.rb || {
             grep -F '[ShopifyWebhook]' tmp/sidekiq-ci.log | tail -n 10 || true
             tail -n 8 tmp/sidekiq-ci.log

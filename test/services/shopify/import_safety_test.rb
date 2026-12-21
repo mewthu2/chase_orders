@@ -140,7 +140,7 @@ class ShopifyImportSafetyTest < ActiveJob::TestCase
   end
 
   test 'a throttle postpones background reads across jobs and leaves the existing polling client untouched' do
-    uri = %r{https://chasebrasil\.myshopify\.com/admin/api/[^/]+/orders/8303\.json}
+    uri = %r{https://chasebrasil\.myshopify\.com/admin/api/2026-07/orders/8303\.json}
     request = stub_request(:get, uri).to_return(status: 429, headers: { 'Content-Type' => 'application/json', 'Retry-After' => '12' },
       body: { errors: 'throttled' }.to_json)
     2.times do
