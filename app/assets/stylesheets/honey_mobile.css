@@ -129,7 +129,7 @@
    --------------------------------------------------------------------------- */
 @media (max-width: 720px) {
   /* "Ctrl K" não existe no celular. */
-  body.honey .sb-search kbd, body.honey .home-search kbd, body.honey .home-hint { display: none; }
+  body.honey .sb-search kbd, body.honey .home-search kbd, body.honey .home-hint, body.honey .hc-footer kbd { display: none; }
 
   /* Rodapé do menu enxuto: sobra altura para a lista de telas. */
   body.honey .sb-footer { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2px 6px; padding: 8px 10px 10px; overflow: hidden; }
@@ -165,4 +165,60 @@
   body.honey .pg-tbl td.td-actions .action-btn[aria-label]::after { content: attr(aria-label); max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 600; line-height: 1.1; }
   body.honey .pg-tbl td.td-actions .action-btn--danger,
   body.honey .pg-tbl td.td-actions form:has(> .action-btn--danger) { order: -1; margin-right: auto; }
+}
+
+/* ---------------------------------------------------------------------------
+   Revisão do celular (dez/2026): topo, janelinhas do topo e telas de formulário.
+   --------------------------------------------------------------------------- */
+@media (max-width: 720px) {
+  /* Topo: com 6–7 botões o nome da tela sumia ("Pe…"). Ajuda e Melhorias Honey vão para o
+     menu do avatar (ver _header), a seta do avatar sai e os botões ficam mais juntos. */
+  body.honey .topbar { min-height: 56px; padding-top: env(safe-area-inset-top); }
+  body.honey .top-actions { gap: 4px; flex: none; }
+  body.honey #helpBtn, body.honey .hs-top-btn, body.honey .user-chev { display: none; }
+  body.honey .crumbs { flex: 1 1 auto; min-width: 0; }
+  body.honey .crumbs .current { font-weight: 700; color: var(--text); }
+  body.honey .user-btn { padding: 0; }
+
+  /* Janelinhas do topo (avisos, logar como, menu do avatar): presas à tela, não ao botão,
+     senão abriam metade para fora pela esquerda. */
+  body.honey .ai-bell-pop, body.honey .impersonation-popover, body.honey .user-menu .menu-pop {
+    position: fixed; left: 10px; right: 10px; top: calc(60px + env(safe-area-inset-top)); width: auto; max-width: none;
+    max-height: calc(100dvh - 80px); overflow-y: auto;
+  }
+  body.honey .menu-item { padding: 12px 12px; }
+  body.honey .menu-item--mobile { display: flex; }
+  body.honey .menu-item .hs-top-count { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; display: inline-grid; place-items: center; border-radius: 999px; font: 700 12px/1 var(--font); color: #1b1300; background: #e3b341; }
+  body.honey .menu-item--mobile i { color: #e3b341; }
+
+  /* Contêineres antigos (users-, orders-, client-form-...) somavam 22px de margem à margem da
+     tela: os campos ficavam com ~60% da largura. No celular a margem é só a da tela. */
+  body.honey .users-container, body.honey .orders-container, body.honey .customers-container,
+  body.honey .clients-container, body.honey .client-form-container,
+  body.honey .stock-syncs-container, body.honey .stock-corrections-container { padding: 0; min-height: 0; }
+  body.honey .form-section-body { padding: 16px 14px; }
+
+  /* Campo de arquivo nativo ("Escolher arquivo | Nenh…lhido") com cara de botão do Honey. */
+  body.honey input[type="file"]:not([class*="dropzone"]):not(.visually-hidden) { width: 100%; max-width: 100%; min-height: 46px; padding: 5px; font-size: 14px !important; color: var(--text-2);
+    background: rgba(255,255,255,.03); border: 1px dashed var(--border-2); border-radius: var(--r-sm); }
+  body.honey input[type="file"]:not([class*="dropzone"]):not(.visually-hidden)::file-selector-button { height: 34px; margin-right: 10px; padding: 0 14px; border: 1px solid var(--border-2); border-radius: 8px;
+    background: var(--surface-3, #21262d); color: var(--text); font: 600 14px/1 var(--font); }
+
+  /* Agentes: o selo de status ("Sem chave da OpenAI") não encolhe e espremia o nome e a
+     descrição numa coluna de uma palavra por linha. O selo desce para a linha de baixo. */
+  body.honey .ai-agent-card-head { flex-wrap: wrap; gap: 10px 14px; }
+  body.honey .ai-agent-card-name { flex: 1 1 210px; }
+
+  /* Funil do Correios: barra vazia ficava com 26% da largura e o nome da etapa virava "C…". */
+  body.honey .pg-fn-bar { min-width: MIN(100%, 230px); padding: 0 14px; }
+
+  /* Conversa com o agente: "Minimizar" não cabia (botão de 40px mostrava "Minim").
+     Fica só a seta; "Nova conversa" desce de linha se faltar espaço. */
+  body.honey .ai-chat-head { flex-wrap: wrap; }
+  body.honey .ai-chat-head > div { flex: 1 1 170px; }
+  body.honey .ai-chat-min { flex: none; width: 40px; padding: 0; justify-content: center; }
+  body.honey .ai-chat-min span { display: none; }
+
+  /* "Colunas": a janelinha abria presa à direita do botão (que fica à esquerda) e saía da tela. */
+  body.honey .pg-cols-pop { left: 0; right: auto; width: calc(100vw - 48px); transform-origin: top left; }
 }

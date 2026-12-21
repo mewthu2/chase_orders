@@ -274,6 +274,48 @@ kbd, .kbd {
 .login-view .login-footer { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: space-between; color: var(--text-3); font-size: 12.5px; }
 .login-view .login-footer a { color: var(--text-2); }
 .login-view .auth-panel { animation: fadeUp 420ms var(--ease-out) both; }
+.login-view .login-recovery, .login-view .login-back a { text-decoration: none; }
+.login-view .login-side-aurora { display: none; }
+
+/* Tablet e celular: sem o painel da marca, a aurora anima atrás do cartão. */
+@media (max-width: 1080px) {
+  .login-view { min-height: 100vh; min-height: 100dvh; }
+  .login-view .login-side { overflow: hidden; isolation: isolate; background: #05070a; }
+  .login-view .login-side-aurora { display: block; inset: -30%; opacity: .55; z-index: -1; }
+  .login-view .login-container { position: relative; }
+}
+
+/* Celular: cartão ocupa a largura, sem margem dupla; chave "Lembrar de mim" com alvo de toque. */
+@media (max-width: 720px) {
+  .login-view .login-side {
+    place-items: start center; align-content: center;
+    padding: MAX(20px, env(safe-area-inset-top)) MAX(14px, env(safe-area-inset-right)) MAX(20px, env(safe-area-inset-bottom)) MAX(14px, env(safe-area-inset-left));
+  }
+  .login-view .login-card { padding: 26px 20px 20px; border-radius: 20px; background: linear-gradient(180deg, rgba(22,27,35,.86), rgba(16,20,26,.92)); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  .login-view .logo-container { margin-bottom: 20px; }
+  .login-view .logo-container img { width: 150px; }
+  .login-view .login-title { font-size: 23px; line-height: 1.2; }
+  .login-view .login-subtitle { margin-bottom: 20px; line-height: 1.45; }
+  .login-view .input-group { height: 52px; }
+  .login-view .input-group-text { width: 44px; }
+  .login-view .password-toggle { height: 36px; padding: 0 12px; margin-right: 7px; }
+  .login-view .login-options { flex-wrap: wrap; gap: 10px 16px; margin: 6px 0 22px; }
+  .login-view .form-check, .login-view .login-recovery { white-space: nowrap; min-height: 40px; display: inline-flex; align-items: center; }
+  .login-view .form-check .form-check-label { white-space: normal; }
+  body.honey .login-view .form-check-input { width: 44px; height: 26px; border-radius: 26px; }
+  .login-view .form-check-input::after { top: 3px; left: 3px; width: 20px; height: 20px; }
+  .login-view .form-check-input:checked::after { transform: translateX(18px); }
+  .login-view .btn-login { --h: 52px; }
+  .login-view .login-footer { flex-direction: column; align-items: center; text-align: center; gap: 4px; margin-top: 22px; padding-top: 16px; }
+  .login-view .login-back { margin-top: 14px; }
+  .login-view .login-back a, .login-view .login-resend .login-recovery { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; }
+}
+@media (max-width: 380px) {
+  .login-view .login-side { padding-left: 10px; padding-right: 10px; }
+  .login-view .login-card { padding: 22px 16px 18px; }
+  .login-view .login-code-input { letter-spacing: .3em; padding-left: .3em; }
+}
+
 .login-view .success-burst { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; margin: 4px 0 18px; color: #fff; font-size: 22px; background: linear-gradient(180deg, #3fb950, #238636); box-shadow: 0 10px 30px -8px rgba(63,185,80,.7); animation: popIn 600ms var(--spring) both; }
 
 /* ==========================================================================
@@ -492,6 +534,12 @@ body[data-sidebar="collapsed"][data-guided="on"] #guidedToggle .sb-ic { color: v
 .menu-item i { width: 16px; text-align: center; color: var(--text-3); }
 .menu-item.danger { color: #ff9b94; }
 .menu-item.danger i { color: #ff9b94; }
+/* Atalho só do celular no menu do avatar (honey_mobile.css mostra). */
+.menu-item--mobile { display: none; }
+/* Itens que são link (Meu Perfil...) pegavam o azul de `body.honey a`. */
+body.honey a.menu-item { color: var(--text-2); }
+body.honey a.menu-item:hover { color: var(--text); }
+body.honey a.menu-item.danger { color: #ff9b94; }
 .menu-sep { height: 1px; background: var(--border); margin: 6px 4px; }
 .menu-pop label.field-label { margin-top: 4px; }
 
