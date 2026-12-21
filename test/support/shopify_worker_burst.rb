@@ -29,12 +29,15 @@ ids.each_with_index do |id, i|
 end
 batch = ShopifyWebhookEvent.where(id: events)
 deadline = start + 120
-while batch.where(processed_at: nil).exists?
-  if batch.where.not(error_code: nil).exists? || Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
-    warn "Burst event diagnostics #{batch.group(:topic, :attempts, :error_code).count.inspect}"
-    abort 'Burst failed or timed out'
+# The worker is a separate process. Never reuse a cached "still pending" reply.
+ActiveRecord::Base.uncached do
+  while batch.where(processed_at: nil).exists?
+    if batch.where.not(error_code: nil).exists? || Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+      warn "Burst event diagnostics #{batch.group(:topic, :attempts, :error_code).count.inspect}"
+      abort 'Burst failed or timed out'
+    end
+    sleep 0.2
   end
-  sleep 0.2
 end
 elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - start
 orders = Order.where(shopify_order_id: ids)

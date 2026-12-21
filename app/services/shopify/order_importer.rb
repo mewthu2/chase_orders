@@ -56,6 +56,7 @@ module Shopify
     def regressive_snapshot?(order)
       return true if order.shopify_cancelled_at && @data.key?('cancelled_at') && @data['cancelled_at'].blank?
       return true if @data.key?('refunds') && order.shopify_refunded_amount && refunded_amount < order.shopify_refunded_amount
+      return true if restores_reduced_items?(order)
       return false unless @data.key?('financial_status')
 
       case order.shopify_financial_status
@@ -67,6 +68,23 @@ module Shopify
         @data['financial_status'].blank? || %w[pending authorized partially_paid].include?(@data['financial_status'])
       else
         false
+      end
+    end
+
+    # A sale edit can reduce a line without issuing a refund. In a tie, keep
+    # the reduced snapshot as a whole so totals and units remain consistent.
+    def restores_reduced_items?(order)
+      return false unless @data['line_items'].is_a?(Array)
+      reduced = order.order_items.where.not(shopify_line_item_id: nil)
+                     .where('canceled = ? OR quantity < shopify_original_quantity', true)
+                     .pluck(:shopify_line_item_id, :quantity).to_h
+      return false if reduced.empty?
+
+      @data['line_items'].any? do |line|
+        next false unless line.key?('current_quantity') && line['id'].present?
+
+        prior = reduced[self.class.remote_id(line['id'], 'LineItem')]
+        prior && Integer(line['current_quantity'].to_s, 10) > prior
       end
     end
 

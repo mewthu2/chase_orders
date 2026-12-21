@@ -4,7 +4,17 @@ module Shopify
   # Only background webhook reads and reconciliation use this budget. Existing
   # checkout, order and inventory traffic must never wait on this lock.
   class WebhookRest
-    class Deferred < StandardError; end
+    class Deferred < StandardError
+      attr_reader :retry_at
+
+      def initialize(retry_at)
+        @retry_at = retry_at
+        super('Shopify REST em espera')
+      end
+    end
+
+    # This job did not use a request, so it keeps its failure budget.
+    class Waiting < Deferred; end
 
     KEY = 'rest:shopify-webhooks'
     INTERVAL = 0.5
@@ -20,8 +30,8 @@ module Shopify
       rescue ShopifyAPI::Errors::HttpResponseError => error
         raise unless error.response.code.to_i == 429
 
-        postpone([header(error.response, 'retry-after').to_f, 2].max)
-        raise Deferred, 'Shopify REST em espera', cause: nil
+        retry_at = postpone([header(error.response, 'retry-after').to_f, 2].max)
+        raise Deferred.new(retry_at), cause: nil
       end
 
       private
@@ -46,7 +56,7 @@ module Shopify
             end
           end
           return if wait.zero?
-          raise Deferred, 'Shopify REST em espera' if wait > budget
+          raise Waiting.new(Time.current + wait) if wait > budget
 
           sleep(wait)
           budget -= wait
@@ -57,6 +67,7 @@ module Shopify
         with_gate do |gate|
           until_time = Time.current + seconds
           gate.update!(next_request_at: until_time) if !gate.next_request_at || gate.next_request_at < until_time
+          gate.next_request_at
         end
       end
 

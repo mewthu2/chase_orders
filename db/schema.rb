@@ -1359,6 +1359,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_020000) do
     t.string "error_code"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "throttle_deferrals", default: 0, null: false
     t.index ["delivery_id"], name: "index_shopify_webhook_events_on_delivery_id", unique: true
     t.index ["processed_at", "failed_at", "next_attempt_at"], name: "idx_shopify_events_due"
   end

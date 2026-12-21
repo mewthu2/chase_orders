@@ -97,6 +97,48 @@ class ShopifyImportSafetyTest < ActiveJob::TestCase
     assert_equal [1, 'SAFE-8302', product.id], [item.quantity, item.sku, item.product_id]
   end
 
+  test 'a stale explicit quantity cannot reinstate removed units or inflate the total in a tie' do
+    old = @sale.merge('line_items' => [@line.merge('current_quantity' => 2)])
+    reduced = @sale.merge('current_total_price' => '35.00', 'line_items' => [@line.merge('current_quantity' => 1)])
+    order = Shopify::Orders.import_webhook_order!(reduced)
+    Shopify::Orders.import_webhook_order!(old)
+    assert_equal BigDecimal('35'), order.reload.current_total_price
+    assert_equal 1, order.order_items.sole.quantity
+    Shopify::Orders.import_webhook_order!(old.merge('updated_at' => '2026-12-20T12:03:00Z'))
+    assert_equal BigDecimal('70'), order.reload.current_total_price
+    assert_equal 2, order.order_items.sole.quantity
+  end
+
+  test 'a local wait retains the last real attempt and rejects an expired worker' do
+    event = ShopifyWebhookEvent.capture!(delivery_id: 'waiting', topic: 'orders/paid', payload: @sale.slice('id'))
+    event.update!(attempts: 5)
+    gate = ShopifyImportLock.create!(resource_key: Shopify::WebhookRest::KEY, next_request_at: 2.minutes.from_now)
+    ShopifyWebhookJob.perform_now(event.id)
+    assert_equal [6, 1, 'ShopifyRateLimited'], [event.reload.attempts, event.throttle_deferrals, event.error_code]
+    assert_nil event.failed_at
+    assert_operator event.next_attempt_at, :>=, gate.next_request_at
+    travel_to event.next_attempt_at + 1.second
+    Shopify::WebhookRest.stub(:get, Response.new({ 'order' => @sale })) do
+      ShopifyWebhookJob.perform_now(event.id)
+    end
+    assert_equal 0, event.complete!(6)
+    assert event.reload.processed_at
+    assert_nil event.payload
+    assert_equal 7, event.attempts
+  end
+
+  test 'a real 429 honors a long Shopify wait before attempting another read' do
+    event = ShopifyWebhookEvent.capture!(delivery_id: 'throttled', topic: 'orders/paid', payload: @sale.slice('id'))
+    stub_request(:get, %r{https://chasebrasil\.myshopify\.com/admin/api/[^/]+/orders/8303\.json})
+      .to_return(status: 429, headers: { 'Content-Type' => 'application/json', 'Retry-After' => '120' },
+        body: { errors: 'throttled' }.to_json)
+    ShopifyWebhookJob.perform_now(event.id)
+    assert_equal 'Shopify::WebhookRest::Deferred', event.reload.error_code
+    assert_operator event.next_attempt_at, :>, 115.seconds.from_now
+    assert_equal 0, event.throttle_deferrals
+    assert_nil event.failed_at
+  end
+
   test 'a throttle postpones background reads across jobs and leaves the existing polling client untouched' do
     uri = %r{https://chasebrasil\.myshopify\.com/admin/api/[^/]+/orders/8303\.json}
     request = stub_request(:get, uri).to_return(status: 429, headers: { 'Content-Type' => 'application/json', 'Retry-After' => '12' },

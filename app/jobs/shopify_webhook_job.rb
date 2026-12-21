@@ -15,6 +15,8 @@ class ShopifyWebhookJob < ApplicationJob
         Shopify::WebhookPayload.import!(event.topic, JSON.parse(event.payload))
         event.complete!(attempt)
       end
+    rescue Shopify::WebhookRest::Waiting => error
+      event.defer!(attempt, error.retry_at)
     rescue StandardError => error
       # Never forward API responses, payloads or exception messages to Sidekiq.
       event.record_failure!(attempt, error)

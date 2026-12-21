@@ -70,7 +70,7 @@ class ShopifyWebhookEvent < ApplicationRecord
   def claim!
     with_lock do
       next if processed_at || failed_at || next_attempt_at > Time.current
-      if attempts > RETRY_DELAYS.length
+      if attempts - throttle_deferrals > RETRY_DELAYS.length
         update!(failed_at: Time.current, error_code: 'WorkerLeaseExpired')
         next
       end
@@ -84,10 +84,19 @@ class ShopifyWebhookEvent < ApplicationRecord
     owned(attempt).update_all(processed_at: Time.current, payload: nil, error_code: nil, updated_at: Time.current)
   end
 
+  def defer!(attempt, retry_at)
+    # Keep increasing the ownership token, even on a throttled dispatch.
+    updated = owned(attempt).update_all(throttle_deferrals: throttle_deferrals + 1,
+      next_attempt_at: retry_at, error_code: 'ShopifyRateLimited', updated_at: Time.current)
+    self.class.enqueue(id, at: retry_at) if updated == 1
+  end
+
   def record_failure!(attempt, error)
-    delay = RETRY_DELAYS[attempt - 1]
+    delay = RETRY_DELAYS[attempt - throttle_deferrals - 1]
     attributes = { error_code: error.class.name, updated_at: Time.current }
-    attributes.merge!(delay ? { next_attempt_at: delay.from_now } : { failed_at: Time.current })
+    retry_at = delay&.from_now
+    retry_at = [retry_at, error.retry_at].max if delay && error.is_a?(Shopify::WebhookRest::Deferred)
+    attributes.merge!(delay ? { next_attempt_at: retry_at } : { failed_at: Time.current })
     return if owned(attempt).update_all(attributes).zero?
 
     Rails.logger.warn "[ShopifyWebhook] event=#{id} topic=#{topic} attempt=#{attempt} error=#{error.class.name}"
@@ -98,7 +107,7 @@ class ShopifyWebhookEvent < ApplicationRecord
     with_lock do
       raise ArgumentError, 'Somente falhas finais podem ser reabertas.' unless failed_at && !processed_at
 
-      update!(attempts: 0, next_attempt_at: Time.current, failed_at: nil, error_code: nil)
+      update!(attempts: 0, throttle_deferrals: 0, next_attempt_at: Time.current, failed_at: nil, error_code: nil)
     end
     self.class.enqueue(id)
   end
