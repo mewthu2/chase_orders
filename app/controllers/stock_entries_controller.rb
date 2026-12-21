@@ -27,10 +27,15 @@ class StockEntriesController < ApplicationController
 
   def destroy
     entry = StockEntry.find(params[:id])
-    return redirect_to(stock_entry_path(entry), alert: 'Esta entrada já tem nota de remessa gerada: exclua ou cancele as notas antes.') if entry.locked?
+    entry.with_lock do
+      if entry.confirmation
+        return redirect_to(stock_entry_path(entry), alert: 'Esta compra já foi confirmada. O histórico dos produtos deve ser preservado.')
+      end
+      return redirect_to(stock_entry_path(entry), alert: 'Esta entrada já tem nota de remessa gerada: exclua ou cancele as notas antes.') if entry.locked?
 
-    entry.placements.each { |p| p.fiscal_notes.where.not(status: FiscalNote::ACTIVE_STATUSES).update_all(stock_placement_id: nil) }
-    entry.destroy!
+      entry.placements.each { |p| p.fiscal_notes.where.not(status: FiscalNote::ACTIVE_STATUSES).update_all(stock_placement_id: nil) }
+      entry.destroy!
+    end
     redirect_to stock_entries_path, notice: "NF-e de entrada nº #{entry.number} excluída."
   end
 

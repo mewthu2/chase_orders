@@ -1,0 +1,40 @@
+<% content_for :title, "Compra confirmada · NF-e #{@entry.number}" %>
+<%= hc_page_header "Compra confirmada · NF-e #{@entry.number}", "#{@entry.supplier_name} · emissão em #{@confirmation.issued_at.strftime('%d/%m/%Y %H:%M')}", icon: 'fas fa-check' do %>
+  <%= link_to stock_entry_path(@entry), class: 'btn btn-secondary' do %><i class="fas fa-arrow-left"></i>Voltar à entrada<% end %>
+<% end %>
+
+<div class="pg-blocks se-preview">
+  <div class="callout pg-banner"><i class="fas fa-check-circle"></i>
+    <div><strong>Confirmada por <%= @confirmation.user.name %> em <%= @confirmation.created_at.strftime('%d/%m/%Y às %H:%M') %>.</strong>
+      <br>Os valores abaixo retratam o momento da confirmação. Compras posteriores podem alterar o custo atual.
+    </div>
+  </div>
+  <div class="se-facts">
+    <div><span>Variantes</span><b><%= @changes.size %></b></div>
+    <div><span>Custos atualizados</span><b><%= @changes.count { |c| c.previous_cost != c.resulting_cost } %></b></div>
+    <div><span>NCMs preenchidos</span><b><%= @changes.count { |c| c.previous_ncm != c.resulting_ncm } %></b></div>
+  </div>
+  <section class="sp-check" id="previa">
+    <header><h4>Histórico por produto</h4></header>
+    <div class="table-responsive">
+      <table class="table sp-table">
+        <thead><tr><th>SKU</th><th>Quantidade</th><th>Custo desta NF</th><th>Custo anterior</th><th>Custo após confirmação</th><th>NCM anterior</th><th>NCM após confirmação</th></tr></thead>
+        <tbody>
+          <% @changes.each do |change| %>
+            <tr>
+              <td><b><%= change.sku %></b></td>
+              <td><%= preview_quantity(change.quantity) %></td>
+              <td><%= preview_price(change.invoice_cost) %></td>
+              <td><%= preview_price(change.previous_cost) %></td>
+              <td><b><%= preview_price(change.resulting_cost) %></b>
+                <% if change.newer_entry %><span class="cell-sub">Preservado pela NF-e mais recente <%= change.newer_entry.number %></span><% end %>
+              </td>
+              <td><%= change.previous_ncm.presence || '—' %></td>
+              <td><%= change.resulting_ncm.presence || '—' %><span class="cell-sub"><%= change.previous_ncm == change.resulting_ncm ? change.ncm_note : 'Preenchido pela NF' %></span></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>

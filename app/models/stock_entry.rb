@@ -9,6 +9,7 @@ class StockEntry < ApplicationRecord
 
   belongs_to :company, optional: true
   belongs_to :created_by, class_name: 'User', optional: true
+  has_one :confirmation, class_name: 'StockEntryConfirmation', dependent: :restrict_with_exception
   has_many :items, -> { order(:position) }, class_name: 'StockEntryItem', dependent: :delete_all
   has_one :simulation, class_name: 'StockEntrySimulation'
   has_many :placements, class_name: 'StockPlacement', dependent: :destroy
@@ -61,6 +62,6 @@ class StockEntry < ApplicationRecord
   def both_sides? = StockPlacement::SIDES.keys.all? { |s| placement(s) }
   def balanced? = both_sides? && reconciliation.all? { |r| r[:diff].zero? && !r[:outside] }
 
-  # Algum lado já tem nota de remessa que vale (gerada, assinada ou autorizada): a entrada não pode ser apagada.
-  def locked? = placements.any?(&:active_note)
+  # Preserva o histórico de compras confirmadas e o das entradas que já têm uma remessa ativa.
+  def locked? = confirmation.present? || placements.any?(&:active_note)
 end

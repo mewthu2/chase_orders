@@ -5,7 +5,11 @@
 <%= hc_page_header "NF-e de entrada nº #{@entry.number}", "#{@entry.supplier_name} · #{Nfe::Cnpj.format(@entry.supplier_cnpj)}#{" · #{@entry.supplier_state}" if @entry.supplier_state.present?}", icon: 'fas fa-file-import' do %>
   <%= link_to stock_entries_path, class: 'btn btn-secondary' do %><i class="fas fa-arrow-left"></i>Voltar<% end %>
   <% if screen_can?(:stock_entries, :edit) %>
-    <%= button_to match_exact_stock_entry_catalog_preview_path(@entry), method: :post, class: 'btn btn-export', form_class: 'd-inline' do %><i class="fas fa-link"></i>Vincular produtos e simular custos<% end %>
+    <% if @entry.confirmation %>
+      <%= link_to stock_entry_catalog_preview_path(@entry), class: 'btn btn-export' do %><i class="fas fa-check"></i>Ver confirmação e histórico<% end %>
+    <% else %>
+      <%= button_to match_exact_stock_entry_catalog_preview_path(@entry), method: :post, class: 'btn btn-export', form_class: 'd-inline' do %><i class="fas fa-link"></i>Vincular produtos e conferir custos<% end %>
+    <% end %>
   <% end %>
   <% if screen_can?(:stock_placements) %>
     <%= link_to stock_placements_path(abrir: @entry.id), class: 'btn btn-primary' do %><i class="fas fa-boxes-stacked"></i>Colocação de estoque<% end %>
@@ -24,6 +28,7 @@
     <div><span>Valor dos produtos</span><b><%= stock_money(@entry.products_value) %></b></div>
     <div><span>Valor da nota</span><b><%= stock_money(@entry.total_value) %></b></div>
     <div><span>Colocação</span><b><%= hc_status(label, tone, tip: tip) %></b></div>
+    <div><span>Compra</span><b><%= @entry.confirmation ? hc_status('Confirmada', 'green') : hc_status('Não confirmada', 'yellow') %></b></div>
     <div><span>SEFAZ</span><b><%= @entry.authorized ? hc_status('Autorizada', 'green') : hc_status('Sem protocolo no XML', 'yellow', tip: 'O XML não traz a autorização da SEFAZ (nfeProc).') %></b></div>
     <div class="se-key"><span>Chave de acesso</span><b class="mono"><%= @entry.access_key.scan(/\d{1,4}/).join(' ') %></b></div>
   </div>

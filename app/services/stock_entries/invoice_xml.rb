@@ -23,7 +23,7 @@ module StockEntries
       return {} unless inf && inf['Id'] == "NFe#{@entry.access_key}"
 
       # XmlImport usa a ordem dos elementos det, independentemente do atributo nItem.
-      inf.xpath('n:det', NS).each_with_index.to_h do |det, index|
+      @codes_by_position ||= inf.xpath('n:det', NS).each_with_index.to_h do |det, index|
         [index + 1, det.at_xpath('n:prod/n:cProd', NS)&.text]
       end
     end

@@ -56,9 +56,13 @@ module Tiny::Products
                                 })
   end
 
+  def self.cost_import_enabled?
+    ENV['TINY_02_COST_IMPORT_ENABLED'] == 'true'
+  end
+
   def self.assert_cost
-    # A listagem de IDs e o job de custos chegam aqui. A prévia das entradas mantém a importação ativa.
-    if ENV['TINY_02_COST_IMPORT_ENABLED'] == 'false'
+    # Pausa apenas a escrita de custos. Manter a sincronização de IDs e os demais fluxos.
+    unless cost_import_enabled?
       Rails.logger.info 'Importação periódica de custos do Tiny 02 desativada.'
       return
     end

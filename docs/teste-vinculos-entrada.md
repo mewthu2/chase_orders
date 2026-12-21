@@ -1,44 +1,36 @@
-# Como testar os vínculos de uma nota de entrada
+# Conferir e confirmar uma NF-e de compra
 
-O piloto salva a seleção de variantes e a revisão em duas tabelas de simulação. Não grava custo, NCM, saldo, preço de venda nem dados do XML. As consultas e o cálculo rodam no HONEY. O piloto não agenda sincronização, não transmite NF-e e não altera a conferência de Log02 ou Log03.
+Em **Logística → Notas Fiscais de Entrada**, abra a nota e selecione **Vincular produtos e conferir custos**. É necessário ter **Editar** na tela. A importação do XML, o vínculo e a prévia continuam sem efeito sobre os produtos. A compra só muda o cadastro quando o operador marca a declaração e clica em **Confirmar entrada e atualizar produtos**. As revisões do piloto precisam de confirmação explícita.
 
-## Preparação em ambiente de teste
+## Como o HONEY decide
 
-1. Usar banco isolado com as migrações `20261221120000` e `20261221150000` e dados de teste. Habilitar **Editar** em **Logística → Notas Fiscais de Entrada** no perfil do operador. Quem só tem Ver ou Criar continua com as telas já existentes.
-2. Preparar duas variantes do mesmo modelo. Deixar uma sem NCM e outra com NCM já preenchido. Usar dois XMLs de compra de datas diferentes e um terceiro de outro fornecedor com o mesmo código de produto.
-3. Abrir **Logística → Notas Fiscais de Entrada → uma nota → Vincular produtos e simular custos**. O operador pode testar o vínculo até em uma entrada sem protocolo. Para incluí-la na comparação cronológica, é preciso XML de produção com protocolo de autorização da mesma chave, finalidade normal, data de emissão e indicação manual de compra. A checagem é local e não consulta a SEFAZ.
+- O código original do fornecedor precisa coincidir com um único SKU para criar o vínculo automático. Qualquer diferença ou duplicidade exige seleção manual. Sugestões memorizadas não substituem essa escolha. Desfazer mantém o item pendente. Uma linha que reúne vários tamanhos deve ficar pendente até ser possível separá-la.
+- O HONEY verifica localmente a chave, o protocolo de autorização, o ambiente de produção, a finalidade normal e a data de emissão do XML. O operador atesta que a operação é uma compra válida. A confirmação não faz consulta à SEFAZ e não detecta cancelamento posterior do fornecedor.
+- O custo de cada variante vem da compra confirmada de emissão mais recente, considerando todos os CNPJs compradores. Importar ou confirmar uma nota antiga depois não faz seu preço prevalecer. Se as duas emissões mais recentes de um produto tiverem data e hora idênticas, a confirmação fica bloqueada para conferência.
+- Dentro de uma nota o custo é a soma de quantidade vezes preço comercial unitário, dividida pela quantidade total da variante, com até seis casas decimais. O cálculo não utiliza saldo anterior nem rateio de despesas. Por exemplo, 10 peças a R$ 40 e 30 a R$ 44 resultam em R$ 43 por peça.
+- O NCM só é preenchido quando o produto estiver sem NCM e as linhas vinculadas tiverem o mesmo código de oito dígitos, diferente de 00000000. Um código divergente ou inválido aparece na prévia. O custo válido ainda pode ser atualizado. Mesmo uma NF anterior pode preencher o NCM ausente.
+- A confirmação não altera preço de venda, XML, estoque, colocação no Log02 ou Log03, nem notas fiscais emitidas. Ela não transmite documentos e não dispara sincronizações externas.
 
-## Roteiro de conferência
+## Como testar sem usar o cadastro real
+
+Usar MySQL de teste com as migrações aplicadas e integrações externas bloqueadas.
 
 | Ação | Resultado esperado |
 |---|---|
-| Clicar em **Vincular produtos e simular custos** na nota. | Cada linha sem decisão anterior recebe o vínculo **Automático · SKU idêntico** se o código original do XML (`cProd`) for igual a exatamente um SKU do HONEY. A prévia já inclui essas linhas. O botão funciona também para notas já importadas. |
-| Testar códigos com variações de maiúsculas, espaços, acentos, separadores ou zeros à esquerda. | Qualquer diferença deixa a linha pendente. Código vazio, SKU duplicado e XML indisponível também exigem seleção manual. O sistema não usa EAN, descrição ou uma escolha anterior do fornecedor para fazer vínculos automáticos. |
-| Reabrir a nota após rever, excluir ou desfazer um vínculo. | A escolha manual e as exclusões permanecem. Desfazer deixa o item pendente até o operador vinculá-lo ou excluí-lo da prévia. Abrir a mesma nota outra vez não duplica os vínculos nem reabre uma revisão concluída. |
-| Buscar a variante pelo SKU ou por partes do nome, cor e tamanho. | A seleção mostra SKU, identificador, opções, foto quando disponível, custo atual e NCM. |
-| Vincular duas linhas à mesma variante, com 10 unidades a R$ 40 e 30 a R$ 44. | O custo desta NF fica em R$ 43. A prévia usa a soma de quantidade × preço comercial unitário dividida pelo total de unidades. Não há rateio de outras despesas nem saldo anterior. |
-| Alterar a segunda linha para outro tamanho. | Cada variante passa a ter seu próprio valor. Só o NCM vazio recebe sugestão de preenchimento. Divergência, código inválido ou ausente ficam sinalizados. |
-| Marcar a opção de lembrar para um código diferente do SKU e abrir a próxima nota. | A sugestão aparece para o mesmo documento do fornecedor e código. Outros fornecedores não herdam o vínculo. A sugestão depende da seleção do operador. |
-| Testar um código que corresponda a duas variantes. | A tela mostra o conflito. Uma linha agregando vários tamanhos deve ficar pendente até existir a divisão por variante. Não atribuir a grade inteira a um tamanho. |
-| Revisar a nota mais recente e abrir uma anterior. | A data de emissão decide qual compra prevalece. Em caso de empate, conferir manualmente. A comparação considera apenas as compras incluídas nesta simulação, por variante, de todos os CNPJs compradores. |
-| Desfazer ou trocar um vínculo após a revisão. | A revisão é reaberta. Valores da nota e do produto permanecem intactos. Uma aba desatualizada não pode confirmar o vínculo anterior. |
-| Conferir o mesmo produto na tela de cadastro e na colocação. | Custo, NCM, XML e quantidades continuam iguais aos originais. A simulação não possui botão para aplicar no catálogo. |
-
-## Validação técnica
-
-Executar no ambiente de teste preparado do projeto, com dados sintéticos e integrações externas bloqueadas. Estes arquivos dispensam as fixtures globais.
+| Abrir uma nota já importada e comparar os códigos do XML com o catálogo. | Um único SKU idêntico recebe o vínculo. Verificar também maiúsculas, espaços, acentos, zeros e códigos repetidos. |
+| Vincular uma variante manualmente e marcar outra linha fora do catálogo com motivo. | A seleção fica salva. A linha excluída não entra no cálculo. O cadastro permanece intacto até a confirmação. |
+| Tentar confirmar com vínculos pendentes, aba desatualizada, preços inválidos, unidades incompatíveis ou sem permissão. | Nenhum produto ou confirmação parcial é gravado. |
+| Conferir uma nota com uma variante repetida e outra com NCM já cadastrado. | Os totais da prévia correspondem aos produtos que mudarão. A confirmação guarda o operador, o horário, os valores anteriores e os resultantes. O NCM existente é preservado. |
+| Confirmar uma compra antiga depois de outra mais recente. | O histórico indica a nota que prevaleceu. O custo não retrocede, mesmo se a compra mais recente não tiver alterado o preço à época. |
+| Reenviar a confirmação ou abrir a entrada em outra aba. | Há um único histórico. Use **Ver confirmação e histórico** para consultá-lo. A nota confirmada não aceita novos vínculos, alterações ou exclusão. |
+| Simular falha no segundo de dois produtos. | Toda a gravação é revertida, inclusive o histórico do primeiro produto. |
 
 ```sh
 RAILS_ENV=test bundle exec rails test test/controllers/stock_entry_previews_test.rb test/models/tiny/cost_import_test.rb
 ```
 
-Os testes geram as amostras em memória. Confirmar com a equipe se o custo futuro deverá ser separado por CNPJ comprador, quais unidades precisam de conversão e se haverá rateio de descontos ou frete.
+## Origem dos custos
 
-## Mudança futura da origem de custo
+Manter `TINY_02_COST_IMPORT_ENABLED=false`. A nova versão também desativa a importação de custos se a variável estiver ausente. O bloqueio em `Tiny::Products.assert_cost` cobre a atualização em lote e a listagem de IDs. A consulta pontual de `CreateNoteTinyJob` pode usar um preço temporário na emissão de um produto sem custo, sem salvá-lo no catálogo com a importação desligada. Estoques, IDs, consultas fiscais e o envio de custos à Shopify têm fluxos próprios.
 
-A importação periódica do Tiny 02 continua ativa por padrão. Manter a variável `TINY_02_COST_IMPORT_ENABLED` ausente durante o piloto, inclusive se a versão de prévia for publicada. Revisar uma simulação não confirma uma compra real.
-
-1. Na versão que gravar o custo, prever a troca de origem entre rodadas da importação. Conferir que a versão ativa em produção contém a gravação por compra confirmada e que a função está habilitada. Manter o Tiny ativo se houver apenas simulação ou se o deploy falhar.
-2. Assim que essa versão estiver ativa, antes de liberar as primeiras confirmações, aplicar `TINY_02_COST_IMPORT_ENABLED=false` no HONEY. A alteração de configuração do Heroku reinicia os processos. Aguardar a conclusão e conferir a versão ativa nos processos web e de fila.
-3. Verificar a próxima rodada pelo registro “Importação periódica de custos do Tiny 02 desativada.” O bloqueio em `Tiny::Products.assert_cost` cobre a chamada direta de `UpdateProductsCostJob` e a chamada na listagem de produtos, inclusive via `SyncProductsSituationJob`. Manter os jobs de IDs, estoques e Shopify. A consulta pontual de `CreateNoteTinyJob` para produtos sem custo é separada e continua como está.
-4. Se houver reversão da versão que grava o custo, conferir a origem ativa antes de retomar a importação. Remover a variável ou definir `true` restabelece a leitura periódica. Avaliar o impacto nos custos já gravados antes de reativá-la.
+A configuração explícita `true` volta a permitir que o Tiny substitua os custos do HONEY. Ela não é necessária para a confirmação de compras. As migrações não convertem as simulações antigas nem alteram produtos. Reverter o código não reverte custos e NCMs já confirmados. Preservar o histórico e verificar cada alteração antes de qualquer correção.
