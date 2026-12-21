@@ -1,0 +1,44 @@
+<% suggestion = @suggestions[item.sku] %>
+<% results = params[:q].present? ? @results : suggestion&.fetch(:products, []) || [] %>
+<section class="sp-check se-picker" id="escolher">
+  <header>
+    <h4>Item <%= item.position %> · <%= item.sku %> · <%= item.description %></h4>
+    <%= link_to 'Fechar', stock_entry_catalog_preview_path(@entry, anchor: "linha-#{item.id}"), class: 'btn btn-ghost' %>
+  </header>
+  <p><%= preview_quantity(item.quantity) %> <%= item.unit %> a <%= preview_price(item.unit_price) %> · NCM <%= item.ncm.presence || 'ausente' %> · EAN <%= item.ean.presence || 'ausente' %></p>
+  <%= form_with url: stock_entry_catalog_preview_path(@entry, anchor: 'escolher'), method: :get, local: true, class: 'se-preview-actions' do %>
+    <%= hidden_field_tag :item_id, item.id %>
+    <%= search_field_tag :q, params[:q], class: 'field-input', placeholder: 'SKU, nome, cor ou tamanho', 'aria-label': 'Buscar produto HONEY', maxlength: 100, required: true %>
+    <%= submit_tag 'Buscar no catálogo', class: 'btn btn-secondary' %>
+  <% end %>
+  <% if results.any? %>
+    <strong><%= params[:q].present? ? 'Resultados · até 20 variantes' : suggestion[:source] %></strong>
+    <%= form_with url: item_stock_entry_catalog_preview_path(@entry, item_id: item.id), method: :patch, local: true do %>
+      <%= hidden_field_tag :version, item.catalog_link&.cache_key_with_version, id: nil %>
+      <div class="se-candidates">
+        <% results.each do |product| %>
+          <label>
+            <%= radio_button_tag :product_id, product.id, false, required: true %>
+            <% if product.image_url.present? %><%= image_tag product.image_url, alt: '', width: 48, height: 55, loading: 'lazy' %><% end %>
+            <span><b><%= product.sku %></b> · #<%= product.id %><br><%= preview_variant(product) %><br><small>Custo <%= preview_price(product.cost) %> · NCM <%= product.ncm.presence || 'ausente' %></small></span>
+          </label>
+        <% end %>
+      </div>
+      <div class="se-preview-actions">
+        <label><%= check_box_tag :remember, '1', item.catalog_link&.remember? %> Sugerir nas próximas notas deste fornecedor</label>
+        <%= submit_tag 'Salvar vínculo', class: 'btn btn-primary' %>
+      </div>
+    <% end %>
+  <% elsif params[:q].present? %>
+    <p>Nenhuma variante encontrada. Confira o SKU ou tente parte do nome.</p>
+  <% end %>
+  <details>
+    <summary>Item fora do catálogo</summary>
+    <%= form_with url: item_stock_entry_catalog_preview_path(@entry, item_id: item.id), method: :patch, local: true, class: 'se-preview-actions' do %>
+      <%= hidden_field_tag :outside, '1' %>
+      <%= hidden_field_tag :version, item.catalog_link&.cache_key_with_version, id: nil %>
+      <%= text_field_tag :reason, item.catalog_link&.ignored_reason, required: true, maxlength: 200, placeholder: 'Motivo, por exemplo, material de consumo', 'aria-label': 'Motivo da exclusão da prévia', class: 'field-input' %>
+      <%= submit_tag 'Excluir da prévia', class: 'btn btn-secondary' %>
+    <% end %>
+  </details>
+</section>

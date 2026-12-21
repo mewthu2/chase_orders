@@ -1,0 +1,103 @@
+<% content_for :title, "Vínculos da NF-e #{@entry.number}" %>
+<%= hc_page_header "Vincular produtos · NF-e #{@entry.number}", "#{@entry.supplier_name} · #{@entry.issued_at&.strftime('%d/%m/%Y')} · #{@entry.company&.legal_name}", icon: 'fas fa-link' do %>
+  <%= link_to stock_entry_path(@entry), class: 'btn btn-secondary' do %><i class="fas fa-arrow-left"></i>Voltar à entrada<% end %>
+  <%= link_to 'Ver prévia', '#previa', class: 'btn btn-primary' %>
+<% end %>
+
+<div class="pg-blocks se-preview">
+  <div class="callout pg-banner"><i class="fas fa-flask"></i>
+    <div><strong>Somente simulação.</strong> Salvar vínculos não muda o catálogo, a nota, os estoques ou a colocação no Log02 e Log03. Nenhum dado é enviado ao Tiny ou à Shopify.</div>
+  </div>
+  <div class="se-facts">
+    <div><span>Linhas da nota</span><b><%= @entry.items.size %></b></div>
+    <div><span>Pendentes</span><b><%= @preview.pending %></b></div>
+    <div><span>Variantes vinculadas</span><b><%= @preview.rows.size %></b></div>
+    <div><span>Fora do catálogo</span><b><%= @preview.ignored %></b></div>
+  </div>
+
+  <%= render 'picker', item: @item if @item %>
+
+  <section class="sp-check">
+    <header><h4>Itens do fornecedor</h4><span class="sp-hint">Confira cor e tamanho antes de vincular.</span></header>
+    <div class="table-responsive">
+      <table class="table sp-table">
+        <thead><tr><th>Item · Código do fornecedor</th><th>Quantidade</th><th>Preço unitário</th><th>NCM da NF</th><th>Produto HONEY</th><th>Ações</th></tr></thead>
+        <tbody>
+          <% @entry.items.each do |item| %>
+            <% link = item.catalog_link; suggestion = @suggestions[item.sku] %>
+            <tr id="linha-<%= item.id %>">
+              <td><b><%= item.position %> · <%= item.sku %></b><span class="cell-sub"><%= item.description %></span></td>
+              <td><%= preview_quantity(item.quantity) %> <%= item.unit %></td>
+              <td><%= preview_price(item.unit_price) %></td>
+              <td><%= item.ncm.presence || '—' %></td>
+              <td>
+                <% if link&.product %>
+                  <b><%= link.product.sku %></b><span class="cell-sub"><%= preview_variant(link.product) %></span>
+                  <% if link.remember? %><small>Salvo para este fornecedor</small><% end %>
+                <% elsif link %>
+                  Fora do catálogo<span class="cell-sub"><%= link.ignored_reason %></span>
+                <% elsif suggestion %>
+                  <%= suggestion[:source] %><span class="cell-sub"><%= suggestion[:products].one? ? suggestion[:products].first.sku : 'Selecione a variante correta' %></span>
+                <% else %>
+                  <%= hc_status('Pendente', 'yellow') %>
+                <% end %>
+              </td>
+              <td>
+                <%= link_to link ? 'Rever' : 'Vincular produto', stock_entry_catalog_preview_path(@entry, item_id: item.id, anchor: 'escolher'), class: 'btn btn-secondary btn-sm' %>
+                <% if link %>
+                  <%= button_to 'Desfazer', item_stock_entry_catalog_preview_path(@entry, item_id: item.id), method: :delete,
+                                params: { version: link.cache_key_with_version }, class: 'btn btn-ghost btn-sm', form: { class: 'd-inline' } %>
+                <% end %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="sp-check" id="previa">
+    <header><h4>Prévia de custo e NCM</h4></header>
+    <p>O custo usa o preço comercial da última compra revisada na simulação, pela data de emissão. Linhas da mesma variante nesta nota são ponderadas pela quantidade. O valor não inclui rateios adicionais.</p>
+    <% if @preview.rows.any? %>
+      <div class="table-responsive">
+        <table class="table sp-table">
+          <thead><tr><th>Variante</th><th>Linhas</th><th>Quantidade</th><th>Custo atual</th><th>Custo desta NF</th><th>Qual compra prevalece</th><th>NCM atual</th><th>Prévia do NCM</th></tr></thead>
+          <tbody>
+            <% @preview.rows.each do |row| %>
+              <% product = row[:product]; other = row[:newer] %>
+              <tr class="<%= 'is-bad' if row[:issue] || other %>">
+                <td><b><%= product.sku %></b><span class="cell-sub"><%= preview_variant(product) %></span></td>
+                <td><%= row[:items].map(&:position).join(', ') %></td>
+                <td><%= preview_quantity(row[:quantity]) %></td>
+                <td><%= preview_price(product.cost) %></td>
+                <td><b><%= preview_price(row[:price]) %></b></td>
+                <td>
+                  <% if row[:issue] %><%= row[:issue] %>
+                  <% elsif other %><%= other[:tie] ? 'Revisar empate com' : 'Prevalece a mais recente' %> · NF-e <%= other[:number] %> (<%= other[:date].strftime('%d/%m/%Y') %>)
+                    <% if other[:price] %><span class="cell-sub">Custo simulado <%= preview_price(other[:price]) %></span><% end %>
+                  <% elsif @entry.simulation %>Esta compra
+                  <% elsif @review_issue %>Aguardando revisão
+                  <% else %>Esta compra, se revisada<% end %>
+                </td>
+                <td><%= product.ncm.presence || '—' %></td>
+                <td><%= row[:ncm] %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% end %>
+    <% if @entry.simulation %>
+      <p><%= hc_status('Revisada na simulação', 'green') %> <%= @entry.simulation.user&.name %> · <%= @entry.simulation.created_at.strftime('%d/%m/%Y %H:%M') %>. Alterar um vínculo reabre a revisão.</p>
+    <% elsif @review_issue %>
+      <p class="sp-hint"><%= @review_issue %></p>
+    <% else %>
+      <%= form_with url: stock_entry_catalog_preview_path(@entry), local: true, class: 'se-preview-actions' do %>
+        <%= hidden_field_tag :revision, @revision %>
+        <label><%= check_box_tag :purchase, '1', false, required: true %> Conferi todos os itens e esta é uma compra válida de fornecedor.</label>
+        <%= submit_tag 'Incluir apenas na simulação', class: 'btn btn-primary' %>
+      <% end %>
+    <% end %>
+  </section>
+</div>

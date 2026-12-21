@@ -2709,6 +2709,17 @@ tr:hover .correios-flag { animation: correiosWave .7s ease-in-out; }
 .se-facts b { font-size: 14px; color: var(--text); font-weight: 600; }
 .se-facts .se-key { grid-column: 1 / -1; }
 .se-danger { display: flex; justify-content: flex-end; }
+.se-preview :is(section,tr) { scroll-margin-top: 100px; }
+.se-preview p { margin: 0; font-size: 13px; color: var(--text-3); }
+.se-preview .cell-sub { white-space: normal; max-width: 32ch; }
+.se-preview .se-picker { padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
+.se-preview summary { cursor: pointer; padding: 8px 0; }
+.se-preview-actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.se-preview-actions .field-input { flex: 1 1 280px; min-width: 0; }
+.se-candidates { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(265px,100%),1fr)); gap: 8px; margin-bottom: 14px; }
+.se-candidates label { display: flex; align-items: center; gap: 10px; padding: 12px; font-size: 13px; border-radius: 10px; border: 1px solid var(--border); cursor: pointer; overflow-wrap: anywhere; }
+.se-candidates label:has(:checked) { border-color: var(--green); background: color-mix(in srgb, var(--green) 8%, transparent); }
+.se-candidates img { object-fit: cover; border-radius: 6px; }
 .sp-modal .modal-body { padding: 18px 20px; }
 .sp-loading { color: var(--text-3); margin: 24px 0; text-align: center; }
 .sp-panel { display: flex; flex-direction: column; gap: 16px; }
