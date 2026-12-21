@@ -1,0 +1,126 @@
+name: WhatsApp auto-close
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/whatsapp-auto-close.yml'
+      - 'app/**/whatsapp/**'
+      - 'app/services/ai/customer_contact.rb'
+      - 'app/javascript/whatsapp_support.js'
+      - 'config/**/*whatsapp*'
+      - 'db/**'
+      - 'test/**/whatsapp/**'
+      - 'test/support/whatsapp*'
+      - 'test/services/ai/customer_contact_test.rb'
+      - 'Gemfile*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: whatsapp-auto-close-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  whatsapp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: test-only
+          MYSQL_DATABASE: honey_whatsapp_close_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -ptest-only"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
+    env:
+      RAILS_ENV: test
+      PARALLEL_WORKERS: '1'
+      TEST_DATABASE_URL: mysql2://root:test-only@127.0.0.1:3306/honey_whatsapp_close_ci
+      SHOPIFY_API_KEY: ci-fake-key
+      SHOPIFY_API_SECRET: ci-fake-secret
+      CHASE_ORDERS_TOKEN: ci-fake-token
+      SECRET_KEY_BASE: ci-test-only-secret-key-base-0123456789abcdef0123456789abcdef0123456789
+      # User::AVAILABLE_LOCATIONS is loaded at boot; these IDs are synthetic.
+      LOCATION_LAGOA_SECA: '1'
+      LOCATION_BH_SHOPPING: '2'
+      LOCATION_BARRA_SHOPPING: '3'
+      LOCATION_ELDORADO_SP: '4'
+      LOCATION_FORTALEZA_RIO_MAR: '5'
+      LOCATION_PORTO_ALEGRE_BOURBON: '6'
+      LOCATION_SHOPPING_ANALIA_FRANCO: '7'
+      LOCATION_IGUATEMI_CAMPINAS: '8'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Install MySQL build dependencies
+        run: sudo apt-get update && sudo apt-get install -y libmysqlclient-dev
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0.10'
+          bundler-cache: true
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install asset dependencies
+        run: npm ci
+      - name: Bootstrap original schema in an empty disposable database
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          bundle exec rails runner 'abort "Unexpected database" unless Rails.env.test? && ActiveRecord::Base.connection_db_config.database == "honey_whatsapp_close_ci" && ActiveRecord::Base.connection.tables.empty?'
+          mkdir -p tmp
+          git show "$BASE_SHA:db/schema.rb" > tmp/whatsapp-base-schema.rb
+          SCHEMA=tmp/whatsapp-base-schema.rb bundle exec rails db:schema:load
+          bundle exec rails db:migrate
+          if ! grep -q 'auto_closed_at' tmp/whatsapp-base-schema.rb; then
+            bundle exec rails db:migrate:down VERSION=20261221030000
+            bundle exec rails db:migrate:up VERSION=20261221030000
+          fi
+      - name: Test inbox, auto-close and customer contact
+        run: |
+          node --check app/javascript/whatsapp_support.js
+          bundle exec rails test test/controllers/whatsapp test/services/whatsapp test/services/ai/customer_contact_test.rb
+      - name: Verify a real WhatsApp worker schedules and closes an overdue conversation
+        env:
+          REDIS_URL: redis://127.0.0.1:6379/9
+          WHATSAPP_AUTO_CLOSE_TEST: '1'
+        run: |
+          bundle exec rails runner '
+            connection = Whatsapp::Connection.create!(name: "AutoClose Smoke")
+            contact = connection.contacts.create!(provider_jid: "5511900000000@s.whatsapp.net")
+            conversation = connection.conversations.create!(contact: contact, last_message_at: 25.hours.ago)
+            conversation.messages.create!(connection: connection, sent_at: conversation.last_message_at,
+              direction: "outgoing", state: "sent", provider_id: "test-only", body: "Synthetic")
+          '
+          bundle exec sidekiq -e test -C config/sidekiq_whatsapp.yml > tmp/wa-worker.log 2>&1 &
+          worker=$!
+          trap 'kill "$worker" 2>/dev/null || true' EXIT
+          bundle exec rails runner '
+            conversation = Whatsapp::Connection.find_by!(name: "AutoClose Smoke").conversations.sole
+            40.times do
+              break if conversation.reload.auto_closed_at
+              sleep 1
+            end
+            abort "Automatic closure failed" unless conversation.state == "closed" && conversation.stage == "finished" &&
+              conversation.auto_closed_at && conversation.messages.count == 1
+          ' || { tail -n 60 tmp/wa-worker.log; exit 1; }
+          grep -q 'Whatsapp::AutoCloseJob' tmp/wa-worker.log

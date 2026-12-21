@@ -37,6 +37,9 @@ module Whatsapp
         else
           # A conversa pode ter sido finalizada enquanto o envio aguardava o bloqueio do número.
           @conversation.lock!
+          if @conversation.auto_closed_at?
+            raise ArgumentError, 'Atendimento finalizado após 24 horas. Clique em Reabrir antes de enviar.'
+          end
           body = params[:body].to_s
           upload = params[:file]
           raise ArgumentError, 'Escreva uma mensagem ou selecione um arquivo.' if body.blank? && upload.blank?

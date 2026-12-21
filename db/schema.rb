@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_210000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_030000) do
   create_table "active_storage_attachments", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -1803,9 +1803,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_210000) do
     t.text "agent_draft"
     t.boolean "agent_draft_finish", default: false, null: false
     t.bigint "agent_draft_for_id"
+    t.datetime "auto_closed_at"
     t.index ["assignee_id"], name: "index_whatsapp_conversations_on_assignee_id"
     t.index ["connection_id", "contact_id"], name: "idx_wa_conversation_unique", unique: true
     t.index ["connection_id", "last_message_at"], name: "idx_wa_inbox"
+    t.index ["connection_id", "state", "last_message_at"], name: "idx_wa_open_by_age"
     t.index ["connection_id"], name: "index_whatsapp_conversations_on_connection_id"
     t.index ["contact_id"], name: "index_whatsapp_conversations_on_contact_id"
     t.index ["stage"], name: "index_whatsapp_conversations_on_stage"
