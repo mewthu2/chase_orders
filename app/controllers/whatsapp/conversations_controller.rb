@@ -71,7 +71,9 @@ module Whatsapp
         when 'close'
           next if conversation.state == 'closed'
           conversation.state = 'closed'
-        when 'reopen' then conversation.state = 'open'
+        when 'reopen'
+          next unless conversation.state == 'closed'
+          conversation.state = 'open'
         when 'pause_agent' then conversation.agent_paused = true
         when 'resume_agent' then conversation.assign_attributes(agent_paused: false)
         when 'discard_draft'
@@ -231,7 +233,7 @@ module Whatsapp
     end
 
     def summary(c)
-      c.slice(:id, :state, :stage, :needs_human, :agent_paused, :last_message_at, :last_message_preview, :assignee_id).merge(
+      c.slice(:id, :state, :stage, :auto_closed_at, :needs_human, :agent_paused, :last_message_at, :last_message_preview, :assignee_id).merge(
         stage_label: c.contact.group? ? 'Grupo' : c.stage_label, has_draft: !c.agent_draft.nil?, group: c.contact.group?,
         name: c.contact.display_name, phone: c.contact.phone, connection_id: c.connection_id,
         connection_name: c.connection.name, connection_phone: c.connection.phone, connection_state: c.connection.state,

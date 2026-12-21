@@ -83,6 +83,13 @@ module Whatsapp
       end
       timestamp = data['messageTimestamp'].to_i
       time = timestamp.positive? && timestamp <= 5.minutes.from_now.to_i ? Time.at(timestamp).utc : Time.current
+      # A sincronização pode redescobrir mensagens antigas sem a marca de histórico.
+      # Uma resposta posterior ao último envio ainda vale se o webhook atrasou
+      # e o fechamento ocorreu enquanto a mensagem estava a caminho.
+      if !key['fromMe'] && conversation.auto_closed_at? && time.to_i < conversation.auto_closed_at.to_i &&
+          conversation.last_message_at && time < conversation.last_message_at
+        historical = true
+      end
       message = outgoing || conversation.messages.new(connection: @connection)
       message.assign_attributes(provider_id: key['id'], provider_key: key.slice('id', 'remoteJid', 'remoteJidAlt', 'fromMe', 'participant'),
         direction: key['fromMe'] ? 'outgoing' : 'incoming', state: key['fromMe'] ? 'sent' : 'received',

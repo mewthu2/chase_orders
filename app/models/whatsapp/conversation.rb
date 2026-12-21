@@ -17,8 +17,9 @@ module Whatsapp
         if state == 'closed'
           self.stage = 'finished'
           clear_agent_draft
-        elsif stage == 'finished'
-          self.stage = 'responding'
+        else
+          self.auto_closed_at = nil
+          self.stage = 'responding' if stage == 'finished'
         end
       end
     end
@@ -82,6 +83,9 @@ module Whatsapp
 
     # Alguém da equipe respondeu (pelo Honey ou pelo celular).
     def team_replied!(pause_agent: false)
+      # Um eco do celular ou uma notificação automática não é um pedido para reabrir.
+      return if auto_closed_at?
+
       self.state = 'open'
       self.stage = 'responding'
       self.needs_human = false
@@ -129,10 +133,25 @@ module Whatsapp
           cursor.save!
         end
         other.reads.delete_all
-        # A conversa com a mensagem mais recente manda na situação (aberta, etapa, agente).
-        if other.last_message_at && (!last_message_at || other.last_message_at > last_message_at)
-          assign_attributes(other.attributes.slice(*%w[state stage agent_paused agent_paused_at needs_human agent_note
-            agent_draft agent_draft_finish agent_draft_for_id last_message_at last_message_preview]))
+        # A prévia acompanha a última mensagem. Um histórico ou eco de outro
+        # identificador do mesmo cliente não pode reabrir o atendimento.
+        newer = other.last_message_at && (!last_message_at || other.last_message_at > last_message_at)
+        source = newer ? other : self
+        closed = [self, other].select(&:auto_closed_at?).max_by(&:auto_closed_at)
+        if closed
+          opened = closed == self ? other : self
+          source = if opened.state == 'open' &&
+              (messages.where(direction: 'incoming', historical: false).where('sent_at >= ?', closed.auto_closed_at.change(usec: 0)).exists? ||
+               activities.where(action: 'reopen').where('created_at > ?', closed.auto_closed_at).exists?)
+            opened
+          else
+            closed
+          end
+        end
+        assign_attributes(other.attributes.slice('last_message_at', 'last_message_preview')) if newer
+        if source == other
+          assign_attributes(other.attributes.slice(*%w[state stage auto_closed_at agent_paused agent_paused_at needs_human
+            agent_note agent_draft agent_draft_finish agent_draft_for_id]))
         end
         self.assignee_id ||= other.assignee_id
         save!

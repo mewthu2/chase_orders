@@ -360,6 +360,8 @@ module Ai
                                             name: contact.conversation_id ? nil : contact.customer_name)
             conversation = connection.conversations.find_or_create_by!(contact: wa)
           end
+          # O job pode ter carregado o contato antes da finalização automática.
+          conversation.lock!
           message = conversation.messages.create!(connection: connection, client_nonce: nonce, body: body, direction: 'outgoing',
                                                   state: 'queued', sent_at: Time.current, by_agent: true)
           conversation.update!(last_message_at: message.sent_at, last_message_preview: message.preview.truncate(180))
