@@ -5,7 +5,7 @@
 <% can_emit = screen_can?(:stock_placements, :execute) %>
 <% can_export = screen_can?(:stock_placements, :export) %>
 <% problems = rec.reject { |r| r[:diff].zero? && !r[:outside] } %>
-<% judged = @entry.both_sides? %>
+<% judged = @entry.any_side? %>
 
 <% unless turbo_frame_request? %>
   <%= hc_page_header "Colocação · NF-e #{@entry.number}", @entry.supplier_name, icon: 'fas fa-boxes-stacked' do %>
@@ -94,7 +94,7 @@
             <% end %>
             <% if can_emit && placement && !active %>
               <% env = config.company&.environment || 'producao' %>
-              <% div_text = balanced ? '' : " ATENÇÃO: a conferência com a nota de entrada tem #{@entry.both_sides? ? "#{problems.size} divergência(s)" : 'lado sem CSV'} e você marcou que está ciente." %>
+              <% div_text = balanced ? '' : " ATENÇÃO: a conferência com a nota de entrada tem #{problems.size} divergência(s) e você marcou que está ciente." %>
               <%= form_with url: generate_stock_placement_path(@entry, side: side), method: :post, class: 'sp-gen-form',
                             data: { hc_confirm: { title: "Gerar a NF-e de remessa do #{side_label}?", text: "#{placement.quantities.size} SKUs, #{placement.pieces} peças, pelo valor da nota de entrada (#{env == 'homologacao' ? 'homologação' : 'produção'}). Ela sai como rascunho para você conferir o DANFE antes de emitir.#{div_text}", ok: 'Gerar nota', icon: 'fas fa-file-invoice', danger: !balanced }.to_json } do %>
                 <%= hidden_field_tag :environment, env %>
@@ -116,8 +116,8 @@
     <section class="sp-check">
       <header>
         <h4><i class="fas fa-scale-balanced"></i>Conferência com a nota de entrada</h4>
-        <% if !@entry.both_sides? %>
-          <%= hc_status('Esperando os dois CSVs', 'gray') %>
+        <% if !judged %>
+          <%= hc_status('Esperando o arquivo', 'gray', tip: 'Suba o arquivo do Log02, do Log03 ou dos dois.') %>
         <% elsif balanced %>
           <%= hc_status('Bateu 100%', 'green', tip: 'Log02 + Log03 = nota de entrada em todos os SKUs.') %>
         <% else %>

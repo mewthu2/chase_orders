@@ -1,10 +1,10 @@
 # Nota fiscal de entrada (compra de fornecedor) lida do XML da NF-e, com os itens. Base da Colocação de estoque:
-# a soma do que vai ao Log02 e ao Log03 tem que bater SKU a SKU com estes itens.
+# a soma do que vai ao Log02 e ao Log03 tem que bater SKU a SKU com estes itens (pode ir tudo para um lado só).
 class StockEntry < ApplicationRecord
   STATUSES = {
-    'aguardando' => ['Aguardando colocação', 'yellow', 'Ainda não subiram os CSVs do Log02 e do Log03.'],
-    'em_colocacao' => ['Em colocação', 'blue', 'Já tem CSV ou nota de remessa, mas falta lado ou nota autorizada.'],
-    'colocada' => ['Colocada', 'green', 'As notas de remessa do Log02 e do Log03 estão autorizadas.']
+    'aguardando' => ['Aguardando colocação', 'yellow', 'Ainda não subiu arquivo do Log02 nem do Log03.'],
+    'em_colocacao' => ['Em colocação', 'blue', 'Já tem arquivo ou nota de remessa, mas a conferência não bateu ou falta nota autorizada.'],
+    'colocada' => ['Colocada', 'green', 'A conferência bateu e as notas de remessa dos lados com arquivo estão autorizadas.']
   }.freeze
 
   belongs_to :company, optional: true
@@ -39,7 +39,8 @@ class StockEntry < ApplicationRecord
 
   def status
     sides = StockPlacement::SIDES.keys
-    return 'colocada' if sides.all? { |s| placement(s)&.authorized_note }
+    used = sides.filter_map { |s| placement(s) }
+    return 'colocada' if used.any? && used.all?(&:authorized_note) && (balanced? || both_sides?)
     return 'em_colocacao' if placements.any?
 
     'aguardando'
@@ -60,7 +61,10 @@ class StockEntry < ApplicationRecord
   end
 
   def both_sides? = StockPlacement::SIDES.keys.all? { |s| placement(s) }
-  def balanced? = both_sides? && reconciliation.all? { |r| r[:diff].zero? && !r[:outside] }
+  def any_side? = StockPlacement::SIDES.keys.any? { |s| placement(s) }
+
+  # Bate quando há arquivo em pelo menos um lado e Log02 + Log03 = nota em todo SKU (lado sem arquivo conta 0).
+  def balanced? = any_side? && reconciliation.all? { |r| r[:diff].zero? && !r[:outside] }
 
   # Preserva o histórico de compras confirmadas e o das entradas que já têm uma remessa ativa.
   def locked? = confirmation.present? || placements.any?(&:active_note)

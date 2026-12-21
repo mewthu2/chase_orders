@@ -1,6 +1,6 @@
-# Logística › Colocação de estoque: cada nota de entrada é dividida entre o depósito do Correios Log02 (atacado)
-# e o Log03 (e-commerce) por um arquivo de cada lado (CSV ou Excel: coluna A o SKU, coluna B a quantidade; o
-# cabeçalho é opcional). Quando a soma dos dois bate 100% com a nota de
+# Logística › Colocação de estoque: cada nota de entrada vai ao depósito do Correios Log02 (atacado)
+# e/ou ao Log03 (e-commerce) por um arquivo de cada lado usado (CSV ou Excel: coluna A o SKU, coluna B a quantidade; o
+# cabeçalho é opcional; pode ir tudo para um lado só). Quando a soma dos lados bate 100% com a nota de
 # entrada, cada lado gera a sua nota de remessa (Nfe::PlacementGenerator), emitida na SEFAZ pelo botão Emitir.
 # O painel de uma entrada abre num modal (turbo-frame "placement_panel"); sem o frame, abre como página.
 class StockPlacementsController < ApplicationController

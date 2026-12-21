@@ -36,7 +36,7 @@ module StockEntriesHelper
         { label: 'Notas de entrada', icon: 'fas fa-file-import', tone: 'blue', help: 'Todas as importadas.', count: rows.size },
         { label: 'Aguardando colocação', icon: 'fas fa-hourglass-half', tone: 'yellow', help: 'Sem CSV do Log02 e do Log03.', col: :st, vals: ['aguardando'] },
         { label: 'Em colocação', icon: 'fas fa-boxes-stacked', tone: 'blue', help: 'Com CSV ou nota, falta terminar.', col: :st, vals: ['em_colocacao'] },
-        { label: 'Colocadas', icon: 'fas fa-circle-check', tone: 'green', help: 'As duas remessas autorizadas.', col: :st, vals: ['colocada'] }
+        { label: 'Colocadas', icon: 'fas fa-circle-check', tone: 'green', help: 'Conferência batendo e as remessas autorizadas.', col: :st, vals: ['colocada'] }
       ])
   end
 end

@@ -126,6 +126,29 @@ class StockPlacementsTest < ActionDispatch::IntegrationTest
     assert_equal 0, FiscalNote.where.not(stock_placement_id: nil).count
   end
 
+  test 'tudo num lado so bate sem precisar do outro arquivo' do
+    sign_in @admin
+    upload_xml
+    entry = StockEntry.last
+    nature = OperationNature.new(company: @company, description: '5905 - Remessa para depósito', cfop: '5905', kind: :other, purpose: 1)
+    nature.save!(validate: false)
+    StockPlacementConfig.for('log02').update!(company: @company, operation_nature: nature)
+
+    upload_csv(entry, 'log02', "sku;estoque\nTAI-1824-P;141\nTAI-1824-M;141\nTAI-1825-G;110\n")
+    assert_match 'A conferência bateu', flash[:notice]
+    entry.reload
+    assert_nil entry.placement('log03')
+    assert entry.balanced?
+
+    get stock_placement_path(entry)
+    assert_select 'input[type=checkbox][name=ciente]', 0
+    assert_select 'tr.is-bad', 0
+    assert_match 'Bateu 100%', response.body
+
+    post generate_stock_placement_path(entry, side: 'log02')
+    assert_match 'certificado', flash[:alert] # passou da conferência sem "ciente"; a empresa de teste não tem certificado
+  end
+
   test 'configuracoes salvam empresa, natureza e destinatario de cada lado' do
     sign_in @admin
     get edit_stock_placement_config_path
