@@ -3,13 +3,29 @@ module Whatsapp
   # não soube responder ("falta ensinar") e um simulador para testar antes de ligar.
   class AutomationsController < BaseController
     before_action :require_management
-    before_action :set_automation, except: %i[index create]
+    before_action :set_automation, except: %i[index create auto_close]
     rescue_from ActiveRecord::RecordInvalid, with: :invalid_html
 
     def index
+      @auto_close_paused = Setting.auto_close_paused_by_server?
+      @auto_close_enabled = Setting.auto_close_enabled?
       @connections = Connection.listed.order(:name)
       @automations = Automation.includes(:connection, :rules).order(:name).group_by(&:connection_id)
       @open_gaps = AutomationGap.open.group(:automation_id).count
+    end
+
+    def auto_close
+      if Setting.auto_close_paused_by_server?
+        return redirect_to whatsapp_automations_path, alert: 'O fechamento automático está suspenso no servidor.', status: :see_other
+      end
+
+      value = params[:enabled].to_s
+      return head :unprocessable_entity unless %w[true false].include?(value)
+
+      enabled = value == 'true'
+      Setting.set_auto_close!(enabled)
+      redirect_to whatsapp_automations_path, status: :see_other,
+                  notice: "Fechamento automático #{enabled ? 'ativado' : 'desativado'} para todos os números."
     end
 
     def show
