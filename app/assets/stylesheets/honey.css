@@ -2108,6 +2108,9 @@ body.honey button.icon-btn.close-x:hover { background: rgba(255,255,255,.06); co
 .hc-modal p { margin: 0 0 22px; color: var(--text-2); }
 .hc-modal .m-row { display: flex; gap: 10px; justify-content: flex-end; }
 .hc-modal-backdrop { z-index: 110; }
+/* Confirmação aberta de dentro de um modal do Bootstrap (z-index 1055): fica por cima dele. */
+.hc-modal-backdrop.is-over-modal { z-index: 1080; }
+.hc-modal.is-over-modal { z-index: 1081; font-size: 14px; line-height: 1.5; text-align: left; }
 .pg-d-st { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding: 12px 14px; border-radius: var(--r); background: linear-gradient(90deg, color-mix(in srgb, var(--c) 12%, transparent), transparent), var(--surface-2); border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); font-size: 13px; color: var(--text-2); }
 .avatar.has-photo { padding: 0; overflow: hidden; }
 .avatar.has-photo img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }
