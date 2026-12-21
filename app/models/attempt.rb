@@ -19,31 +19,24 @@ class Attempt < ApplicationRecord
   # Associacoes
 
   # Validacoes
+  # A replay repairs a confirmed sale locally. Recreating a remote order
+  # or deleting its receipt would bypass the duplicate-creation guard.
   def self.retrigger_shopify_order(shopify_order_id)
-    attempt = Attempt.by_shopify_order_id(shopify_order_id).first
-    return puts 'Attempt não encontrado.' unless attempt
+    remote_id = Shopify::OrderImporter.remote_id(shopify_order_id, 'Order')
+    keys = Tiny::OrderCreation::STORES.index_by { |kind| "kind:#{kind}|shopify_order_id:#{remote_id}" }
+    receipts = where(status: :success, requisition: Tiny::OrderImport::CREATED, tracking: keys.keys)
+      .limit(2).to_a
+    return unless receipts.one?
 
-    tiny_order_id = attempt.tiny_order_id
-    kind = attempt.tracking.match(/kind:(\w+)/)[1] rescue nil
+    receipt = receipts.first
+    kind = keys[receipt.tracking]
+    return unless kind && receipt.tiny_order_id.to_i.positive?
 
-    return puts 'Kind não encontrado no tracking.' unless kind
-    return puts 'tiny_order_id não encontrado.' unless tiny_order_id
-
-    result = CreateShopifyOrdersFromTinyJob.perform_now(kind, tiny_order_id)
-
-    new_shopify_order_id = result['id'] rescue nil
-    return puts 'Erro ao criar pedido Shopify.' unless new_shopify_order_id
-
-    attempt.destroy
-
-    order = Order.find_by(tiny_order_id:)
-    if order
-      order.update(shopify_order_id: new_shopify_order_id)
-      puts "Pedido atualizado com o novo shopify_order_id: #{new_shopify_order_id}"
-    else
-      puts "Order não encontrada com tiny_order_id: #{tiny_order_id}"
-    end
+    Tiny::OrderImport.call(kind, { 'id' => receipt.tiny_order_id }, [])
+  rescue ArgumentError
+    nil
   end
+
   # Escopos
   add_scope :search do |value|
     where('attempts.tiny_order_id LIKE :valor OR

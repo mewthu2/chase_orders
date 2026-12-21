@@ -10,7 +10,8 @@ on:
       - 'app/jobs/*tiny*.rb'
       - 'app/jobs/sync_abandoned_checkouts_job.rb'
       - 'app/models/tiny/orders.rb'
-      - 'app/services/tiny/order_import.rb'
+      - 'app/services/tiny/**'
+      - 'app/models/attempt.rb'
       - 'app/services/cashback/**'
       - 'app/services/customer_coupon_eligibility_service.rb'
       - 'app/services/whatsapp/**'
@@ -148,4 +149,8 @@ jobs:
             abort "Worker failed to consume the encrypted event" unless event.processed_at && event.payload.nil? &&
               Customer.exists?(shopify_customer_id: "888001", first_name: "Synthetic")
           ' || { tail -n 50 tmp/sidekiq-ci.log; exit 1; }
-          bundle exec rails runner test/support/shopify_worker_burst.rb || { tail -n 50 tmp/sidekiq-ci.log; exit 1; }
+          bundle exec rails runner test/support/shopify_worker_burst.rb || {
+            grep -F '[ShopifyWebhook]' tmp/sidekiq-ci.log | tail -n 10 || true
+            tail -n 8 tmp/sidekiq-ci.log
+            exit 1
+          }

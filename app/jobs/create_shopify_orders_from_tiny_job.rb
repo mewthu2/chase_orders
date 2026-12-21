@@ -2,6 +2,8 @@ class CreateShopifyOrdersFromTinyJob < ActiveJob::Base
   require 'resolv'
 
   def perform(kind, tiny_order_id)
+    return if Tiny::OrderCreation.blocked?(kind, tiny_order_id)
+
     puts "Iniciando importação de pedido #{tiny_order_id} do Tiny (#{kind}) para Shopify..."
 
     begin
@@ -88,25 +90,28 @@ class CreateShopifyOrdersFromTinyJob < ActiveJob::Base
       line_item
     end
 
-    draft_order = create_draft_order(
-      session:,
-      line_items:,
-      cliente:,
-      customer_phone:,
-      endereco:,
-      pedido:,
-      source_name: kind
-    )
-    return unless draft_order
+    Tiny::OrderCreation.new(kind, tiny_order_id).run do |creation|
+      draft_order = create_draft_order(
+        session:,
+        line_items:,
+        cliente:,
+        customer_phone:,
+        endereco:,
+        pedido:,
+        source_name: kind
+      )
+      next unless draft_order
 
-    complete_draft_order_rest(
-      session:,
-      draft_order_id: draft_order['id'][/\d+/],
-      location_id:,
-      tiny_order_id:,
-      kind:,
-      pedido:
-    )
+      complete_draft_order_rest(
+        creation:,
+        session:,
+        draft_order_id: draft_order['id'][/\d+/],
+        location_id:,
+        tiny_order_id:,
+        kind:,
+        pedido:
+      )
+    end
   end
 
   def create_draft_order(session:, line_items:, cliente:, customer_phone:, endereco:, pedido:, source_name: nil)
@@ -193,187 +198,139 @@ class CreateShopifyOrdersFromTinyJob < ActiveJob::Base
     end
   end
 
-  def complete_draft_order_rest(session:, draft_order_id:, location_id:, tiny_order_id:, kind:, pedido:)
+  def complete_draft_order_rest(creation:, session:, draft_order_id:, location_id:, tiny_order_id:, kind:, pedido:)
     client = ShopifyAPI::Clients::Rest::Admin.new(session:)
 
-    begin
-      attempt = Attempt.create(
-        kinds: :transfer_tiny_to_shopify_order,
-        tiny_order_id:,
-        tracking: "kind:#{kind}|draft_order_id:#{draft_order_id}"
-      )
+    response = client.get(path: "draft_orders/#{draft_order_id}.json")
+    draft_order = response.body['draft_order']
 
-      response = client.get(path: "draft_orders/#{draft_order_id}.json")
-      draft_order = response.body['draft_order']
+    return unless draft_order
 
-      unless draft_order
-        attempt.update(
-          status: Attempt.statuses[:failed],
-          error: 'Draft order not found',
-          tracking: "kind:#{kind}|failed:draft_order_not_found"
-        )
-        return puts('Rascunho de pedido não encontrado')
-      end
+    total_price = draft_order['total_price'].to_f
 
-      total_price = draft_order['total_price'].to_f
-
-      transactions = total_price.zero? ? [] : [
-        {
-          kind: 'sale',
-          status: 'success',
-          amount: draft_order['total_price']
-        }
-      ]
-      # Prepara dados do pedido
-      order_data = {
-        order: {
-          email: draft_order['email'],
-          send_receipt: false,
-          send_fulfillment_receipt: false,
-          line_items: draft_order['line_items'],
-          customer: if draft_order['customer'].present? && draft_order['customer'].dup['id'] != @stock_client_id
-                      customer_data = draft_order['customer'].dup
-                      customer_data['first_name'] ||= @first_name
-                      customer_data['last_name'] ||= @last_name
-                      customer_data['id'] ||= @stock_client_id
-                      customer_data['email_marketing_consent'] ||= {
-                        state: 'subscribed',
-                        opt_in_level: 'single_opt_in',
-                        consent_updated_at: Time.now.iso8601
-                      }
-                      customer_data['sms_marketing_consent'] ||= {
-                        state: 'subscribed',
-                        opt_in_level: 'single_opt_in',
-                        consent_updated_at: Time.now.iso8601,
-                        consent_collected_from: 'OTHER'
-                      }
-                      customer_data
-                    else
-                      { id: @stock_client_id }
-                    end,
-          shipping_address: draft_order['shipping_address'],
-          billing_address: draft_order['billing_address'],
-          note: draft_order['note'],
-          tags: draft_order['tags'].present? ? draft_order['tags'] : 'Sem vendedor',
-          source_name: kind,
-          created_at: Time.strptime("#{pedido['data_pedido']} #{Time.now.strftime('%H:%M:%S %z')}", '%d/%m/%Y %H:%M:%S %z').iso8601,
-          financial_status: 'paid',
-          transactions:,
-          total_discounts: draft_order['applied_discount'] ? draft_order['applied_discount']['amount'] : '0.0',
-          subtotal_price: if draft_order['applied_discount']
-                            draft_order['subtotal_price'].to_f - draft_order['applied_discount']['amount'].to_f
-                          else
-                            draft_order['subtotal_price']
-                          end
-        }
+    transactions = total_price.zero? ? [] : [
+      {
+        kind: 'sale',
+        status: 'success',
+        amount: draft_order['total_price']
       }
-
-      # Cria o pedido
-      order_response = client.post(path: 'orders.json', body: order_data)
-      order = order_response.body['order']
-      puts "Order created successfully: #{order['id']}"
-
-      # Persist the Shopify identity before any optional fulfillment calls.
-      attempt.update!(
-        status: Attempt.statuses[:success],
-        requisition: 'Pedido Shopify criado com sucesso',
-        params: {
-          shopify_order_id: order['id'],
-          draft_order_id:,
-          location_id:
-        }.to_json,
-        tracking: "kind:#{kind}|shopify_order_id:#{order['id']}"
-      )
-
-      # A failure in local synchronization must not retry the external order creation.
-      # The scheduled Tiny import uses the same receipt to repair this link.
-      begin
-        Tiny::OrderImport.call(kind, pedido.merge('id' => tiny_order_id), pedido['itens'])
-      rescue StandardError => error
-        Rails.logger.error "[Tiny] Pending local order sync kind:#{kind} tiny_id:#{tiny_order_id} error:#{error.class.name}"
-      end
-
-      if location_id
-        begin
-          fulfillment_orders_response = client.get(path: "orders/#{order['id']}/fulfillment_orders.json")
-          fulfillment_orders = fulfillment_orders_response.body['fulfillment_orders']
-
-          fulfillment_orders.each do |fo|
-            if fo['assigned_location_id'] != location_id && fo['supported_actions'].include?('move')
-              begin
-                client.post(
-                  path: "fulfillment_orders/#{fo['id']}/move.json",
-                  body: {
-                    fulfillment_order: {
-                      new_location_id: location_id
+    ]
+    # Prepara dados do pedido
+    order_data = {
+      order: {
+        email: draft_order['email'],
+        send_receipt: false,
+        send_fulfillment_receipt: false,
+        line_items: draft_order['line_items'],
+        customer: if draft_order['customer'].present? && draft_order['customer'].dup['id'] != @stock_client_id
+                    customer_data = draft_order['customer'].dup
+                    customer_data['first_name'] ||= @first_name
+                    customer_data['last_name'] ||= @last_name
+                    customer_data['id'] ||= @stock_client_id
+                    customer_data['email_marketing_consent'] ||= {
+                      state: 'subscribed',
+                      opt_in_level: 'single_opt_in',
+                      consent_updated_at: Time.now.iso8601
                     }
-                  }
-                )
-                puts "Fulfillment order #{fo['id']} movido para location_id #{location_id}"
-              rescue ShopifyAPI::Errors::HttpResponseError => e
-                puts "Erro ao mover fulfillment_order #{fo['id']}: #{e.message}"
-              end
-            end
+                    customer_data['sms_marketing_consent'] ||= {
+                      state: 'subscribed',
+                      opt_in_level: 'single_opt_in',
+                      consent_updated_at: Time.now.iso8601,
+                      consent_collected_from: 'OTHER'
+                    }
+                    customer_data
+                  else
+                    { id: @stock_client_id }
+                  end,
+        shipping_address: draft_order['shipping_address'],
+        billing_address: draft_order['billing_address'],
+        note: draft_order['note'],
+        tags: draft_order['tags'].present? ? draft_order['tags'] : 'Sem vendedor',
+        source_name: kind,
+        created_at: Time.strptime("#{pedido['data_pedido']} #{Time.now.strftime('%H:%M:%S %z')}", '%d/%m/%Y %H:%M:%S %z').iso8601,
+        financial_status: 'paid',
+        transactions:,
+        total_discounts: draft_order['applied_discount'] ? draft_order['applied_discount']['amount'] : '0.0',
+        subtotal_price: if draft_order['applied_discount']
+                          draft_order['subtotal_price'].to_f - draft_order['applied_discount']['amount'].to_f
+                        else
+                          draft_order['subtotal_price']
+                        end
+      }
+    }
 
+    order = creation.submit!(draft_order_id:, location_id:) do
+      client.post(path: 'orders.json', body: order_data, tries: 1).body.fetch('order')
+    end
+
+    # A failure in local synchronization must not retry the external order creation.
+    # The scheduled Tiny import uses the same receipt to repair this link.
+    begin
+      Tiny::OrderImport.call(kind, pedido.merge('id' => tiny_order_id), pedido['itens'])
+    rescue StandardError => error
+      Rails.logger.error "[Tiny] Pending local order sync kind:#{kind} tiny_id:#{tiny_order_id} error:#{error.class.name}"
+    end
+
+    if location_id
+      begin
+        fulfillment_orders_response = client.get(path: "orders/#{order['id']}/fulfillment_orders.json")
+        fulfillment_orders = fulfillment_orders_response.body['fulfillment_orders']
+
+        fulfillment_orders.each do |fo|
+          if fo['assigned_location_id'] != location_id && fo['supported_actions'].include?('move')
             begin
               client.post(
-                path: 'fulfillments.json',
+                path: "fulfillment_orders/#{fo['id']}/move.json",
                 body: {
-                  fulfillment: {
-                    message: 'Pedido entregue em mãos.',
-                    notify_customer: false,
-                    tracking_info: {
-                      number: nil,
-                      url: nil
-                    },
-                    line_items_by_fulfillment_order: [
-                      {
-                        fulfillment_order_id: fo['id']
-                      }
-                    ],
-                    location_id:
+                  fulfillment_order: {
+                    new_location_id: location_id
                   }
                 }
               )
-              puts "Fulfillment criado para fulfillment_order_id #{fo['id']} com location_id #{location_id}"
+              puts "Fulfillment order #{fo['id']} movido para location_id #{location_id}"
             rescue ShopifyAPI::Errors::HttpResponseError => e
-              puts "Erro ao criar fulfillment para fulfillment_order_id #{fo['id']}: #{e.message}"
+              puts "Erro ao mover fulfillment_order #{fo['id']}: #{e.message}"
             end
           end
-        rescue ShopifyAPI::Errors::HttpResponseError => e
-          puts "Erro ao buscar fulfillment_orders: #{e.message}"
-        end
-      end
 
-      {
-        'id' => order['id'],
-        'draft_order_id' => draft_order_id,
-        'location_id' => location_id
-      }
-    rescue ShopifyAPI::Errors::HttpResponseError => e
-      # Atualiza attempt com falha
-      if attempt
-        attempt.update(
-          status: Attempt.statuses[:failed],
-          error: e.message,
-          exception: e.class.to_s,
-          classification: 'shopify_error',
-          message: e.response.body.to_s
-        )
-      else
-        Attempt.create(
-          tiny_order_id:,
-          status: Attempt.statuses[:failed],
-          error: e.message,
-          exception: e.class.to_s,
-          tracking: "kind:#{kind}|failed:#{e.class}",
-          classification: 'shopify_error',
-          message: e.response.body.to_s
-        )
+          begin
+            client.post(
+              path: 'fulfillments.json',
+              body: {
+                fulfillment: {
+                  message: 'Pedido entregue em mãos.',
+                  notify_customer: false,
+                  tracking_info: {
+                    number: nil,
+                    url: nil
+                  },
+                  line_items_by_fulfillment_order: [
+                    {
+                      fulfillment_order_id: fo['id']
+                    }
+                  ],
+                  location_id:
+                }
+              }
+            )
+            puts "Fulfillment criado para fulfillment_order_id #{fo['id']} com location_id #{location_id}"
+          rescue ShopifyAPI::Errors::HttpResponseError => e
+            puts "Erro ao criar fulfillment para fulfillment_order_id #{fo['id']}: #{e.message}"
+          end
+        end
+      rescue ShopifyAPI::Errors::HttpResponseError => e
+        puts "Erro ao buscar fulfillment_orders: #{e.message}"
       end
-      puts "Error: #{e.message}"
-      nil
     end
+
+    {
+      'id' => order['id'],
+      'draft_order_id' => draft_order_id,
+      'location_id' => location_id
+    }
+  rescue ShopifyAPI::Errors::HttpResponseError => e
+    Rails.logger.error "[Tiny] Shopify order request failed status=#{e.response.code} tiny_id=#{tiny_order_id}"
+    nil
   end
 
   def phone_unique?(phone, session)

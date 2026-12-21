@@ -30,7 +30,10 @@ end
 batch = ShopifyWebhookEvent.where(id: events)
 deadline = start + 120
 while batch.where(processed_at: nil).exists?
-  abort 'Burst failed or timed out' if batch.where.not(error_code: nil).exists? || Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+  if batch.where.not(error_code: nil).exists? || Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+    warn "Burst event diagnostics #{batch.group(:topic, :attempts, :error_code).count.inspect}"
+    abort 'Burst failed or timed out'
+  end
   sleep 0.2
 end
 elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - start

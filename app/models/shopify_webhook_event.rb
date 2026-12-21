@@ -18,7 +18,7 @@ class ShopifyWebhookEvent < ApplicationRecord
   # The unique delivery ID is the receipt. Redis is only a notification
   # mechanism, so a lost enqueue can be repaired without a new HTTP delivery.
   def self.capture!(delivery_id:, topic:, payload:)
-    event = create_or_find_by!(delivery_id: delivery_id) do |record|
+    event = find_or_create_by!(delivery_id: delivery_id) do |record|
       record.topic = topic
       record.payload = Shopify::WebhookPayload.reduce(topic, payload).to_json
       record.next_attempt_at = Time.current

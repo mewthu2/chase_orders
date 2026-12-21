@@ -172,6 +172,16 @@ class ShopifyReconciliationTest < ActiveJob::TestCase
     assert_empty ShopifyWebhookEvent.all
   end
 
+  test 'one oversized field is kept for repair without starving later customers' do
+    page = Page.new({ 'customers' => [@customer.merge('first_name' => 'Z' * 300), @customer.merge('id' => 914)] })
+    Shopify::WebhookRest.stub(:get, page) do
+      assert_equal :complete, Reconcile.call('customers')
+    end
+    assert_equal 912, JSON.parse(ShopifyWebhookEvent.sole.payload).fetch('id')
+    assert_equal 'VIP', Customer.find_by!(shopify_customer_id: '914').tags
+    assert_equal @end, cursor('customers').completed_at
+  end
+
   private
 
   def cursor(resource = 'orders')

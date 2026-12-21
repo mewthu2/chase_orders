@@ -50,6 +50,8 @@ module Tiny
       end
       tiny_orders.pluck(:shopify_order_id).compact_blank.each do |id|
         ids << Shopify::OrderImporter.remote_id(id, 'Order')
+      rescue ArgumentError
+        raise LinkConflict
       end
       raise LinkConflict if ids.uniq.many?
       ids.first
@@ -66,7 +68,7 @@ module Tiny
       archive_provisional!(local, remote) if local && remote && local != remote
       order.kinds = @kind
       order.tiny_order_id = @tiny_id
-      order.shopify_order_id ||= remote_id
+      order.shopify_order_id = remote_id if remote_id && order.shopify_order_id.blank?
       order.tags = @header['nome_vendedor'] if @header['nome_vendedor'].present?
       order.tiny_creation_date = @header['data_pedido'] if @header['data_pedido'].present?
       order.save! if order.new_record? || order.changed?
@@ -88,6 +90,7 @@ module Tiny
         local.staff_id.present? || local.staff_name.present? || local.iglu_payments.present? ||
         local.note_attributes.present? || local.discount_codes.present? ||
         FiscalNote.where(order_id: local.id).lock.first ||
+        (@items.empty? && local.order_items.exists?) ||
         local.order_items.where.not(shopify_line_item_id: nil).exists?
 
       remote.tags ||= local.tags

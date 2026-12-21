@@ -59,11 +59,7 @@ module Tiny::Orders
   def should_process_order?(pedido, kind)
     return false unless pedido['situacao'] == 'Entregue'
 
-    !Attempt.where(
-      tiny_order_id: pedido['id'],
-      status: :success,
-      requisition: 'Pedido Shopify criado com sucesso'
-    ).where('tracking LIKE ?', "%kind:#{kind}%").exists?
+    !Tiny::OrderCreation.blocked?(kind, pedido['id'])
   end
 
   def handle_enqueue_error(pedido, kind, error)
@@ -71,7 +67,7 @@ module Tiny::Orders
 
     Attempt.create(
       tiny_order_id: pedido['id'],
-      status: Attempt.statuses[:failed],
+      status: :fail,
       error: error.message,
       tracking: "#{kind}|enqueue_error",
       classification: 'enqueue_error'

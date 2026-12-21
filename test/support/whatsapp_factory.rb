@@ -14,7 +14,7 @@ module WhatsappFactory
     @jid = '5511988887777@s.whatsapp.net'
     @conversation = nil
     @a.with_lock { @message = Whatsapp::Ingest.new(@a).message!(wa_message('message-1')); @conversation = @message.conversation }
-    ActiveJob::Base.queue_adapter = :test
+    ActiveJob::Base.queue_adapter = :test unless ActiveJob::Base.queue_adapter.is_a?(ActiveJob::QueueAdapters::TestAdapter)
   end
 
   def wa_message(id, jid: @jid, from_me: false, text: 'Olá', status: nil, at: Time.current)

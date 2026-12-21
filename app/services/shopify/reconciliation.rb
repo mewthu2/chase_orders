@@ -116,7 +116,8 @@ module Shopify
       else
         Orders.import_webhook_customer!(row)
       end
-    rescue CustomerImporter::AmbiguousIdentity, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotSaved
+    rescue CustomerImporter::AmbiguousIdentity, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotSaved,
+           ActiveRecord::ValueTooLong, ActiveRecord::RangeError, ActiveRecord::NotNullViolation
       topic = @resource == 'orders' ? 'orders/updated' : 'customers/update'
       fingerprint = Digest::SHA256.hexdigest(JSON.generate(WebhookPayload.reduce(topic, row)))
       receipt = ShopifyWebhookEvent.capture!(delivery_id: "reconcile-#{@resource}-#{fingerprint}", topic: topic, payload: row)

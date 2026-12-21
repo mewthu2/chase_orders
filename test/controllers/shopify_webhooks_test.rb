@@ -69,7 +69,7 @@ class ShopifyWebhooksTest < ActionDispatch::IntegrationTest
 
   test 'repeated authenticated deliveries acknowledge the durable event without duplicating it' do
     delivery_id = "integration-delivery-#{SecureRandom.hex(8)}"
-    with_test_adapter do
+    assert_enqueued_jobs 1, only: ShopifyWebhookJob do
       assert_difference -> { ShopifyWebhookEvent.where(delivery_id: delivery_id).count }, 1 do
         2.times do
           deliver('{"id":123,"line_items":[]}', headers: { 'X-Shopify-Webhook-Id' => delivery_id })
@@ -281,14 +281,6 @@ class ShopifyWebhooksTest < ActionDispatch::IntegrationTest
     webhook_headers(bytes).to_h do |key, value|
       [key == 'CONTENT_TYPE' ? key : "HTTP_#{key.upcase.tr('-', '_')}", value]
     end
-  end
-
-  def with_test_adapter
-    old_adapter = ShopifyWebhookJob.queue_adapter
-    ShopifyWebhookJob.queue_adapter = :test
-    yield
-  ensure
-    ShopifyWebhookJob.queue_adapter = old_adapter
   end
 
   class BoundedTestStream
