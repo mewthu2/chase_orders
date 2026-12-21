@@ -83,9 +83,10 @@ class CreateNoteTinyJob < ActiveJob::Base
     tiny_cost = fetch_cost_from_tiny(product)
 
     if tiny_cost > 0
-      product.update!(cost: tiny_cost)
-
-      Rails.logger.info "[CreateNoteTinyJob] Cost atualizado SKU=#{product.sku} cost=#{tiny_cost}"
+      # A consulta pontual pode atender à emissão sem substituir o custo de uma compra.
+      if Tiny::Products.cost_import_enabled?
+        product.with_lock { product.update!(cost: tiny_cost) unless product.cost.to_f.positive? }
+      end
 
       return tiny_cost
     end

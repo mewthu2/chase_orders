@@ -12,7 +12,7 @@ module StockEntries
     # A mesma trava é usada para a edição manual e a revisão. O download do XML ocorre antes dela.
     def link_exact!(user:)
       @entry.with_lock do
-        next 0 if @entry.simulation
+        next 0 if @entry.confirmation || @entry.simulation
         next unless @xml.blob_id && @entry.xml.blob&.id == @xml.blob_id && codes_by_position.any?
 
         items = @entry.items.where.missing(:catalog_link).to_a

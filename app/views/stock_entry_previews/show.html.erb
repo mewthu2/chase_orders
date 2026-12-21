@@ -5,8 +5,10 @@
 <% end %>
 
 <div class="pg-blocks se-preview">
-  <div class="callout pg-banner"><i class="fas fa-flask"></i>
-    <div><strong>Somente simulação.</strong> Salvar vínculos não muda o catálogo, a nota, os estoques ou a colocação no Log02 e Log03. Nenhum dado é enviado ao Tiny ou à Shopify.</div>
+  <div class="callout pg-banner"><i class="fas fa-info-circle"></i>
+    <div><strong>Confira antes de confirmar.</strong> Os vínculos ficam salvos. O custo e o NCM só mudam ao confirmar a compra. A confirmação não movimenta estoque nem emite notas.
+      <% if @entry.simulation %><br>Esta nota foi revisada na simulação anterior. A compra ainda precisa ser confirmada.<% end %>
+    </div>
   </div>
   <div class="se-facts">
     <div><span>Linhas da nota</span><b><%= @entry.items.size %></b></div>
@@ -62,7 +64,7 @@
 
   <section class="sp-check" id="previa">
     <header><h4>Prévia de custo e NCM</h4></header>
-    <p>O custo usa o preço comercial da última compra revisada na simulação, pela data de emissão. Linhas da mesma variante nesta nota são ponderadas pela quantidade. O valor não inclui rateios adicionais.</p>
+    <p>Vale a compra confirmada de emissão mais recente. O custo desta NF é a média dos preços comerciais da variante ponderada pelas quantidades, sem rateios adicionais. Apenas NCMs vazios podem ser preenchidos.</p>
     <% if @preview.rows.any? %>
       <div class="table-responsive">
         <table class="table sp-table">
@@ -79,10 +81,9 @@
                 <td>
                   <% if row[:issue] %><%= row[:issue] %>
                   <% elsif other %><%= other[:tie] ? 'Revisar empate com' : 'Prevalece a mais recente' %> · NF-e <%= other[:number] %> (<%= other[:date].strftime('%d/%m/%Y') %>)
-                    <% if other[:price] %><span class="cell-sub">Custo simulado <%= preview_price(other[:price]) %></span><% end %>
-                  <% elsif @entry.simulation %>Esta compra
-                  <% elsif @review_issue %>Aguardando revisão
-                  <% else %>Esta compra, se revisada<% end %>
+                    <span class="cell-sub">Custo atual preservado</span>
+                  <% elsif row[:cost_value] %>Esta compra, ao confirmar
+                  <% else %>Custo já igual ao da NF<% end %>
                 </td>
                 <td><%= product.ncm.presence || '—' %></td>
                 <td><%= row[:ncm] %></td>
@@ -92,15 +93,20 @@
         </table>
       </div>
     <% end %>
-    <% if @entry.simulation %>
-      <p><%= hc_status('Revisada na simulação', 'green') %> <%= @entry.simulation.user&.name %> · <%= @entry.simulation.created_at.strftime('%d/%m/%Y %H:%M') %>. Alterar um vínculo reabre a revisão.</p>
-    <% elsif @review_issue %>
+    <% if @review_issue %>
       <p class="sp-hint"><%= @review_issue %></p>
     <% else %>
-      <%= form_with url: stock_entry_catalog_preview_path(@entry), local: true, class: 'se-preview-actions' do %>
-        <%= hidden_field_tag :revision, @revision %>
-        <label><%= check_box_tag :purchase, '1', false, required: true %> Conferi todos os itens e esta é uma compra válida de fornecedor.</label>
-        <%= submit_tag 'Incluir apenas na simulação', class: 'btn btn-primary' %>
+      <% costs = @preview.rows.count { |r| r[:cost_value] }; ncms = @preview.rows.count { |r| r[:ncm_value] } %>
+      <div class="callout pg-banner"><i class="fas fa-clipboard-check"></i>
+        <div><strong>Alterações no cadastro ao confirmar</strong><br>
+          <%= costs %> <%= costs == 1 ? 'custo' : 'custos' %> a atualizar · <%= ncms %> <%= ncms == 1 ? 'NCM' : 'NCMs' %> a preencher · <%= @preview.ignored %> <%= @preview.ignored == 1 ? 'linha' : 'linhas' %> fora do catálogo.
+          <br>Após a confirmação, os vínculos e o histórico desta compra ficam bloqueados.
+        </div>
+      </div>
+      <%= form_with url: confirm_stock_entry_catalog_preview_path(@entry), local: true, class: 'se-preview-actions' do %>
+        <%= hidden_field_tag :revision, @preview.revision %>
+        <label><%= check_box_tag :confirm_purchase, '1', false, required: true %> Conferi os vínculos e valores da NF-e <%= @entry.number %>. Confirmo que é uma compra de fornecedor e autorizo atualizar os produtos.</label>
+        <%= submit_tag 'Confirmar entrada e atualizar produtos', class: 'btn btn-primary', data: { disable_with: 'Confirmando…' } %>
       <% end %>
     <% end %>
   </section>
