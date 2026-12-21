@@ -2,9 +2,11 @@ require 'test_helper'
 require 'webmock/minitest'
 
 class InternalTransferReceiptProcessorTest < ActiveSupport::TestCase
-  GRAPHQL_URL = 'https://chasebrasil.myshopify.com/admin/api/2025-01/graphql.json'.freeze
+  self.fixture_table_names = []
+  GRAPHQL_URL = 'https://chasebrasil.myshopify.com/admin/api/2026-07/graphql.json'.freeze
 
   def setup
+    Profile.find_or_create_by!(id: Profile::USER) { |profile| profile.name = 'Operador de teste' }
     ENV['CHASE_ORDERS_TOKEN'] = 'fake-shopify-token'
     @requester = User.create!(name: 'Solicitante', email: 'solicitante_rec@example.com', password: 'password123')
     @user = User.create!(name: 'Gerente Destino', email: 'gerente_destino@example.com', password: 'password123')
@@ -74,7 +76,7 @@ class InternalTransferReceiptProcessorTest < ActiveSupport::TestCase
     shipment = sent_shipment([[@a, 2], [@b, 1]])
     stub_adjust(user_errors: lambda { |input|
       bad = input['changes'].any? { |c| c['inventoryItemId'].end_with?('9002') }
-      bad ? [{ field: [], message: 'Location de destino inválida' }] : []
+      bad ? [{ field: %w[input changes 0], message: 'Location de destino inválida' }] : []
     })
 
     InternalTransferReceiptProcessor.call(shipment, user: @user)
@@ -91,7 +93,7 @@ class InternalTransferReceiptProcessorTest < ActiveSupport::TestCase
     fail_b = true
     stub_adjust(user_errors: lambda { |input|
       bad = fail_b && input['changes'].any? { |c| c['inventoryItemId'].end_with?('9002') }
-      bad ? [{ field: [], message: 'x' }] : []
+      bad ? [{ field: %w[input changes 0], message: 'x' }] : []
     })
 
     InternalTransferReceiptProcessor.call(shipment, user: @user)
@@ -109,12 +111,15 @@ class InternalTransferReceiptProcessorTest < ActiveSupport::TestCase
 
   test 'a network failure leaves the lines reserved and reports the error' do
     shipment = sent_shipment([[@a, 1]])
-    stub_request(:post, GRAPHQL_URL).to_timeout
+    write = stub_request(:post, GRAPHQL_URL).to_timeout
 
     InternalTransferReceiptProcessor.call(shipment, user: @user)
 
     assert shipment.items.first.reload.reserved?
     assert shipment.items.first.error_message.present?
+    assert_not shipment.reload.receivable?
+    assert_not shipment.cancellable?
+    assert_requested write, times: 1
   end
 
   test 'a timeline event is recorded for the receipt' do

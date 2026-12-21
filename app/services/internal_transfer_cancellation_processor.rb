@@ -18,39 +18,57 @@ class InternalTransferCancellationProcessor
   end
 
   def call
-    @shipment.with_lock do
+    reserved_items = @shipment.with_lock do
       raise Error, 'Esta remessa não pode ser cancelada agora.' unless @shipment.cancellable?
 
-      return_reserved_stock if @shipment.returns_stock_on_cancel?
-      cancel_remaining_items
-      @shipment.update!(status: :cancelado, cancelled_at: Time.current, cancelled_by: @user)
+      items = @shipment.items.includes(:product).where(status: :reserved).order(:id).to_a
+      if items.empty?
+        finish_cancellation!
+      else
+        raise Error, "Location #{@shipment.origin_location.name} sem ID do Shopify" if @shipment.origin_location.shopify_location_id.blank?
+        @shipment.items.where(id: items.map(&:id)).update_all(error_message: Shopify::InventoryBatch::HOLD, updated_at: Time.current)
+      end
+      items
     end
+    return_reserved_stock(reserved_items) if reserved_items.any?
     log_event
     @shipment
   end
 
   private
 
-  def return_reserved_stock
-    reserved_items = @shipment.items.includes(:product).where(status: :reserved).to_a
-    return if reserved_items.empty?
+  def finish_cancellation!
+    cancel_remaining_items
+    @shipment.update!(status: :cancelado, cancelled_at: Time.current, cancelled_by: @user)
+  end
 
-    shopify_location_id = @shipment.origin_location.shopify_location_id.presence
-    raise Error, "Location #{@shipment.origin_location.name} sem ID do Shopify" unless shopify_location_id
-
+  def return_reserved_stock(reserved_items)
+    shopify_location_id = @shipment.origin_location.shopify_location_id
     result = @inventory.adjust_available(
       location_id: shopify_location_id,
       changes: reserved_items.map { |item| { inventory_item_id: item.product.shopify_inventory_item_id, delta: item.quantity } },
       reason: SHOPIFY_REASON,
       reference_uri: "honey://internal-transfer/#{@shipment.internal_transfer_id}/shipment/#{@shipment.id}?motivo=cancelamento"
     )
-    raise Error, "O Shopify não aceitou a devolução do estoque: #{result[:error]}" unless result[:success]
+    held = @shipment.items.where(id: reserved_items.map(&:id), status: :reserved, error_message: Shopify::InventoryBatch::HOLD)
+    unless result[:success]
+      raise Error, Shopify::InventoryBatch::HOLD if result[:uncertain]
 
-    reserved_items.each { |item| restore_item(item, result[:adjustment_id]) }
+      held.update_all(error_message: nil, updated_at: Time.current)
+      raise Error, "O Shopify não aceitou a devolução do estoque: #{result[:error]}"
+    end
+
+    @shipment.with_lock do
+      items = held.lock.order(:id).to_a
+      raise Error, Shopify::InventoryBatch::HOLD unless items.size == reserved_items.size
+
+      items.each { |item| restore_item(item, result[:adjustment_id]) }
+      finish_cancellation!
+    end
   end
 
   def restore_item(item, adjustment_id)
-    item.update!(status: :cancelled, cancelled_at: Time.current, reserve_adjustment_id: adjustment_id)
+    item.update!(status: :cancelled, error_message: nil, cancelled_at: Time.current, reserve_adjustment_id: adjustment_id)
     column = "stock_#{@shipment.origin_location.slug}"
     product = item.product.reload
     product.update(column => product[column].to_i + item.quantity) if product.respond_to?(column)

@@ -12,10 +12,17 @@ on:
       - 'app/models/tiny/orders.rb'
       - 'app/services/tiny/**'
       - 'app/models/attempt.rb'
-      - 'app/services/stock_withdrawal_processor.rb'
-      - 'app/services/internal_transfer_reservation_processor.rb'
+      - 'app/services/stock_withdrawal*.rb'
+      - 'app/services/internal_transfer*.rb'
+      - 'app/models/stock_withdrawal*.rb'
+      - 'app/models/internal_transfer*.rb'
+      - 'test/controllers/stock_withdrawals_controller_test.rb'
+      - 'test/controllers/internal_transfer_shipments_controller_test.rb'
       - 'test/services/stock_withdrawal_processor_test.rb'
       - 'test/services/internal_transfer_reservation_processor_test.rb'
+      - 'test/services/internal_transfer_receipt_processor_test.rb'
+      - 'test/services/internal_transfer_cancellation_processor_test.rb'
+      - 'test/services/stock_withdrawal_reverter_test.rb'
       - 'app/services/cashback/**'
       - 'app/services/customer_coupon_eligibility_service.rb'
       - 'app/services/whatsapp/**'
@@ -111,10 +118,11 @@ jobs:
           mkdir -p tmp
           git show "$BASE_SHA:db/schema.rb" > tmp/shopify-base-schema.rb
           SCHEMA=tmp/shopify-base-schema.rb bundle exec rails db:schema:load
-          bundle exec rails db:migrate
           if ! grep -q 'create_table "shopify_webhook_events"' tmp/shopify-base-schema.rb; then
+            bundle exec rails runner test/support/shopify_migration_volume.rb prepare
             echo "NEW_WEBHOOK_MIGRATION=true" >> "$GITHUB_ENV"
           fi
+          bundle exec rails db:migrate
       - name: Verify webhook migration can roll back and reapply
         if: env.NEW_WEBHOOK_MIGRATION == 'true'
         run: |
@@ -122,6 +130,7 @@ jobs:
           bundle exec rails db:migrate:down VERSION=20261221040000
           bundle exec rails db:migrate:up VERSION=20261221040000
           bundle exec rails db:migrate:up VERSION=20261221050000
+          bundle exec rails runner test/support/shopify_migration_volume.rb verify
       - name: Run webhook and order import regressions
         run: |
           bundle exec rails test \
@@ -131,7 +140,8 @@ jobs:
             test/controllers/whatsapp/{webhooks,shopify_context}_test.rb \
             test/services/whatsapp/{customer_by_cpf,shopify_context,agent_customer_context,agent_tools}_test.rb \
             test/services/cashback*_test.rb test/controllers/cashback_unifications_controller_test.rb \
-            test/services/{stock_withdrawal_processor,internal_transfer_reservation_processor}_test.rb \
+            test/services/{stock_withdrawal_processor,internal_transfer_reservation_processor,internal_transfer_receipt_processor,internal_transfer_cancellation_processor,stock_withdrawal_reverter}_test.rb \
+            test/controllers/{stock_withdrawals,internal_transfer_shipments}_controller_test.rb \
             test/jobs/update_shopify_stock_from_correios_batch_job_test.rb test/models/tiny_orders_all_pages_test.rb \
             test/services/nfe/shopify_order_test.rb test/controllers/fiscal_notes_shopify_test.rb
       - name: Verify the actual worker consumes the dedicated queue

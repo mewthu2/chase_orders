@@ -2,9 +2,11 @@ require 'test_helper'
 require 'webmock/minitest'
 
 class StockWithdrawalReverterTest < ActiveSupport::TestCase
-  GRAPHQL_URL = 'https://chasebrasil.myshopify.com/admin/api/2025-01/graphql.json'.freeze
+  self.fixture_table_names = []
+  GRAPHQL_URL = 'https://chasebrasil.myshopify.com/admin/api/2026-07/graphql.json'.freeze
 
   def setup
+    Profile.find_or_create_by!(id: Profile::USER) { |profile| profile.name = 'Operador de teste' }
     ENV['CHASE_ORDERS_TOKEN'] = 'fake-shopify-token'
     @user = User.create!(name: 'Reversor', email: 'reversor@example.com', password: 'password123')
     @lagoa = Location.create!(slug: 'lagoa_seca', name: 'Lagoa Seca', shopify_location_id: '111')
@@ -43,7 +45,7 @@ class StockWithdrawalReverterTest < ActiveSupport::TestCase
     call = @graphql_calls.first
     assert_equal 'available', call['name']
     assert_equal 'correction', call['reason']
-    assert_equal [{ 'inventoryItemId' => 'gid://shopify/InventoryItem/9001', 'locationId' => 'gid://shopify/Location/111', 'delta' => 2 }], call['changes']
+    assert_equal [{ 'inventoryItemId' => 'gid://shopify/InventoryItem/9001', 'locationId' => 'gid://shopify/Location/111', 'delta' => 2, 'changeFromQuantity' => nil }], call['changes']
     assert_equal "honey://stock-withdrawal/#{withdrawal.id}?motivo=reversao&linha=#{item.id}", call['referenceDocumentUri']
   end
 
@@ -139,10 +141,13 @@ class StockWithdrawalReverterTest < ActiveSupport::TestCase
 
   test 'a network failure is reported as an error and changes nothing' do
     withdrawal = withdrawal_with([[@a, @lagoa, 2]])
-    stub_request(:post, GRAPHQL_URL).to_timeout
+    request = stub_request(:post, GRAPHQL_URL).to_timeout
+    2.times do
+      assert_raises(StockWithdrawalReverter::Error) { StockWithdrawalReverter.call(withdrawal.items.first, user: @user) }
+    end
 
-    assert_raises(StockWithdrawalReverter::Error) { StockWithdrawalReverter.call(withdrawal.items.first, user: @user) }
-
+    assert_requested request, times: 1
+    assert Shopify::InventoryBatch.held?(withdrawal)
     assert withdrawal.items.first.reload.done?
   end
 

@@ -5,10 +5,15 @@ require_relative '../support/nfe_company_factory'
 
 class InternalTransferShipmentsControllerTest < ActionDispatch::IntegrationTest
   include NfeCompanyFactory
-  GRAPHQL_URL = 'https://chasebrasil.myshopify.com/admin/api/2025-01/graphql.json'.freeze
+  GRAPHQL_URL = 'https://chasebrasil.myshopify.com/admin/api/2026-07/graphql.json'.freeze
   LEVELS_URL = %r{\Ahttps://chasebrasil\.myshopify\.com/admin/api/2025-01/inventory_levels\.json}
 
+  self.fixture_table_names = []
+
   def setup
+    [Profile::ADMIN, Profile::MANAGER, Profile::USER].each do |id|
+      Profile.find_or_create_by!(id: id) { |profile| profile.name = "Perfil #{id}" }
+    end
     ENV['CHASE_ORDERS_TOKEN'] = 'fake-shopify-token'
     @admin = User.create!(name: 'Admin', email: 'admin_shp@example.com', password: 'password123')
     @admin.profiles << Profile.find(Profile::ADMIN)

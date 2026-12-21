@@ -26,26 +26,27 @@ class InternalTransferShipment < ApplicationRecord
   # Reservar: vale para abrir a remessa e também para tentar de novo os itens que falharam.
   # Só depois que a transferência foi aprovada.
   def reservable?
+    return false if Shopify::InventoryBatch.held?(self)
     return false unless internal_transfer.approval_aprovada?
 
     aberto? || (items.any?(&:failed?) && !recebido? && !cancelado?)
   end
 
   def sendable?
-    reservado?
+    reservado? && !Shopify::InventoryBatch.held?(self)
   end
 
   def receivable?
-    enviado?
+    enviado? && !Shopify::InventoryBatch.held?(self)
   end
 
   def cancellable?
-    aberto? || reservado? || enviado?
+    (aberto? || reservado? || enviado?) && !Shopify::InventoryBatch.held?(self)
   end
 
   # Já houve débito no Shopify (origem): cancelar precisa devolver o estoque.
   def returns_stock_on_cancel?
-    reservado? || enviado?
+    reservado? || enviado? || items.where(status: :reserved).exists?
   end
 
   private

@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'digest'
+
 class ShopifyInventoryService
   def self.update_inventory(product, location, quantity)
     new.update_inventory(product, location, quantity)
@@ -85,8 +87,8 @@ class ShopifyInventoryService
   end
 
   ADJUST_QUANTITIES_MUTATION = <<~GRAPHQL
-    mutation inventoryAdjustQuantities($input: InventoryAdjustQuantitiesInput!) {
-      inventoryAdjustQuantities(input: $input) {
+    mutation inventoryAdjustQuantities($input: InventoryAdjustQuantitiesInput!, $key: String!) {
+      inventoryAdjustQuantities(input: $input) @idempotent(key: $key) {
         userErrors {
           field
           message
@@ -108,22 +110,39 @@ class ShopifyInventoryService
         reason: reason,
         name: 'available',
         referenceDocumentUri: reference_uri,
-        changes: changes.map do |change|
-          { inventoryItemId: inventory_item_gid(change[:inventory_item_id]), locationId: "gid://shopify/Location/#{location_id}", delta: change[:delta] }
+        changes: changes.sort_by { |change| change[:inventory_item_id].to_s }.map do |change|
+          # Debits require the observed level. Positive deltas are additive
+          # returns or receipts with no pre-read and use explicit null.
+          before = change[:available_before]
+          raise ArgumentError if change[:delta].negative? && !before.is_a?(Integer)
+          { inventoryItemId: inventory_item_gid(change[:inventory_item_id]), locationId: "gid://shopify/Location/#{location_id}",
+            delta: change[:delta], changeFromQuantity: before }
         end
       }
     }
 
-    response = graphql_client.query(query: ADJUST_QUANTITIES_MUTATION, variables: variables)
-    return { success: false, error: "Erro GraphQL: #{Array(response.body['errors']).map { |e| e.is_a?(Hash) ? e['message'] : e }.join(', ')}" } if response.body['errors'].present?
+    # Derive the key from the document URI, location and exact ordered payload.
+    # A changed document, split batch or new observed quantity is a new operation.
+    variables[:key] = Digest::SHA256.hexdigest(JSON.generate(variables.fetch(:input)))
+    body = correction_client.query(query: ADJUST_QUANTITIES_MUTATION, variables: variables).body
+    payload = body.dig('data', 'inventoryAdjustQuantities')
+    return uncertain_adjustment if body['errors'].present? || !payload.is_a?(Hash)
 
-    payload = response.body.dig('data', 'inventoryAdjustQuantities') || {}
-    user_errors = payload['userErrors']
-    return { success: false, error: user_errors.map { |e| e['message'] }.join(', ') } if user_errors.present?
+    errors = payload['userErrors']
+    group = payload['inventoryAdjustmentGroup']
+    if errors.is_a?(Array) && errors.any? && group.nil?
+      rejected_lines = errors.all? { |error| Array(error['field']).first(2) == %w[input changes] }
+      return { success: false, split: rejected_lines, error: errors.map { |error| error['message'] }.join(', ') }
+    end
+    return uncertain_adjustment unless errors == [] && group.is_a?(Hash) && group['id'].is_a?(String) && group['id'].present?
 
-    { success: true, adjustment_id: payload.dig('inventoryAdjustmentGroup', 'id') }
-  rescue StandardError => e
-    { success: false, error: "Erro ao ajustar no Shopify: #{e.message}" }
+    { success: true, adjustment_id: group['id'] }
+  rescue StandardError
+    uncertain_adjustment
+  end
+
+  def uncertain_adjustment
+    { success: false, uncertain: true, error: 'Ajuste não confirmado pela Shopify. Confira o histórico antes de repetir.' }
   end
 
   def list_locations

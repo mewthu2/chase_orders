@@ -2,6 +2,8 @@
 # cada item reservado (ajuste de inventário lançado no histórico do inventário). Síncrono e
 # sem fila. Só processa itens ainda reservados (não credita um item já recebido de novo).
 class InternalTransferReceiptProcessor
+  include Shopify::InventoryBatch
+
   class Error < StandardError; end
 
   SHOPIFY_REASON = 'correction'.freeze
@@ -18,8 +20,7 @@ class InternalTransferReceiptProcessor
   end
 
   def call
-    start!
-    todo = @shipment.items.includes(:product).where(status: :reserved).to_a
+    todo = start!
     process(todo) if todo.any?
     finish!
   end
@@ -29,6 +30,7 @@ class InternalTransferReceiptProcessor
   def start!
     @shipment.with_lock do
       raise Error, 'Esta remessa não pode ser recebida agora.' unless @shipment.receivable?
+      Shopify::InventoryBatch.claim(@shipment, receipt: true)
     end
   end
 
@@ -36,15 +38,7 @@ class InternalTransferReceiptProcessor
     shopify_location_id = @shipment.internal_transfer.destination_location.shopify_location_id.presence
     return fail_all(items, "Location #{@shipment.internal_transfer.destination_location.name} sem ID do Shopify") unless shopify_location_id
 
-    result = adjust(shopify_location_id, items)
-    if result[:success]
-      items.each { |item| mark_received(item, result[:adjustment_id]) }
-    else
-      items.each do |item|
-        single = adjust(shopify_location_id, [item])
-        single[:success] ? mark_received(item, single[:adjustment_id]) : fail_line(item, single[:error])
-      end
-    end
+    adjust_batch(shopify_location_id, items) { |item, id| mark_received(item, id) }
   rescue StandardError => e
     Rails.logger.error "InternalTransferReceiptProcessor (remessa #{@shipment.id}): #{e.class} #{e.message}"
     fail_all(items.reject(&:received?), "Erro ao ajustar no Shopify: #{e.message}")

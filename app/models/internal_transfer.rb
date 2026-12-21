@@ -118,7 +118,8 @@ class InternalTransfer < ApplicationRecord
 
   # Só dá para editar ou excluir enquanto nenhuma remessa saiu do estado inicial (e não foi reprovada).
   def editable?
-    !approval_reprovada? && shipments.all?(&:aberto?)
+    !approval_reprovada? && shipments.all? { |shipment| shipment.aberto? &&
+      !Shopify::InventoryBatch.held?(shipment) && !shipment.items.where(status: :reserved).exists? }
   end
 
   def deletable?

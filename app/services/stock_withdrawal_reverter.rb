@@ -22,10 +22,21 @@ class StockWithdrawalReverter
     @withdrawal.with_lock do
       @item.reload # cópia velha (clique duplo) enxerga o estado atual
       validate!
-      result = adjust_in_shopify
-      raise Error, "O Shopify não aceitou a devolução: #{result[:error]}" unless result[:success]
+      raise Error, Shopify::InventoryBatch::HOLD if Shopify::InventoryBatch.held?(@withdrawal)
+      @item.update!(error_message: Shopify::InventoryBatch::HOLD)
+    end
 
-      @item.update!(status: :reverted, reverted_at: Time.current, reverted_by: @user, reversal_adjustment_id: result[:adjustment_id])
+    result = adjust_in_shopify
+    unless result[:success]
+      @item.update!(error_message: nil) unless result[:uncertain]
+      raise Error, Shopify::InventoryBatch::HOLD if result[:uncertain]
+      raise Error, "O Shopify não aceitou a devolução: #{result[:error]}"
+    end
+
+    @withdrawal.with_lock do
+      @item.reload
+      raise Error, Shopify::InventoryBatch::HOLD unless @item.done? && @item.error_message == Shopify::InventoryBatch::HOLD
+      @item.update!(status: :reverted, error_message: nil, reverted_at: Time.current, reverted_by: @user, reversal_adjustment_id: result[:adjustment_id])
       restore_local_stock
       @withdrawal.refresh_status!
     end

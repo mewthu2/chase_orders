@@ -2,11 +2,12 @@
 # na loja de origem (ajuste de inventário lançado no histórico do inventário) e marca os itens
 # como reservados. Síncrono e sem fila: o resultado está na tela assim que a requisição termina.
 #
-# - Uma chamada ao Shopify para a remessa inteira; se o grupo for recusado, cada linha é
-#   tentada sozinha, para que as boas passem e só as ruins falhem.
+# - Só desmembra lotes recusados por erros explícitos nas linhas. Respostas incertas exigem conferência.
 # - Linha acima do disponível não é reservada (falha com mensagem).
 # - Idempotente: só processa itens pendentes ou com falha; item já reservado nunca é debitado de novo.
 class InternalTransferReservationProcessor
+  include Shopify::InventoryBatch
+
   class Error < StandardError; end
 
   SHOPIFY_REASON = 'correction'.freeze
@@ -23,8 +24,7 @@ class InternalTransferReservationProcessor
   end
 
   def call
-    start!
-    todo = @shipment.items.includes(:product).where(status: [:pending, :failed]).to_a
+    todo = start!
     process(todo) if todo.any?
     finish!
   end
@@ -34,6 +34,7 @@ class InternalTransferReservationProcessor
   def start!
     @shipment.with_lock do
       raise Error, 'Esta remessa não pode ser reservada agora.' unless @shipment.reservable?
+      Shopify::InventoryBatch.claim(@shipment)
     end
   end
 
@@ -43,14 +44,14 @@ class InternalTransferReservationProcessor
 
     available = @inventory.available_quantities(shopify_location_id, items.map { |item| item.product.shopify_inventory_item_id })
     ready = items.select { |item| check_line(item, available) }
-    reserve(shopify_location_id, ready) if ready.any?
+    adjust_batch(shopify_location_id, ready) { |item, id| mark_reserved(item, id) } if ready.any?
   rescue StandardError => e
     Rails.logger.error "InternalTransferReservationProcessor (remessa #{@shipment.id}): #{e.class} #{e.message}"
     fail_all(items.reject(&:reserved?), "Erro ao consultar o Shopify: #{e.message}")
   end
 
   def check_line(item, available)
-    key = item.product.shopify_inventory_item_id.to_s
+    key = item.product.shopify_inventory_item_id.to_s.delete_prefix('gid://shopify/InventoryItem/')
     return fail_line(item, 'Produto não encontrado nesta location do Shopify') && false unless available.key?(key)
 
     quantity = available[key]
@@ -61,22 +62,10 @@ class InternalTransferReservationProcessor
     true
   end
 
-  def reserve(shopify_location_id, items)
-    result = adjust(shopify_location_id, items)
-    if result[:success]
-      items.each { |item| mark_reserved(item, result[:adjustment_id]) }
-    else
-      items.each do |item|
-        single = adjust(shopify_location_id, [item])
-        single[:success] ? mark_reserved(item, single[:adjustment_id]) : fail_line(item, single[:error])
-      end
-    end
-  end
-
   def adjust(shopify_location_id, items)
     @inventory.adjust_available(
       location_id: shopify_location_id,
-      changes: items.map { |item| { inventory_item_id: item.product.shopify_inventory_item_id, delta: -item.quantity } },
+      changes: items.map { |item| { inventory_item_id: item.product.shopify_inventory_item_id, delta: -item.quantity, available_before: item.available_before } },
       reason: SHOPIFY_REASON,
       reference_uri: "honey://internal-transfer/#{@shipment.internal_transfer_id}/shipment/#{@shipment.id}?motivo=reserva"
     )

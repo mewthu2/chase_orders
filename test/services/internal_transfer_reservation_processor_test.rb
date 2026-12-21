@@ -3,7 +3,7 @@ require 'webmock/minitest'
 
 class InternalTransferReservationProcessorTest < ActiveSupport::TestCase
   self.fixture_table_names = []
-  GRAPHQL_URL = 'https://chasebrasil.myshopify.com/admin/api/2025-01/graphql.json'.freeze
+  GRAPHQL_URL = 'https://chasebrasil.myshopify.com/admin/api/2026-07/graphql.json'.freeze
   LEVELS_URL = %r{\Ahttps://chasebrasil\.myshopify\.com/admin/api/2025-01/inventory_levels\.json}
 
   def setup
@@ -45,6 +45,27 @@ class InternalTransferReservationProcessorTest < ActiveSupport::TestCase
       data = { inventoryAdjustQuantities: { userErrors: errors, inventoryAdjustmentGroup: errors.empty? ? { id: "gid://shopify/InventoryAdjustmentGroup/#{@graphql_calls.size}" } : nil } }
       { body: { data: data }.to_json, headers: { 'Content-Type' => 'application/json' } }
     end
+  end
+
+  test 'the committed claim blocks a competing reservation and cancellation before the API reply' do
+    shipment = shipment_with([[@a, 2], [@b, 1]])
+    stub_levels('9001' => 10, '9002' => 3)
+    callback = false
+    write = stub_request(:post, GRAPHQL_URL).to_return do
+      competing = InternalTransferShipment.find(shipment.id)
+      assert_not competing.cancellable?
+      assert_not competing.internal_transfer.editable?
+      assert_raises(InternalTransferReservationProcessor::Error) do
+        InternalTransferReservationProcessor.call(competing, user: @user)
+      end
+      callback = true
+      { body: { errors: [{ message: 'Unconfirmed' }] }.to_json, headers: { 'Content-Type' => 'application/json' } }
+    end
+    assert_equal 2, InternalTransferReservationProcessor.call(shipment, user: @user).failed
+    assert callback
+    assert_not shipment.reload.reservable?
+    assert_not shipment.cancellable?
+    assert_requested write, times: 1
   end
 
   test 'reserves debiting the origin in Shopify with a negative delta and marks the shipment reserved' do
@@ -107,7 +128,7 @@ class InternalTransferReservationProcessorTest < ActiveSupport::TestCase
     stub_levels('9001' => 10, '9002' => 3)
     stub_adjust(user_errors: lambda { |input|
       bad = input['changes'].any? { |c| c['inventoryItemId'].end_with?('9002') }
-      bad ? [{ field: [], message: 'Item não rastreado' }] : []
+      bad ? [{ field: %w[input changes 0], message: 'Item não rastreado' }] : []
     })
 
     InternalTransferReservationProcessor.call(shipment, user: @user)

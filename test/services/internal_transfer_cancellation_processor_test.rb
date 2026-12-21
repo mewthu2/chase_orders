@@ -2,9 +2,11 @@ require 'test_helper'
 require 'webmock/minitest'
 
 class InternalTransferCancellationProcessorTest < ActiveSupport::TestCase
-  GRAPHQL_URL = 'https://chasebrasil.myshopify.com/admin/api/2025-01/graphql.json'.freeze
+  self.fixture_table_names = []
+  GRAPHQL_URL = 'https://chasebrasil.myshopify.com/admin/api/2026-07/graphql.json'.freeze
 
   def setup
+    Profile.find_or_create_by!(id: Profile::USER) { |profile| profile.name = 'Operador de teste' }
     ENV['CHASE_ORDERS_TOKEN'] = 'fake-shopify-token'
     @requester = User.create!(name: 'Solicitante', email: 'solicitante_cnl@example.com', password: 'password123')
     @user = User.create!(name: 'Gerente', email: 'gerente_cnl@example.com', password: 'password123')
@@ -49,13 +51,27 @@ class InternalTransferCancellationProcessorTest < ActiveSupport::TestCase
 
     InternalTransferCancellationProcessor.call(shipment, user: @user)
 
-    assert_equal [{ 'inventoryItemId' => 'gid://shopify/InventoryItem/9001', 'locationId' => 'gid://shopify/Location/222', 'delta' => 2 }],
+    assert_equal [{ 'inventoryItemId' => 'gid://shopify/InventoryItem/9001', 'locationId' => 'gid://shopify/Location/222', 'delta' => 2, 'changeFromQuantity' => nil }],
                  @graphql_calls.first['changes']
     assert shipment.items.first.reload.cancelled?
     assert_equal '10', @a.reload.stock_bh_shopping
     assert shipment.reload.cancelado?
     assert_not_nil shipment.cancelled_at
     assert_equal @user, shipment.cancelled_by
+  end
+
+  test 'a timeout during cancellation keeps the shipment on hold until the credit is confirmed' do
+    shipment = build_shipment([[@a, 2]], status: :reservado)
+    shipment.items.first.update!(status: :reserved, available_before: 10)
+    request = stub_request(:post, GRAPHQL_URL).to_timeout
+    2.times do
+      assert_raises(InternalTransferCancellationProcessor::Error) { InternalTransferCancellationProcessor.call(shipment, user: @user) }
+    end
+    assert_requested request, times: 1
+    assert shipment.reload.reservado?
+    assert_not shipment.sendable?
+    assert_not shipment.cancellable?
+    assert_equal '8', @a.reload.stock_bh_shopping.to_s
   end
 
   test 'a shipment already received cannot be cancelled and Shopify is not called' do

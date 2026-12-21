@@ -38,7 +38,7 @@ class StockWithdrawal < ApplicationRecord
   # Rascunho e retirada com falhas podem ser editados. Na com falhas, só as linhas ainda não
   # retiradas mudam; as já retiradas (e data/motivo, já usados no Shopify) ficam travadas.
   def editable?
-    draft? || partially_failed?
+    draft? || (partially_failed? && !Shopify::InventoryBatch.held?(self))
   end
 
   def header_locked?
@@ -82,7 +82,7 @@ class StockWithdrawal < ApplicationRecord
 
   # Concluir (ou tentar de novo as falhas) só vale para rascunho e para o que terminou com falhas.
   def processable?
-    draft? || partially_failed? || stale_processing?
+    (draft? || partially_failed? || stale_processing?) && !Shopify::InventoryBatch.held?(self)
   end
 
   # Uma execução que caiu no meio ficaria "processando" para sempre; passados 10 min ela não bloqueia mais.
