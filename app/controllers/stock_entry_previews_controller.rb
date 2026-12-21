@@ -1,14 +1,20 @@
 class StockEntryPreviewsController < ApplicationController
-  guard_screen :stock_entries, actions: { show: :edit, match_exact: :edit, link: :edit, unlink: :edit, create: :edit }
+  guard_screen :stock_entries, actions: { show: :edit, match_exact: :edit, link: :edit, unlink: :edit, create: :edit, confirm: :edit }
   before_action -> { head :not_acceptable unless request.format.html? }
   before_action :set_entry
   helper StockEntriesHelper
 
   def show
-    load_items
+    @confirmation = @entry.confirmation
+    if @confirmation
+      @changes = @confirmation.product_changes.includes(:newer_entry).order(:sku)
+      return render :confirmation
+    end
+
+    ActiveRecord::Associations::Preloader.new(records: [@entry], associations: { items: { catalog_link: :product } }).call
     xml = StockEntries::InvoiceXml.new(@entry)
     @preview = StockEntries::CatalogPreview.new(@entry, xml:)
-    @review_issue = @preview.review_issue unless @entry.simulation
+    @review_issue = @preview.review_issue
     matcher = StockEntries::ProductMatcher.new(@entry, xml:)
     @codes = matcher.codes_by_position
     @suggestions = matcher.suggestions
@@ -53,20 +59,26 @@ class StockEntryPreviewsController < ApplicationController
     end
   end
 
+  # Uma aba antiga do piloto nunca deve confirmar uma compra.
   def create
-    @entry.with_lock do
-      load_items
-      issue = StockEntries::CatalogPreview.new(@entry).review_issue
-      issue ||= 'Confirme que é uma compra de fornecedor.' unless params[:purchase] == '1'
-      issue ||= 'Os vínculos mudaram. Confira a prévia novamente.' unless params[:revision] == @revision
-      if issue
-        flash[:alert] = issue
-      else
-        @entry.create_simulation!(user: current_user) unless @entry.simulation
-        flash[:notice] = 'Compra incluída apenas na simulação. Todos os cadastros foram preservados.'
-      end
+    redirect_to stock_entry_catalog_preview_path(@entry, anchor: 'previa'),
+                alert: 'A simulação mudou. Revise os dados antes de confirmar. Nenhum produto foi alterado.'
+  end
+
+  def confirm
+    unless params[:confirm_purchase] == '1'
+      raise StockEntries::ConfirmPurchase::Error, 'Confirme que conferiu a compra e a atualização dos produtos.'
     end
-    redirect_to stock_entry_catalog_preview_path(@entry, anchor: 'previa')
+
+    StockEntries::ConfirmPurchase.new(@entry, user: true_user, revision: params[:revision]).call
+    redirect_to stock_entry_catalog_preview_path(@entry), status: :see_other,
+                notice: "Entrada nº #{@entry.number} confirmada. Confira o histórico por produto."
+  rescue StockEntries::ConfirmPurchase::Error => e
+    redirect_to stock_entry_catalog_preview_path(@entry, anchor: 'previa'), alert: e.message, status: :see_other
+  rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotSaved, ActiveRecord::Deadlocked, ActiveRecord::LockWaitTimeout => e
+    Rails.logger.error("Falha ao confirmar a entrada #{@entry.id} (#{e.class})")
+    redirect_to stock_entry_catalog_preview_path(@entry, anchor: 'previa'), status: :see_other,
+                alert: 'Não foi possível confirmar a compra. Nenhum produto foi alterado. Confira os cadastros e tente novamente.'
   end
 
   private
@@ -75,14 +87,12 @@ class StockEntryPreviewsController < ApplicationController
     @entry = StockEntry.find(params[:stock_entry_id])
   end
 
-  def load_items
-    ActiveRecord::Associations::Preloader.new(records: [@entry], associations: { items: { catalog_link: :product } }).call
-    keys = @entry.items.flat_map { |i| [i.cache_key_with_version, i.catalog_link&.cache_key_with_version, i.catalog_link&.product&.cache_key_with_version] }
-    @revision = Digest::SHA256.hexdigest(keys.join(','))
-  end
-
   def change_link
     @entry.with_lock do
+      if @entry.confirmation
+        flash[:alert] = 'Compra já confirmada. Os vínculos estão bloqueados.'
+        next
+      end
       item = @entry.items.find(params[:item_id])
       if params[:version].to_s != item.catalog_link&.cache_key_with_version.to_s
         flash[:alert] = 'Este item mudou em outra aba. Confira o vínculo atualizado.'

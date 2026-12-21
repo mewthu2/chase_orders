@@ -15,7 +15,7 @@ class TinyCostImportTest < ActiveSupport::TestCase
     @original.each { |key, value| ENV[key] = value }
   end
 
-  test 'cost sync stays enabled by default and can be resumed' do
+  test 'cost sync is off by default and requires explicit activation' do
     @product.update!(tiny_2_id: '123')
     calls = []
     Tiny::Products.stub(:update_cost_for_products, ->(products, token, kind) { calls << [products.pluck(:id), token, kind] }) do
@@ -26,7 +26,21 @@ class TinyCostImportTest < ActiveSupport::TestCase
       ENV['TINY_02_COST_IMPORT_ENABLED'] = 'true'
       Tiny::Products.assert_cost
     end
-    assert_equal [[[@product.id], 'teste-local', 'tiny_2']] * 2, calls
+    assert_equal [[[@product.id], 'teste-local', 'tiny_2']], calls
+  end
+
+  test 'a one-off lookup for an invoice cannot write back to the catalog when imports are off' do
+    ENV['TINY_02_COST_IMPORT_ENABLED'] = 'false'
+    @product.update!(cost: nil, tiny_2_id: '123')
+    job = CreateNoteTinyJob.new
+    job.stub(:fetch_cost_from_tiny, 30.5) do
+      assert_equal 30.5, job.send(:resolve_cost, @product)
+      assert_nil @product.reload.cost
+    end
+    @product.update!(cost: '43.00')
+    job.stub(:fetch_cost_from_tiny, ->(*) { flunk 'custo local deve prevalecer' }) do
+      assert_equal 43, job.send(:resolve_cost, @product)
+    end
   end
 
   test 'pausing both import paths preserves Tiny IDs and the cost recorded in Honey' do

@@ -237,6 +237,7 @@ Rails.application.routes.draw do
       member { get :xml }
       resource :catalog_preview, path: 'vinculos', controller: 'stock_entry_previews', only: %i[show create] do
         post 'automaticos', action: :match_exact, as: :match_exact
+        post 'confirmar', action: :confirm, as: :confirm
         patch 'itens/:item_id', action: :link, as: :item
         delete 'itens/:item_id', action: :unlink
       end
