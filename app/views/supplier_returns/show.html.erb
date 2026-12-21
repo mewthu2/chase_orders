@@ -1,0 +1,99 @@
+<% content_for :title, "Devolução ao Fornecedor · Entrada #{@entry.number}" %>
+<%= hc_page_header "Devolução ao Fornecedor · NF-e #{@entry.number}", "#{@entry.supplier_name} · #{Nfe::Cnpj.format(@entry.supplier_cnpj)} · #{@entry.supplier_state}", icon: 'fas fa-rotate-left' do %>
+  <%= link_to 'Outras entradas', supplier_returns_path, class: 'btn btn-secondary' %>
+  <%= link_to 'Ver entrada', stock_entry_path(@entry), class: 'btn btn-secondary' if screen_can?(:stock_entries) %>
+  <%= link_to "Histórico (#{@balance.history.size})", '#historico', class: 'btn btn-export' if @balance.history.any? %>
+<% end %>
+
+<div class="pg-blocks se-preview supplier-return">
+  <div class="se-facts">
+    <div><span>Empresa emissora</span><b>0002 · <%= @entry.company.environment_label %></b></div>
+    <div><span>Entrada · série <%= @entry.series %></span><b><%= @entry.issued_at&.strftime('%d/%m/%Y') %> · <%= stock_money(@entry.total_value) %></b></div>
+    <div><span>Linhas com saldo</span><b><%= @items.values.count { |item| @balance.available(item).positive? } %> de <%= @items.size %></b></div>
+    <div class="se-key"><span>Chave que será referenciada na devolução</span><b class="mono"><%= @entry.access_key.scan(/\d{4}/).join(' ') %></b></div>
+  </div>
+  <% if @blocked %>
+    <div class="callout pg-banner"><i class="fas fa-circle-info"></i><div>
+      <%= @blocked %>
+      <%= link_to 'Cadastrar natureza', new_operation_nature_path(supplier_return: 1) if @balance.natures.empty? && screen_can?(:companies, :create) %>
+    </div></div>
+  <% end %>
+
+  <%= render 'history' if @balance.history.any? %>
+
+  <% can_create = !@blocked && screen_can?(:supplier_returns, :create) %>
+  <%= form_with url: draft_supplier_return_path(@entry), local: true, class: 'pg-blocks', id: 'return-form', data: { turbo: false } do %>
+    <% if can_create %>
+      <%= hidden_field_tag :revision, @balance.revision %>
+      <section class="se-picker sp-check">
+        <header><h4>Dados da devolução</h4></header>
+        <div class="return-fields">
+          <label>Motivo
+            <%= select_tag :reason, options_for_select(SupplierReturn::REASONS, params[:reason]), prompt: 'Selecione o motivo', required: true, class: 'field-input' %>
+          </label>
+          <label>Detalhe que sairá na NF-e
+            <%= text_field_tag :detail, params[:detail], maxlength: 200, placeholder: 'Ex. Costura aberta na lateral', class: 'field-input' %>
+          </label>
+          <label>Frete da devolução
+            <%= select_tag :freight_mode, options_for_select(SupplierReturn::FREIGHT.invert, params[:freight_mode]), prompt: 'Selecione o frete', required: true, class: 'field-input' %>
+          </label>
+          <label>Natureza de operação
+            <% options = @balance.natures.map { |n| ["#{n.description} · CFOP #{n.cfop_for(company_state: @entry.company.state, recipient_state: @entry.supplier_state)}", n.id] } %>
+            <%= select_tag :nature_id, options_for_select(options, params[:nature_id]), prompt: ('Escolha a natureza' if options.many?), required: true, class: 'field-input' %>
+          </label>
+        </div>
+      </section>
+    <% end %>
+    <section class="sp-check">
+      <header><h4>Produtos da entrada</h4></header>
+      <div class="se-preview-actions">
+        <input type="search" class="field-input" id="return-filter" aria-label="Filtrar itens" placeholder="Buscar código, descrição ou EAN">
+        <% if can_create %>
+          <button type="button" class="btn btn-export" id="return-all">Devolver todo o saldo</button>
+          <button type="button" class="btn btn-secondary" id="return-clear">Limpar quantidades</button>
+        <% end %>
+      </div>
+      <p>O saldo considera as devoluções do HONEY neste ambiente, inclusive rascunhos e notas sem resposta. Confira devoluções anteriores no Tiny.</p>
+      <div class="table-responsive">
+        <table class="table sp-table">
+          <thead><tr><th>Item · Código do fornecedor</th><th>Unitário</th><th>Entrada</th><th>Saldo</th><% if can_create %><th>Devolver</th><% end %></tr></thead>
+          <tbody>
+            <% @items.each do |id, item| %>
+              <% available = @balance.available(item) %>
+              <% product = item.catalog_link&.product %>
+              <tr data-return-item="<%= [item.sku, item.description, item.ean, product&.sku].join(' ') %>">
+                <td>
+                  <b><%= item.position %> · <code><%= item.sku %></code></b>
+                  <span class="cell-sub"><%= item.description %></span>
+                  <% if product %><span class="cell-sub">HONEY · <%= product.sku %> · <%= preview_variant(product) %></span><% end %>
+                </td>
+                <td><%= preview_price(item.unit_price) %></td>
+                <td><%= preview_quantity(item.quantity) %> <%= item.unit %></td>
+                <td><strong><%= preview_quantity(available) %></strong></td>
+                <% if can_create %>
+                  <td>
+                    <% if available.positive? %>
+                      <%= number_field_tag "quantities[#{id}]", @quantities[id], min: 0, max: available.to_s('F'), placeholder: '0',
+                            step: item.piece? ? '1' : '0.0001',
+                            aria: { label: "Devolver linha #{item.position}, #{item.sku}" }, class: 'field-input return-qty', data: { price: item.unit_price.to_s('F') } %>
+                    <% else %>
+                      Sem saldo
+                    <% end %>
+                  </td>
+                <% end %>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+      <p id="return-empty" hidden>Nenhum produto encontrado nesta entrada.</p>
+      <% if can_create %>
+        <div class="return-summary">
+          <div><strong id="return-total" aria-live="polite"></strong><p>Valor dos produtos antes dos rateios. Gerar reserva o número e as quantidades, sem transmitir nem alterar o estoque.</p></div>
+          <%= submit_tag 'Gerar rascunho', class: 'btn btn-primary', id: 'return-submit' %>
+        </div>
+      <% end %>
+    </section>
+  <% end %>
+  <%= render 'selection' %>
+</div>

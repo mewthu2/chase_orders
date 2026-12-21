@@ -9,6 +9,14 @@ class OperationNaturesController < ApplicationController
   end
 
   def new
+    if params[:supplier_return] == '1'
+      company = Company.active.find_by!(cnpj: SupplierReturn::ISSUER_CNPJ)
+      @nature = OperationNature.new(company:, kind: :other, purpose: 4, final_consumer: false, cfop: nil,
+                                    description: 'Devolução de compra', icms_situation: nil)
+      flash.now[:notice] = 'Confira com o fiscal o CFOP, o regime e os tributos da devolução antes de salvar.'
+      return
+    end
+
     company = Company.active.order(:legal_name).first
     @nature = OperationNature.new(company: company, kind: :sale, cfop: '?102', final_consumer: true,
                                   icms_situation: company&.tax_regime == 3 ? '00' : '102',

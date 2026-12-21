@@ -27,6 +27,7 @@ class FiscalNote < ApplicationRecord
   belongs_to :internal_transfer_shipment, optional: true
   # Nota de remessa da Colocação de estoque (Log02 ou Log03 de uma nota de entrada).
   belongs_to :stock_placement, optional: true
+  has_one :supplier_return
   belongs_to :nature, class_name: 'OperationNature', foreign_key: :operation_nature_id, optional: true
   has_one_attached :xml
   # Evento de cancelamento homologado na SEFAZ (procEventoNFe), gravado pelo Nfe::Canceller.
@@ -64,6 +65,8 @@ class FiscalNote < ApplicationRecord
   private :sync_notes_only_order
 
   def call_ai_doctor
+    return if supplier_return
+
     AiFiscalNoteDoctorJob.perform_later(id) if AiAgentSetting.on?(:nota_fiscal) && Ai::OpenAi.configured?
   rescue StandardError => e
     Rails.logger.warn("[FiscalNote] IA não agendada para a nota #{id}: #{e.message}")
@@ -116,6 +119,8 @@ class FiscalNote < ApplicationRecord
 
   # Erro de comunicação pode ter chegado à SEFAZ: vale consultar pela chave antes de reenviar.
   def consultable?
+    return false if rejeitada? && supplier_return
+
     access_key.present? && (erro? || assinada? || rejeitada?)
   end
 

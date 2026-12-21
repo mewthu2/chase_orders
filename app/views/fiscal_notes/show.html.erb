@@ -23,7 +23,7 @@
       <% if note.consultable? %>
         <%= button_to consult_fiscal_note_path(note), method: :post, class: "btn-back", form: { class: 'd-inline' } do %><i class="fas fa-sync-alt me-1"></i>Consultar na SEFAZ<% end %>
       <% end %>
-      <% if note.transmittable? && !locked_action %>
+      <% if note.transmittable? && !locked_action && !(note.erro? && note.supplier_return) %>
         <%= button_to transmit_fiscal_note_path(note), method: :post, class: "btn-sefaz", form: { class: 'd-inline', data: { turbo_submits_with: 'Enviando…' } } do %><i class="fas fa-paper-plane me-2"></i>Transmitir à SEFAZ<% end %>
       <% end %>
       <% if note.emittable? && !locked_action && screen_can?(:fiscal_notes, :execute) %>
@@ -57,6 +57,16 @@
     </div>
   </div>
 
+  <% if (origin = note.supplier_return) %>
+    <div class="callout pg-banner">
+      <i class="fas fa-rotate-left"></i>
+      <div>
+        <b>Devolução ao fornecedor · <%= origin.stock_entry.supplier_name %></b>
+        <%= link_to_if screen_can?(:supplier_returns), "Entrada nº #{origin.stock_entry.number} / #{origin.stock_entry.series}", supplier_return_path(origin.stock_entry) %>
+        <span class="cell-sub"><%= origin.reason %> · <%= origin.stock_entry.access_key %></span>
+      </div>
+    </div>
+  <% end %>
   <% if locked_action %>
     <%= render 'fiscal_notes/production_lock', company: note.company, label: locked_action %>
   <% end %>

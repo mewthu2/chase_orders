@@ -2717,6 +2717,16 @@ tr:hover .correios-flag { animation: correiosWave .7s ease-in-out; }
 .se-preview summary { cursor: pointer; padding: 8px 0; }
 .se-preview-actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
 .se-preview-actions .field-input { flex: 1 1 280px; min-width: 0; }
+.supplier-return .return-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr)); gap: 14px; }
+.supplier-return .return-fields label { display: grid; gap: 6px; font-size: 13px; min-width: 0; }
+.supplier-return .return-fields .field-input { width: 100%; min-width: 0; }
+.supplier-return .return-qty { width: 105px; text-align: right; }
+.supplier-return .return-summary { position: sticky; bottom: 8px; z-index: 2; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 14px; }
+.supplier-return .return-summary, .supplier-return .return-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.supplier-return .return-actions form { margin: 0; }
+.supplier-return tr.is-selected td { background: rgba(58, 163, 234, .09); }
+.supplier-return .return-summary p { margin-top: 4px; max-width: 75ch; }
+.supplier-return .se-key b { overflow-wrap: anywhere; }
 .se-candidates { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(265px,100%),1fr)); gap: 8px; margin-bottom: 14px; }
 .se-candidates label { display: flex; align-items: center; gap: 10px; padding: 12px; font-size: 13px; border-radius: 10px; border: 1px solid var(--border); cursor: pointer; overflow-wrap: anywhere; }
 .se-candidates label:has(:checked) { border-color: var(--green); background: color-mix(in srgb, var(--green) 8%, transparent); }

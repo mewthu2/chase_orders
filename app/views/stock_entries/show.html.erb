@@ -11,6 +11,9 @@
       <%= button_to match_exact_stock_entry_catalog_preview_path(@entry), method: :post, class: 'btn btn-export', form_class: 'd-inline' do %><i class="fas fa-link"></i>Vincular produtos e conferir custos<% end %>
     <% end %>
   <% end %>
+  <% if screen_can?(:supplier_returns) && SupplierReturn.eligible?(@entry) %>
+    <%= link_to supplier_return_path(@entry), class: 'btn btn-export' do %><i class="fas fa-rotate-left"></i>Devolver ao fornecedor<% end %>
+  <% end %>
   <% if screen_can?(:stock_placements) %>
     <%= link_to stock_placements_path(abrir: @entry.id), class: 'btn btn-primary' do %><i class="fas fa-boxes-stacked"></i>Colocação de estoque<% end %>
   <% end %>

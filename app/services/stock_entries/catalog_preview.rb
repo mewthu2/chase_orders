@@ -1,7 +1,6 @@
 module StockEntries
   # A prévia e a confirmação usam a mesma decisão por variante. Somente a confirmação grava.
   class CatalogPreview
-    PIECES = %w[UN UND UNID PC PCS PÇ PÇS PECA PECAS PEÇA PEÇAS].freeze
     attr_reader :rows, :pending, :ignored
 
     def initialize(entry, xml: InvoiceXml.new(entry))
@@ -39,7 +38,7 @@ module StockEntries
       return 'Confira as linhas com preço, quantidade ou unidade incompatível.' if rows.any? { |r| r[:issue] }
       return 'Falta a data de emissão da nota.' unless @entry.issued_at
       return 'Falta o XML original com protocolo de autorização.' unless @entry.authorized? && @entry.xml.attached?
-      return 'Confira a NF-e de produção, sua data e o protocolo de autorização da mesma chave.' unless valid_document?
+      return 'Confira a NF-e de produção, sua data e o protocolo de autorização da mesma chave.' unless @xml.authorized_normal?
       return 'Há duas compras do mesmo produto com a mesma data e hora de emissão. Revise as notas antes de confirmar.' if rows.any? { |r| r.dig(:newer, :tie) }
       return 'O SKU vinculado automaticamente mudou. Reveja o vínculo.' if automatic_sku_changed?
     end
@@ -51,25 +50,6 @@ module StockEntries
       @entry.items.any? { |i| i.catalog_link&.automatic? && codes[i.position] != i.catalog_link.product.sku }
     end
 
-    # Entradas sem protocolo continuam disponíveis para conferência manual.
-    def valid_document?
-      doc = @xml.document
-      return false unless doc
-
-      ns = XmlImport::NS
-      inf = doc.at_xpath('/n:nfeProc/n:NFe/n:infNFe', ns)
-      protocol = doc.at_xpath('/n:nfeProc/n:protNFe/n:infProt', ns)
-      date = inf&.at_xpath('n:ide/n:dhEmi', ns)&.text
-      inf && protocol && inf['Id'] == "NFe#{@entry.access_key}" && date.present? &&
-        Time.zone.iso8601(date).to_i == @entry.issued_at.to_i &&
-        inf.at_xpath('n:ide/n:tpAmb', ns)&.text == '1' && inf.at_xpath('n:ide/n:finNFe', ns)&.text == '1' &&
-        protocol.at_xpath('n:chNFe', ns)&.text == @entry.access_key && protocol.at_xpath('n:nProt', ns)&.text.present? &&
-        protocol.at_xpath('n:tpAmb', ns)&.text == '1' &&
-        %w[100 150].include?(protocol.at_xpath('n:cStat', ns)&.text)
-    rescue ArgumentError
-      false
-    end
-
     def price_issue(product, items)
       return 'Preço ou quantidade inválidos' if items.any? { |i| !i.unit_price.positive? || !i.quantity.positive? }
       return 'Revisar unidade ou grade' unless items.all? { |i| unit(i.unit) == unit(product.commercial_unit) && i.unit.present? }
@@ -79,7 +59,7 @@ module StockEntries
 
     def unit(value)
       code = value.to_s.strip.upcase
-      PIECES.include?(code) ? 'UN' : code
+      StockEntryItem::PIECE_UNITS.include?(code) ? 'UN' : code
     end
 
     def ncm_preview(product, items)

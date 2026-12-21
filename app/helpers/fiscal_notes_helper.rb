@@ -10,6 +10,7 @@ module FiscalNotesHelper
   end
 
   def fiscal_note_order_path(note)
+    return supplier_return_path(note.supplier_return.stock_entry_id) if note.supplier_return && screen_can?(:supplier_returns)
     return format(SHOPIFY_ADMIN_ORDER_URL, note.order.shopify_order_id) if note.order&.shopify_order_id.present?
     return nil unless note.b2b_order
 
@@ -17,6 +18,7 @@ module FiscalNotesHelper
   end
 
   def fiscal_note_order_label(note)
+    return "Entrada nº #{note.supplier_return.stock_entry.number}" if note.supplier_return
     return note.shopify_order_name if note.shopify_order_name.present?
     return "Transferência ##{note.internal_transfer_shipment.internal_transfer_id}" if note.internal_transfer_shipment
 
@@ -25,6 +27,8 @@ module FiscalNotesHelper
 
   # Para quem a nota foi: cliente do atacado, cliente do site ou a loja de destino da transferência.
   def fiscal_note_destination(note)
+    return note.supplier_return.stock_entry.supplier_name if note.supplier_return
+
     if note.b2b_order then b2b_order_destination(note.b2b_order)
     elsif note.internal_transfer_shipment
       shipment = note.internal_transfer_shipment

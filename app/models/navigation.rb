@@ -122,6 +122,8 @@ module Navigation
              path: ->(v) { v.b2c_transfers_path }, perm: 'b2b_transfers', active: kind('b2c_transfer')),
         link('log-entradas', 'Notas Fiscais de Entrada', 'fas fa-file-import', 'Suba o XML da nota de compra e veja fornecedor, itens e valores.',
              path: ->(v) { v.stock_entries_path }, perm: 'stock_entries', active: ctrl('stock_entries')),
+        link('log-devolucao-fornecedor', 'Devolução ao Fornecedor', 'fas fa-rotate-left', 'Devolva parte ou todo o saldo de uma NF-e de entrada da 0002.',
+             path: ->(v) { v.supplier_returns_path }, perm: 'supplier_returns', active: ctrl('supplier_returns')),
         link('log-colocacao', 'Colocação de Estoque', 'fas fa-boxes-stacked', 'Divida a nota de entrada entre o Log02 e o Log03 (CSV) e gere as notas de remessa.',
              path: ->(v) { v.stock_placements_path }, perm: 'stock_placements', active: ctrl('stock_placements', 'stock_placement_configs')),
         link('log-notas', 'Notas da Logística', 'fas fa-file-invoice', 'Notas do abastecimento e das transferências, mês a mês, com o ZIP dos XML.',

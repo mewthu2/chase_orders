@@ -1,0 +1,34 @@
+<% content_for :title, 'Devolução ao Fornecedor' %>
+<%= hc_page_header 'Devolução ao Fornecedor', 'Escolha uma NF-e de entrada da 0002 para devolver produtos ou acompanhar uma devolução.', icon: 'fas fa-rotate-left' do %>
+  <%= link_to 'Notas Fiscais de Entrada', stock_entries_path, class: 'btn btn-secondary' if screen_can?(:stock_entries) %>
+<% end %>
+
+<% map = ->(entry) {
+     last = entry.supplier_returns.max_by(&:id)&.fiscal_note
+     { id: entry.id, record: entry, num: entry.number, serie: "Série #{entry.series}", data: entry.issued_at&.to_date,
+       fornecedor: entry.supplier_name, cnpj: Nfe::Cnpj.format(entry.supplier_cnpj), valor: entry.total_value.to_f,
+       saida: last ? "NF-e #{last.number} · #{last.status_label}" : 'Sem devolução', ambiente: last&.environment_label }
+   } %>
+<% table = HoneyQueryTable.new(params, scope: @entries, map:, search: SupplierReturn.method(:search), unit: 'entradas', unit1: 'entrada',
+     page_size: 25, sort_sql: { data: 'stock_entries.issued_at', num: 'stock_entries.number', fornecedor: 'stock_entries.supplier_name' },
+     cols: [
+       { k: :num, label: 'Entrada', t: :num, main: true, plain: true, sub: :serie, sort: true },
+       { k: :serie, label: 'Série', hide: true, nodetail: true },
+       { k: :fornecedor, label: 'Fornecedor', sub: :cnpj, sort: true },
+       { k: :cnpj, label: 'CNPJ', hide: true },
+       { k: :data, label: 'Emissão', t: :d, sort: true },
+       { k: :valor, label: 'Valor da entrada', t: :money },
+       { k: :saida, label: 'Última devolução', sub: :ambiente },
+       { k: :ambiente, label: 'Ambiente', hide: true }
+     ],
+     filters: [{ id: :q, type: :search, label: 'Buscar', ph: 'NF, fornecedor, CNPJ, chave, SKU ou produto…' }],
+     tabs: { items: [['', 'Todas as entradas'], ['pendentes', 'Aguardando emissão'], ['historico', 'Com devolução']],
+             filter: ->(scope, tab) {
+               records = SupplierReturn.all
+               records = records.joins(:fiscal_note).where(fiscal_notes: { status: %i[rascunho assinada erro] }) if tab == 'pendentes'
+               scope.where(id: records.select(:stock_entry_id))
+             } }) %>
+<%= hc_pg_table(table, title: 'Compras da 0002', icon: 'fas fa-file-import', meta: 'Entradas com protocolo de autorização',
+      link: ->(row) { supplier_return_path(row[:record]) },
+      actions: ->(row) { hc_row_action('fas fa-rotate-left', 'Abrir devolução', supplier_return_path(row[:record])) },
+      empty: { title: 'Nenhuma entrada encontrada', text: 'Confira a busca ou importe o XML autorizado em Notas Fiscais de Entrada.' }) %>

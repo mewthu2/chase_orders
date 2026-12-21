@@ -12,6 +12,7 @@ class StockEntry < ApplicationRecord
   has_one :confirmation, class_name: 'StockEntryConfirmation', dependent: :restrict_with_exception
   has_many :items, -> { order(:position) }, class_name: 'StockEntryItem', dependent: :delete_all
   has_one :simulation, class_name: 'StockEntrySimulation'
+  has_many :supplier_returns, dependent: :restrict_with_error
   has_many :placements, class_name: 'StockPlacement', dependent: :destroy
   has_one_attached :xml
 
@@ -62,6 +63,6 @@ class StockEntry < ApplicationRecord
   def both_sides? = StockPlacement::SIDES.keys.all? { |s| placement(s) }
   def balanced? = both_sides? && reconciliation.all? { |r| r[:diff].zero? && !r[:outside] }
 
-  # Preserva o histórico de compras confirmadas e o das entradas que já têm uma remessa ativa.
-  def locked? = confirmation.present? || placements.any?(&:active_note)
+  # Preservar compras confirmadas, remessas ativas e qualquer devolução, inclusive cancelada.
+  def locked? = confirmation.present? || placements.any?(&:active_note) || supplier_returns.exists?
 end

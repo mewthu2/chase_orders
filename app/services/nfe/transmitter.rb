@@ -88,6 +88,11 @@ module Nfe
       # 217: a SEFAZ não conhece a chave, então a nota nunca chegou lá e pode ser enviada de novo.
       if code == '217'
         @note.update!(status: :assinada, sefaz_status_code: code, sefaz_message: message, error_message: nil)
+      elsif @note.supplier_return && !DENIED_CODES.include?(code)
+        # Uma consulta inconclusiva (ex.: serviço paralisado) não é uma rejeição
+        # da devolução. Mantenha as quantidades até obter resposta definitiva.
+        @note.update!(status: :erro, sefaz_status_code: code, sefaz_message: message,
+                      error_message: "Consulta inconclusiva (#{code}): #{message}")
       else
         reject(code, message)
       end
@@ -96,6 +101,9 @@ module Nfe
     def apply_protocol(protocol)
       code = protocol&.at_xpath('n:infProt/n:cStat', NS)&.text
       message = protocol&.at_xpath('n:infProt/n:xMotivo', NS)&.text
+      if (code.blank? || protocol.at_xpath('n:infProt/n:chNFe', NS)&.text != @note.access_key) && @note.supplier_return
+        return @note.update!(status: :erro, error_message: 'Protocolo ausente ou de outra chave. Consulte a SEFAZ.')
+      end
       return reject(code, message) unless AUTHORIZED_CODES.include?(code)
 
       authorized_at = Time.zone.parse(protocol.at_xpath('n:infProt/n:dhRecbto', NS).text.to_s) rescue Time.current
