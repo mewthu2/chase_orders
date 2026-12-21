@@ -57,6 +57,28 @@ class ShopifyWebhookJobTest < ActiveJob::TestCase
     end
   end
 
+  test 'recovery stops at the first Redis outage without interrupting the polling job' do
+    capture
+    capture('customers/create')
+    calls = 0
+    travel 3.minutes do
+      ShopifyWebhookJob.stub(:perform_later, ->(*) { calls += 1; raise IOError }) do
+        assert_equal 0, ShopifyWebhookEvent.recover!
+      end
+      assert_equal 1, calls
+      assert_equal 2, ShopifyWebhookEvent.recover!
+    end
+  end
+
+  test 'a crashed final worker leaves an encrypted receipt for manual retry' do
+    event = capture
+    event.update!(attempts: 6, next_attempt_at: 1.minute.ago)
+    assert_nil event.claim!
+    assert event.reload.failed_at
+    assert_equal 'WorkerLeaseExpired', event.error_code
+    assert event.payload.present?
+  end
+
   test 'an expired worker cannot complete a newer attempt' do
     event = capture
     first = event.claim!

@@ -37,8 +37,10 @@ class ShopifyWebhookEvent < ApplicationRecord
     return 0 unless enabled?
 
     # Leave the normal queue and scheduled retries time to run first.
-    pending.where(next_attempt_at: ..2.minutes.ago).order(:next_attempt_at, :id)
-           .limit(200).pluck(:id).count { |id| enqueue(id) }
+    ids = pending.where(next_attempt_at: ..2.minutes.ago).order(:next_attempt_at, :id).limit(200).pluck(:id)
+    # A Redis outage must not impose up to 200 network timeouts on the
+    # scheduled import. Events left behind are still eligible for recovery.
+    ids.take_while { |id| enqueue(id) }.size
   end
 
   def self.recover_safely
@@ -52,6 +54,10 @@ class ShopifyWebhookEvent < ApplicationRecord
   def claim!
     with_lock do
       next if processed_at || failed_at || next_attempt_at > Time.current
+      if attempts > RETRY_DELAYS.length
+        update!(failed_at: Time.current, error_code: 'WorkerLeaseExpired')
+        next
+      end
 
       update!(attempts: attempts + 1, next_attempt_at: LEASE.from_now)
       attempts

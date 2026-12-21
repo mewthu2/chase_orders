@@ -127,6 +127,27 @@ class ShopifyOrderImporterTest < ActiveSupport::TestCase
     assert_equal Time.iso8601(@time), order.shopify_updated_at
   end
 
+  test 'a tied timestamp cannot undo payment, refund or cancellation in either import path' do
+    paid = Shopify::Orders.import_webhook_order!(order_data)
+    delayed = order_data('financial_status' => 'pending', 'current_total_price' => '0.00', 'line_items' => [])
+    Shopify::Orders.stub(:customer_data_for_import, nil) do
+      Shopify::Orders.create_or_update_order_from_shopify(delayed)
+    end
+    assert_equal 'paid', paid.reload.shopify_financial_status
+    assert_equal BigDecimal('29.90'), paid.current_total_price
+    assert_equal 1, paid.order_items.sole.quantity
+
+    Shopify::Orders.import_webhook_order!(order_data('cancelled_at' => @time))
+    Shopify::Orders.import_webhook_order!(order_data)
+    assert_equal Time.iso8601(@time), paid.reload.shopify_cancelled_at
+    assert paid.order_items.sole.canceled?
+    Shopify::Orders.import_webhook_order!(order_data('financial_status' => 'refunded', 'cancelled_at' => @time,
+      'refunds' => [{ 'transactions' => [{ 'kind' => 'refund', 'status' => 'success', 'amount' => '29.90' }] }]))
+    Shopify::Orders.import_webhook_order!(order_data('cancelled_at' => @time))
+    assert_equal 'refunded', paid.reload.shopify_financial_status
+    assert_equal BigDecimal('29.90'), paid.shopify_refunded_amount
+  end
+
   test 'preexisting duplicate orders do not block import or allow an older snapshot to win' do
     first = Order.create!(shopify_order_id: '101', shopify_updated_at: Time.iso8601(@time))
     second = Order.create!(shopify_order_id: '101', shopify_updated_at: Time.iso8601('2026-12-20T12:01:00Z'))

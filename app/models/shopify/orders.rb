@@ -750,7 +750,7 @@ class Shopify::Orders
 
         JSON.parse(fixed)
       rescue JSON::ParserError
-        Rails.logger.warn "[IGLU] JSON inválido ignorado (mantido pedido): #{raw}"
+        Rails.logger.warn '[IGLU] JSON inválido ignorado. Pedido mantido.'
         []
       end
     end

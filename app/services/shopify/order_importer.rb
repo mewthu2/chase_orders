@@ -39,6 +39,7 @@ module Shopify
         order = records.first || Order.new(shopify_order_id: @id)
         incoming_time = self.class.timestamp(@data['updated_at'])
         next order if self.class.stale?(records.filter_map(&:shopify_updated_at).max, incoming_time)
+        next order if incoming_time && incoming_time == order.shopify_updated_at && regressive_snapshot?(order)
 
         assign_order(order, incoming_time)
         order.save! if order.new_record? || order.changed?
@@ -48,6 +49,26 @@ module Shopify
     end
 
     private
+
+    # Shopify timestamps can tie to the second. A late copy of the original
+    # sale must not reopen a cancellation, erase a refund or undo payment.
+    # A genuinely newer timestamp still accepts a subsequent order edit.
+    def regressive_snapshot?(order)
+      return true if order.shopify_cancelled_at && @data.key?('cancelled_at') && @data['cancelled_at'].blank?
+      return true if @data.key?('refunds') && order.shopify_refunded_amount && refunded_amount < order.shopify_refunded_amount
+      return false unless @data.key?('financial_status')
+
+      case order.shopify_financial_status
+      when 'refunded'
+        @data['financial_status'] != 'refunded'
+      when 'partially_refunded'
+        !%w[partially_refunded refunded].include?(@data['financial_status'])
+      when 'paid'
+        @data['financial_status'].blank? || %w[pending authorized partially_paid].include?(@data['financial_status'])
+      else
+        false
+      end
+    end
 
     def assign_order(order, incoming_time)
       if @data.key?('created_at')
