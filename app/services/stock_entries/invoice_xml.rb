@@ -23,11 +23,15 @@ module StockEntries
 
       inf = document.at_xpath('/n:nfeProc/n:NFe/n:infNFe', NS)
       protocol = document.at_xpath('/n:nfeProc/n:protNFe/n:infProt', NS)
-      inf && protocol && inf['Id'] == "NFe#{@entry.access_key}" &&
+      date = inf&.at_xpath('n:ide/n:dhEmi', NS)&.text
+      inf && protocol && inf['Id'] == "NFe#{@entry.access_key}" && date.present? && @entry.issued_at &&
+        Time.zone.iso8601(date).to_i == @entry.issued_at.to_i &&
         inf.at_xpath('n:ide/n:tpAmb', NS)&.text == '1' && inf.at_xpath('n:ide/n:finNFe', NS)&.text == '1' &&
         protocol.at_xpath('n:chNFe', NS)&.text == @entry.access_key && protocol.at_xpath('n:nProt', NS)&.text.present? &&
         protocol.at_xpath('n:tpAmb', NS)&.text == '1' &&
         %w[100 150].include?(protocol.at_xpath('n:cStat', NS)&.text)
+    rescue ArgumentError
+      false
     end
 
     def codes_by_position
@@ -35,7 +39,7 @@ module StockEntries
       return {} unless inf && inf['Id'] == "NFe#{@entry.access_key}"
 
       # XmlImport usa a ordem dos elementos det, independentemente do atributo nItem.
-      inf.xpath('n:det', NS).each_with_index.to_h do |det, index|
+      @codes_by_position ||= inf.xpath('n:det', NS).each_with_index.to_h do |det, index|
         [index + 1, det.at_xpath('n:prod/n:cProd', NS)&.text]
       end
     end

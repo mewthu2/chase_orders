@@ -46,10 +46,125 @@ class StockEntryPreviewsTest < ActionDispatch::IntegrationTest
           params: { product_id: product.id, remember: remember ? '1' : '0', version: item.reload.catalog_link&.cache_key_with_version }
   end
 
-  def review(entry)
+  def preview_revision(entry)
     get stock_entry_catalog_preview_path(entry)
-    token = css_select('input[name=revision]').first&.[]('value')
-    post stock_entry_catalog_preview_path(entry), params: { revision: token, purchase: '1' }
+    assert_response :success
+    css_select('input[name=revision]').first&.[]('value')
+  end
+
+  def review(entry, token: preview_revision(entry))
+    post confirm_stock_entry_catalog_preview_path(entry), params: { revision: token, confirm_purchase: '1' }
+  end
+
+  test 'only a separate confirmation updates the weighted cost and missing NCM and saves an immutable receipt' do
+    @entry.items.each { |line| choose(line) }
+    before = [@entry.reload.attributes, @entry.xml.download, @entry.quantities, @product.price]
+    token = preview_revision(@entry)
+    assert token.present?
+    assert_equal ['35.00', nil], @product.reload.values_at(:cost, :ncm)
+    assert_no_difference ['StockPlacement.count', 'FiscalNote.count', 'ProductUpdate.count'] do
+      assert_difference({ 'StockEntryConfirmation.count' => 1, 'StockEntryProductChange.count' => 1 }) do
+        post confirm_stock_entry_catalog_preview_path(@entry),
+             params: { confirm_purchase: '1', revision: token, cost: '1', ncm: '11111111', user_id: 999, product_id: @small.id }
+      end
+      follow_redirect!
+      assert_select '#previa', text: /R\$ 43,00/
+      assert_select 'input[name=confirm_purchase]', count: 0
+      assert_select 'input[name=product_id]', count: 0
+    end
+    receipt = @entry.reload.confirmation
+    assert_equal @operator.id, receipt.user_id
+    assert_equal [43, '61062000'], [@product.reload.cost.to_d, @product.ncm]
+    change = receipt.product_changes.sole
+    assert_equal [@product.id, @product.sku, 40, 43], change.values_at(:product_id, :sku, :quantity, :invoice_cost)
+    assert_equal ['35.00', @product.cost, nil, '61062000'], change.values_at(:previous_cost, :resulting_cost, :previous_ncm, :resulting_ncm)
+    assert_equal before, [@entry.attributes, @entry.xml.download, @entry.quantities, @product.price]
+    @product.update!(cost: '99.50')
+    assert_no_difference ['StockEntryConfirmation.count', 'StockEntryProductChange.count'] do
+      review(@entry, token:)
+      follow_redirect!
+      assert_select '#previa', text: /R\$ 43,00/
+    end
+    assert_equal '99.50', @product.reload.cost
+    @profile.update!(screen_actions: { stock_entries: 'VED' })
+    assert_no_difference('StockEntry.count') { delete stock_entry_path(@entry) }
+    assert_match(/já foi confirmada/, flash[:alert])
+    get stock_entry_path(@entry)
+    assert_select "a[href='#{stock_entry_catalog_preview_path(@entry)}']", text: /histórico/
+  end
+
+  test 'a newer purchase updates cost without overwriting an existing NCM, excluded lines stay excluded' do
+    choose(@entry.items.first, @small)
+    patch item_stock_entry_catalog_preview_path(@entry, item_id: @entry.items.last.id), params: { outside: 1, reason: 'Uso interno' }
+    review(@entry)
+    assert_equal [40, '61091000'], [@small.reload.cost.to_d, @small.ncm]
+    assert_equal 1, @entry.reload.confirmation.product_changes.count
+    latest = purchase(102, day: 4)
+    latest.items.each { |line| choose(line, @small) }
+    review(latest)
+    assert_equal [43, '61091000'], [@small.reload.cost.to_d, @small.ncm]
+    assert_equal 40, latest.reload.confirmation.product_changes.sole.previous_cost.to_d
+  end
+
+  test 'a newer purchase with unchanged cost still takes precedence and invalid NCM is not copied' do
+    @product.update!(cost: '43.00')
+    newer = purchase(102, day: 4)
+    newer.items.update_all(ncm: '00000000')
+    newer.items.each { |line| choose(line) }
+    review(newer)
+    assert_equal ['43.00', nil], @product.reload.values_at(:cost, :ncm)
+    @entry.items.first.update!(unit_price: 80, total: 800)
+    @entry.items.each { |line| choose(line) }
+    review(@entry)
+    assert_equal ['43.00', '61062000'], @product.reload.values_at(:cost, :ncm)
+    assert_equal newer.id, @entry.reload.confirmation.product_changes.sole.newer_entry_id
+  end
+
+  test 'conflicting NCMs leave the field blank and do not block the valid cost' do
+    @entry.items.last.update!(ncm: '61090000')
+    @entry.items.each { |line| choose(line) }
+    review(@entry)
+    assert_equal 43, @product.reload.cost.to_d
+    assert_nil @product.ncm
+    assert_match(/divergentes/, @entry.reload.confirmation.product_changes.sole.ncm_note)
+  end
+
+  test 'a stale catalog change, missing token or changed SKU blocks all writes' do
+    entry = purchase(102, code: @product.sku)
+    post match_exact_stock_entry_catalog_preview_path(entry)
+    token = preview_revision(entry)
+    @product.update_columns(cost: '90')
+    review(entry, token:)
+    assert_match(/mudaram/, flash[:alert])
+    review(entry, token: nil)
+    assert_nil entry.reload.confirmation
+    @product.update_columns(sku: 'NOVO')
+    review(entry)
+    assert_match(/SKU/, flash[:alert])
+    assert_nil entry.reload.confirmation
+    assert_equal ['90', nil], @product.reload.values_at(:cost, :ncm)
+  end
+
+  test 'one invalid product rolls back the entire invoice and history' do
+    choose(@entry.items.first)
+    choose(@entry.items.last, @small)
+    @small.update_columns(origin: 99)
+    assert_no_difference ['StockEntryConfirmation.count', 'StockEntryProductChange.count'] do
+      review(@entry)
+    end
+    assert_match(/Nenhum produto foi alterado/, flash[:alert])
+    assert_equal ['35.00', nil], @product.reload.values_at(:cost, :ncm)
+    assert_equal '30', @small.reload.cost
+  end
+
+  test 'the confirmation endpoint rechecks edit permission after preview' do
+    @entry.items.each { |line| choose(line) }
+    token = preview_revision(@entry)
+    @profile.update!(screen_actions: { stock_entries: 'VC' })
+    review(@entry, token:)
+    assert_redirected_to root_path
+    assert_nil @entry.reload.confirmation
+    assert_equal ['35.00', nil], @product.reload.values_at(:cost, :ncm)
   end
 
   test 'opening the matcher links only literal unique XML codes even with a case insensitive database' do
@@ -98,7 +213,7 @@ class StockEntryPreviewsTest < ActionDispatch::IntegrationTest
     post path
     assert_equal [@product.id, @product.id], entry.reload.items.map { |item| item.catalog_link.product_id }
     assert_equal [43], StockEntries::CatalogPreview.new(entry).rows.pluck(:price)
-    review(entry)
+    entry.create_simulation!(user: @operator)
     reviewed = entry.reload.simulation.attributes
     post path
     assert_equal reviewed, entry.reload.simulation.attributes
@@ -110,7 +225,7 @@ class StockEntryPreviewsTest < ActionDispatch::IntegrationTest
     preview = StockEntries::CatalogPreview.new(entry)
     assert_equal [1, 0], [preview.pending, preview.ignored]
     review(entry)
-    assert_nil entry.reload.simulation
+    assert_nil entry.reload.confirmation
     choose(item, @small)
     post path
     assert_equal @small.id, item.reload.catalog_link.product_id
@@ -173,13 +288,13 @@ class StockEntryPreviewsTest < ActionDispatch::IntegrationTest
     assert_select "input[value='#{@product.id}'][name=product_id]"
     assert_no_difference ['FiscalNote.count', 'StockPlacement.count', 'Product.count', 'ProductUpdate.count'] do
       @entry.items.each { |item| choose(item) }
-      review(@entry)
-      follow_redirect!
+      token = preview_revision(@entry)
       assert_select '#previa', text: /R\$ 43,00/
       assert_select '#previa', text: /Preencher 61062000/
-      assert_select '#previa', text: /Revisada na simulação/
-      review(@entry)
-      assert_equal 1, StockEntrySimulation.where(stock_entry: @entry).count
+      assert_select '#previa input[type=submit][value="Confirmar entrada e atualizar produtos"]'
+      post stock_entry_catalog_preview_path(@entry), params: { purchase: '1', revision: token }
+      post confirm_stock_entry_catalog_preview_path(@entry), params: { confirm_purchase: '0', revision: token }
+      assert_nil @entry.reload.confirmation
     end
     assert_equal original, [@product.reload.attributes, @small.reload.attributes, @entry.reload.attributes, @entry.xml.download, @entry.quantities]
   end
@@ -225,34 +340,42 @@ class StockEntryPreviewsTest < ActionDispatch::IntegrationTest
     assert_match(/divergentes/, StockEntries::CatalogPreview.new(@entry.reload).rows.first[:ncm])
   end
 
-  test 'an older XML cannot take precedence over a newer reviewed purchase and unlink reopens review' do
+  test 'an older invoice cannot replace a newer confirmed cost and neither can be edited' do
     newer = purchase(102, day: 3)
     newer.items.first.update!(unit_price: 48, total: 480)
     newer.items.each { |item| choose(item) }
     review(newer)
+    assert_equal 45, @product.reload.cost.to_d
     @entry.items.each { |item| choose(item) }
-    review(@entry)
-    follow_redirect!
+    token = preview_revision(@entry)
     assert_select '#previa', text: /Prevalece a mais recente · NF-e 102/
-    assert_select '#previa', text: /Custo simulado R\$ 45,00/
+    review(@entry, token:)
+    assert_equal 45, @product.reload.cost.to_d
+    assert_equal newer.id, @entry.reload.confirmation.product_changes.sole.newer_entry_id
     item = newer.items.first
     delete item_stock_entry_catalog_preview_path(newer, item_id: item.id), params: { version: item.reload.catalog_link.cache_key_with_version }
-    assert_nil newer.reload.simulation
-    assert item.reload.catalog_link.manual_pending?
-    assert_nil item.catalog_link.product_id
-    assert_nil StockEntries::CatalogPreview.new(@entry.reload).rows.first[:newer]
+    choose(item, @small)
+    assert_equal @product.id, item.reload.catalog_link.product_id
+    assert newer.reload.confirmation
+    assert newer.locked?
+    assert_raises(ActiveRecord::DeleteRestrictionError) { newer.destroy! }
   end
 
-  test 'equal issue times are flagged, and removing a simulated invoice cleans only its links and review' do
+  test 'equal issue times are blocked, a legacy simulation does not count as a confirmation' do
     other = purchase(102)
     [@entry, other].each do |entry|
       entry.items.each { |item| choose(item) }
-      review(entry)
+      entry.create_simulation!(user: @operator)
     end
-    assert StockEntries::CatalogPreview.new(@entry.reload).rows.first[:newer][:tie]
+    assert_nil StockEntries::CatalogPreview.new(@entry.reload).rows.first[:newer]
+    review(@entry)
+    assert @entry.reload.confirmation
+    assert StockEntries::CatalogPreview.new(other.reload).rows.first[:newer][:tie]
+    review(other)
+    assert_match(/mesma data/, flash[:alert])
+    assert_nil other.reload.confirmation
     assert_difference({ 'StockEntryItemLink.count' => -2, 'StockEntrySimulation.count' => -1 }) { other.reload.destroy! }
-    assert @entry.reload.simulation
-    assert_equal '35.00', @product.reload.cost
+    assert_equal 43, @product.reload.cost.to_d
   end
 
   test 'a concurrent change invalidates a review and zero NCM remains pending' do
@@ -262,12 +385,12 @@ class StockEntryPreviewsTest < ActionDispatch::IntegrationTest
     assert_select '#previa', text: /Revisar NCM ausente ou inválido/
     token = css_select('input[name=revision]').first['value']
     choose(@entry.items.last, @small)
-    post stock_entry_catalog_preview_path(@entry), params: { revision: token, purchase: '1' }
+    review(@entry, token:)
     assert_match(/mudaram/, flash[:alert])
-    assert_nil @entry.reload.simulation
+    assert_nil @entry.reload.confirmation
   end
 
-  test 'missing links, wrong protocol, test XML, incompatible units and invalid prices cannot enter simulated history' do
+  test 'missing links, wrong protocol, test XML, incompatible units and invalid prices cannot update products' do
     review(@entry)
     assert_match(/pendentes/, flash[:alert])
     [purchase(102, env: 2), purchase(103, protocol: '2' * 44)].each do |entry|
@@ -281,7 +404,8 @@ class StockEntryPreviewsTest < ActionDispatch::IntegrationTest
       assert_nil StockEntries::CatalogPreview.new(@entry.reload).rows.first[:price]
       review(@entry)
     end
-    assert_equal 0, StockEntrySimulation.count
+    assert_equal 0, StockEntryConfirmation.count
+    assert_equal '35.00', @product.reload.cost
   end
 
   test 'ignoring a line requires a reason, stale changes are rejected and an entry cannot edit another one' do
@@ -312,6 +436,9 @@ class StockEntryPreviewsTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_path
     post stock_entry_catalog_preview_path(@entry), params: { purchase: '1' }
     assert_redirected_to root_path
+    review(@entry, token: 'stale')
+    assert_redirected_to root_path
+    assert_equal 0, StockEntryConfirmation.count
     assert_equal 0, StockEntryItemLink.count
   end
 end
