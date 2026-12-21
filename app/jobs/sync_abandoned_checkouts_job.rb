@@ -4,6 +4,8 @@ class SyncAbandonedCheckoutsJob < ApplicationJob
 
   queue_as :default
 
+  class SyncFailed < StandardError; end
+
   def perform
     Rails.logger.info("Starting abandoned checkouts sync at #{Time.current}")
 
@@ -15,9 +17,16 @@ class SyncAbandonedCheckoutsJob < ApplicationJob
       return
     end
 
+    failed = []
     campaigns.each do |campaign|
       sync_campaign(campaign)
+    rescue StandardError => e
+      Rails.logger.error("Falha ao sincronizar carrinhos da campanha #{campaign.id} (#{e.class.name})")
+      failed << campaign.id
     end
+    # Não ocultar falhas do agendador. A distribuição ignora carrinhos já
+    # registrados na campanha ao repetir a janela na próxima rodada.
+    raise SyncFailed, "Falha na sincronização de carrinhos das campanhas #{failed.join(', ')}" if failed.any?
 
     Rails.logger.info("Finished abandoned checkouts sync at #{Time.current}")
   end
@@ -27,24 +36,13 @@ class SyncAbandonedCheckoutsJob < ApplicationJob
   def sync_campaign(campaign)
     Rails.logger.info("Syncing campaign: #{campaign.name} (ID: #{campaign.id})")
 
-    begin
-      distributor = MarketingTaskDistributorService.new(campaign)
-      distributor.redistribute_pending_tasks
+    sync_date = campaign.sync_from_date || campaign.start_date
+    checkouts = ShopifyAbandonedCheckoutService.new.fetch_abandoned_checkouts(since: sync_date.to_time)
 
-      sync_date = campaign.sync_from_date || campaign.start_date
-      Rails.logger.info("Fetching checkouts from #{sync_date} for campaign #{campaign.id}")
+    distributor = MarketingTaskDistributorService.new(campaign)
+    distributor.redistribute_pending_tasks
+    distributor.distribute_tasks(checkouts)
 
-      service = ShopifyAbandonedCheckoutService.new
-      checkouts = service.fetch_abandoned_checkouts(since: sync_date.to_time)
-
-      Rails.logger.info("Found #{checkouts.count} abandoned checkouts for campaign #{campaign.id}")
-
-      distributor.distribute_tasks(checkouts)
-
-      Rails.logger.info("Successfully synced campaign #{campaign.id}")
-    rescue => e
-      Rails.logger.error("Error syncing campaign #{campaign.id}: #{e.message}")
-      Rails.logger.error(e.backtrace.join("\n"))
-    end
+    Rails.logger.info("Successfully synced campaign #{campaign.id}")
   end
 end

@@ -704,7 +704,7 @@ class Shopify::Orders
 
       create_or_update_order_from_shopify(shopify_order) if shopify_order
     rescue ShopifyAPI::Errors::HttpResponseError => e
-      puts "Erro ao buscar pedido #{shopify_order_id}: #{e.message}"
+      puts "Erro ao buscar pedido #{shopify_order_id}: #{e.class.name}"
       nil
     end
 
@@ -716,13 +716,13 @@ class Shopify::Orders
       data['customer'] = begin
         customer_data_for_import(data)
       rescue StandardError => e
-        Rails.logger.error "[Shopify::Orders] Cliente do pedido #{shopify_order_id} não veio da Shopify: #{e.message}"
+        Rails.logger.error "[Shopify::Orders] Cliente do pedido #{shopify_order_id} não veio da Shopify: #{e.class.name}"
         nil
       end
       import_webhook_order!(data)
     rescue StandardError => e
-      @last_import_error = "pedido #{shopify_order_id}: #{e.message.to_s.first(300)}"
-      Rails.logger.error "[Shopify::Orders] Erro ao processar pedido #{shopify_order_id}: #{e.message}"
+      @last_import_error = "pedido #{shopify_order_id}: #{e.class.name}"
+      Rails.logger.error "[Shopify::Orders] Erro ao processar pedido #{shopify_order_id}: #{e.class.name}"
       Rails.logger.error e.backtrace.join("\n")
       nil
     end
@@ -755,18 +755,16 @@ class Shopify::Orders
       end
     end
 
-    def update_order_staff_and_payments(shopify_order_id, staff_id:, staff_name:)
-      clean_order_id = shopify_order_id.to_s.gsub('gid://shopify/Order/', '')
-
-      order = Order.find_by(shopify_order_id: clean_order_id)
-      return nil unless order
-
-      order.update!(
-        staff_id: staff_id,
-        staff_name: staff_name
-      )
-
-      order
+    def update_order_staff_and_payments(shopify_order_id, staff_id:, staff_name:, iglu_payments: nil)
+      clean_order_id = Shopify::OrderImporter.remote_id(shopify_order_id, 'Order')
+      ShopifyImportLock.with_order(clean_order_id) do
+        rows = Order.where(shopify_order_id: [clean_order_id, "gid://shopify/Order/#{clean_order_id}"]).lock.limit(2).to_a
+        next unless rows.one?
+        attrs = { staff_id: staff_id, staff_name: staff_name }
+        attrs[:iglu_payments] = iglu_payments unless iglu_payments.nil?
+        rows.first.update!(attrs)
+        rows.first
+      end
     rescue StandardError => e
       puts "Erro ao atualizar pedido: #{e.message}"
       nil

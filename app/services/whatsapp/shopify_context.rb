@@ -61,10 +61,7 @@ module Whatsapp
       user&.active? && user.can_access_screen?('customers') && user.can_access_screen?('orders')
     end
 
-    def self.customer_gid(value)
-      id = value.to_s.delete_prefix('gid://shopify/Customer/')
-      "gid://shopify/Customer/#{id}" if id.match?(/\A[1-9]\d*\z/)
-    end
+    def self.customer_gid(value) = Shopify::CustomerIdentity.gid(value)
 
     def initialize(contact, graphql: nil)
       @contact = contact
@@ -98,9 +95,9 @@ module Whatsapp
         end.uniq
         next :ambiguous if ids.many?
 
-        linked_id = linked&.shopify_customer_id.to_s.delete_prefix('gid://shopify/Customer/')
+        linked_id = Shopify::CustomerIdentity.forms(linked&.shopify_customer_id).first
         hints = ids.map { |id| numeric_id(id) }
-        hints << linked_id if linked_id.match?(/\A[1-9]\d*\z/)
+        hints << linked_id if linked_id
         terms = phone_terms + hints.uniq.map { |id| "customer_id:#{id}" }
         @orders = pages(ORDERS, 'orders', q: terms.join(' OR ')).select do |row|
           phones(row).any? { |phone| matches?(phone) }
@@ -172,7 +169,7 @@ module Whatsapp
       return if @contact.confirmed_shopify_customer_id.present?
       return unless resolve == :conflict && numbers.one?
       return unless verified_orders(email).one? { |row| row['name'].to_s.delete_prefix('#') == numbers.first }
-      Customer.where(shopify_customer_id: [@customer_id, @gid]).limit(2).to_a.then { |rows| rows.first if rows.one? }
+      Shopify::CustomerIdentity.unique_local(@gid)
     end
 
     def summary(row)
@@ -192,7 +189,7 @@ module Whatsapp
       return :no_phone if @contact.group?
       id = @contact.confirmed_shopify_customer_id
       @gid = self.class.customer_gid(id)
-      return :conflict unless @gid && @contact.customer&.shopify_customer_id == id
+      return :conflict unless @gid && self.class.customer_gid(@contact.customer&.shopify_customer_id) == @gid
 
       protect do
         @profile = query(CONFIRMED_CUSTOMER, id: @gid).fetch('customer')

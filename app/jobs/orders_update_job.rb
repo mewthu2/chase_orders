@@ -50,6 +50,7 @@ class OrdersUpdateJob < ApplicationJob
 
   def sync_shopify_orders_routine(options)
     ShopifyWebhookEvent.recover_safely
+    ShopifyReconciliationJob.schedule_safely
     limit     = options[:limit] || 250
     status    = options[:status] || 'any'
     routine   = options[:routine] || :last_3_hours
@@ -102,14 +103,14 @@ class OrdersUpdateJob < ApplicationJob
     session = build_shopify_session
 
     Order.where.not(shopify_order_id: nil)
-         .where(customer_id: nil)
+         .where('customer_id IS NULL OR shopify_customer_repair_pending = ?', true)
          .find_in_batches(batch_size: batch_size) do |orders|
 
       orders.each do |order|
         sync_customer_for_order(order, session)
 
       rescue StandardError => e
-        Rails.logger.error "[OrdersUpdateJob] Erro no order #{order.id}: #{e.message}"
+        Rails.logger.error "[OrdersUpdateJob] Erro no order #{order.id}: #{e.class.name}"
       end
     end
   end
@@ -121,9 +122,10 @@ class OrdersUpdateJob < ApplicationJob
   def sync_customer_for_order(order, session)
     return if order.shopify_order_id.blank?
 
+    remote_id = Shopify::OrderImporter.remote_id(order.shopify_order_id, 'Order')
     shopify_order = ShopifyAPI::Order.find(
       session: session,
-      id: order.shopify_order_id,
+      id: remote_id,
       fields: 'id,customer'
     )
 
@@ -134,11 +136,13 @@ class OrdersUpdateJob < ApplicationJob
     customer = Shopify::Orders.import_webhook_customer!(shopify_customer.as_json)
 
     # A webhook may have linked the customer while the network call was in flight.
-    ShopifyImportLock.with_order(Shopify::OrderImporter.remote_id(order.shopify_order_id, 'Order')) do
+    ShopifyImportLock.with_order(remote_id) do
       order.reload(lock: true)
-      order.update!(customer_id: customer.id) if order.customer_id.nil?
-    end
+      next unless Shopify::OrderImporter.remote_id(order.shopify_order_id, 'Order') == remote_id
+      next if order.reconciled_into_order_id.present?
+      next if order.customer_id && order.customer_id != customer.id
 
-    Rails.logger.info "[OrdersUpdateJob] Order #{order.id} atualizado com customer #{customer.id}"
+      order.update!(customer_id: customer.id, shopify_customer_repair_pending: false)
+    end
   end
 end

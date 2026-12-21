@@ -273,6 +273,26 @@ class CreateShopifyOrdersFromTinyJob < ActiveJob::Base
       order = order_response.body['order']
       puts "Order created successfully: #{order['id']}"
 
+      # Persist the Shopify identity before any optional fulfillment calls.
+      attempt.update!(
+        status: Attempt.statuses[:success],
+        requisition: 'Pedido Shopify criado com sucesso',
+        params: {
+          shopify_order_id: order['id'],
+          draft_order_id:,
+          location_id:
+        }.to_json,
+        tracking: "kind:#{kind}|shopify_order_id:#{order['id']}"
+      )
+
+      # A failure in local synchronization must not retry the external order creation.
+      # The scheduled Tiny import uses the same receipt to repair this link.
+      begin
+        Tiny::OrderImport.call(kind, pedido.merge('id' => tiny_order_id), pedido['itens'])
+      rescue StandardError => error
+        Rails.logger.error "[Tiny] Pending local order sync kind:#{kind} tiny_id:#{tiny_order_id} error:#{error.class.name}"
+      end
+
       if location_id
         begin
           fulfillment_orders_response = client.get(path: "orders/#{order['id']}/fulfillment_orders.json")
@@ -324,18 +344,6 @@ class CreateShopifyOrdersFromTinyJob < ActiveJob::Base
           puts "Erro ao buscar fulfillment_orders: #{e.message}"
         end
       end
-
-      # Atualiza attempt com sucesso
-      attempt.update(
-        status: Attempt.statuses[:success],
-        requisition: 'Pedido Shopify criado com sucesso',
-        params: {
-          shopify_order_id: order['id'],
-          draft_order_id:,
-          location_id:
-        }.to_json,
-        tracking: "kind:#{kind}|shopify_order_id:#{order['id']}"
-      )
 
       {
         'id' => order['id'],

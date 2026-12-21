@@ -2,6 +2,7 @@ require 'test_helper'
 require 'webmock/minitest'
 
 class TinyOrdersAllPagesTest < ActiveSupport::TestCase
+  self.fixture_table_names = []
   SEARCH_URL = 'https://tiny.example.com/pedidos.pesquisa.php'.freeze
 
   setup { ENV['PEDIDOS_PESQUISA'] = SEARCH_URL }

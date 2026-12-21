@@ -2,6 +2,7 @@ require 'test_helper'
 require 'webmock/minitest'
 
 class InternalTransferReservationProcessorTest < ActiveSupport::TestCase
+  self.fixture_table_names = []
   GRAPHQL_URL = 'https://chasebrasil.myshopify.com/admin/api/2025-01/graphql.json'.freeze
   LEVELS_URL = %r{\Ahttps://chasebrasil\.myshopify\.com/admin/api/2025-01/inventory_levels\.json}
 

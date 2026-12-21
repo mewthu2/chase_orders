@@ -130,7 +130,8 @@ class ShopifyWebhookFlowTest < ActionDispatch::IntegrationTest
     assert_equal 'TESTE-BR-123', order.shopify_tracking.sole['tracking_number']
     assert_equal 'Cliente atualizado', customer.first_name
     assert_equal Time.iso8601(newer['customer']['updated_at']), customer.shopify_updated_at
-    assert_equal 2, item.quantity
+    assert_equal 0, item.quantity
+    assert_equal 2, item.shopify_original_quantity
     assert_equal BigDecimal('19.95'), BigDecimal(item.price)
     assert item.canceled?
   end

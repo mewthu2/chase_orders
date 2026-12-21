@@ -45,14 +45,20 @@ module Nfe
 
     attr_reader :node
 
-    # Aceita o número do pedido ("1234" ou "#1234") ou o id numérico da Shopify.
+    # Aceita o número do pedido ("1234" ou "#1234"), o ID numérico ou o GID da Shopify.
     def self.find(reference)
       ref = reference.to_s.strip
       raise NotFound, 'Informe o número do pedido.' if ref.blank?
 
-      query = ref.delete('#').match?(/\A\d{9,}\z/) ? "id:#{ref.delete('#')}" : "name:##{ref.delete('#')}"
-      node = fetch_node(query)
-      raise NotFound, "Pedido #{ref} não encontrado na Shopify." unless node
+      remote_id = ref[%r{\Agid://shopify/Order/([1-9]\d*)\z}, 1]
+      raise NotFound, 'Identificador Shopify de pedido inválido.' if ref.start_with?('gid:') && !remote_id
+
+      number = ref.delete('#')
+      remote_id ||= number if number.match?(/\A\d{9,}\z/)
+      node = fetch_node(remote_id ? "id:#{remote_id}" : "name:##{number}")
+      unless node && (!remote_id || node['legacyResourceId'].to_s == remote_id)
+        raise NotFound, "Pedido #{ref} não encontrado na Shopify."
+      end
 
       new(node)
     end
@@ -83,7 +89,13 @@ module Nfe
     end
 
     def local_order
-      @local_order ||= Order.find_by(shopify_order_id: shopify_id)
+      return unless shopify_id.match?(/\A[1-9]\d*\z/)
+
+      # A Shopify é a referência fiscal. Não vincular uma nota por ordem
+      # de inserção quando mais de uma linha local representa a mesma venda.
+      ids = [shopify_id, "gid://shopify/Order/#{shopify_id}"]
+      matches = Order.where(shopify_order_id: ids).limit(2).to_a
+      matches.first if matches.one? && ids.include?(matches.first.shopify_order_id)
     end
 
     def financial_status

@@ -73,8 +73,8 @@ module Whatsapp
          evidence(conversation) != @proof
         request_review(decision)
       elsif @replacement
-        target = Customer.lock.find_by(id: @replacement.id, shopify_customer_id: @replacement.shopify_customer_id)
-        return request_review(decision) unless target
+        target = Shopify::CustomerIdentity.unique_local(@replacement.shopify_customer_id, scope: Customer.lock)
+        return request_review(decision) unless target && target.id == @replacement.id
 
         conversation.change_customer!(target, user: responsible, agent: true)
         decision.action = 'unsure'

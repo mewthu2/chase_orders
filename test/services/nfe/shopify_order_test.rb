@@ -4,6 +4,7 @@ require 'minitest/mock'
 require_relative '../../support/shopify_order_factory'
 
 class Nfe::ShopifyOrderTest < ActiveSupport::TestCase
+  self.fixture_table_names = []
   def setup
     Rails.cache.clear
     stub_request(:get, 'https://viacep.com.br/ws/30140071/json/')

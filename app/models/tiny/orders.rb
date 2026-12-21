@@ -79,57 +79,12 @@ module Tiny::Orders
   end
 
   def process_orders(token, pedidos, kind)
-    pedidos.each do |pedido|
-      order = Order.find_or_create_by(
-        kinds: kind,
-        tiny_order_id: pedido['pedido']['id']
-      )
-
-      order.update(tags: pedido['pedido']['nome_vendedor'], tiny_creation_date: pedido['pedido']['data_pedido']) if pedido['pedido']['nome_vendedor'].present?
-
-      attempt = Attempt.where(
-        status: :success,
-        requisition: 'Pedido Shopify criado com sucesso',
-        tiny_order_id: pedido['pedido']['id']
-      ).where('tracking LIKE ?', "%kind:#{kind}%").first
-
-      if attempt&.tracking.present?
-        match = attempt.tracking.match(/shopify_order_id:(\d+)/)
-        shopify_order_id = match[1] if match
-
-        order.update(shopify_order_id:) if shopify_order_id.present?
-      end
-
-      tiny_order = obtain_order(token, pedido['pedido']['id'])
-
+    pedidos.each do |entry|
+      header = entry.fetch('pedido')
+      detail = obtain_order(token, header.fetch('id'))
       sleep(0.5)
-
-      next unless tiny_order['pedido'].present?
-
-      tiny_order['pedido']['itens'].each do |oi|
-        product = Product.find_by(sku: oi['item']['codigo'])
-
-        create_or_update_order_item(kind, order, pedido, oi, product)
-      end
+      Tiny::OrderImport.call(kind, header, detail&.dig('pedido', 'itens'))
     end
-  end
-
-  def create_or_update_order_item(kind, order, pedido, oi, product)
-    order_item = OrderItem.find_or_initialize_by(
-      order_id: order.id,
-      order_tiny_id: pedido['pedido']['id'],
-      sku: oi['item']['codigo'],
-      "order_date_#{kind}": pedido['pedido']['data_pedido']
-    )
-
-    order_item.assign_attributes(
-      quantity: oi['item']['quantidade'],
-      price: oi['item']['valor_unitario'],
-      product_id: product&.id,
-      tiny_product_id: oi['item']['id_produto']
-    )
-
-    order_item.save
   end
 
   def get_orders_response(kind, situacao, token, page, data = nil)

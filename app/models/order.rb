@@ -1,4 +1,8 @@
 class Order < ApplicationRecord
+  # A reconciled Tiny placeholder remains available through Order.unscoped for audit.
+  # Keep it out of sales, customer, inventory and export queries, including joins.
+  default_scope { where(reconciled_into_order_id: nil) }
+
   enum :kinds, [:lagoa_seca,
                :bh_shopping,
                :rj,

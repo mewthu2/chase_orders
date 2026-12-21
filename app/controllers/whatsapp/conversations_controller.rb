@@ -143,7 +143,7 @@ module Whatsapp
         return head :forbidden unless ShopifyContext.allowed?(user) && user.can_access_screen?('whatsapp_attend')
         fresh = Conversation.visible_to(user).find(conversation.id).contact
         return head :conflict if fresh.group? || fresh.cache_key_with_version != version
-        if result[:identity_confirmed] && fresh.customer&.shopify_customer_id != contact.confirmed_shopify_customer_id
+        if result[:identity_confirmed] && !Shopify::CustomerIdentity.same?(fresh.customer&.shopify_customer_id, contact.confirmed_shopify_customer_id)
           return head :conflict
         end
         if result[:state] == :matched && fresh.customer
@@ -193,8 +193,9 @@ module Whatsapp
         matches = CustomerByCpf.call(cpf).order(:id).limit(20)
       elsif q.present?
         term = "%#{ActiveRecord::Base.sanitize_sql_like(q)}%"
-        matches = Customer.where('name LIKE :q OR first_name LIKE :q OR last_name LIKE :q OR phone LIKE :q OR email = :exact OR shopify_customer_id = :exact',
-                                 q: term, exact: q.strip).limit(20)
+        ids = Shopify::CustomerIdentity.forms(q)
+        matches = Customer.where('name LIKE :q OR first_name LIKE :q OR last_name LIKE :q OR phone LIKE :q OR email = :exact OR shopify_customer_id IN (:ids)',
+                                 q: term, exact: q.strip, ids: ids.presence || [q.strip]).limit(20)
       else
         # MySQL 8 normalization handles formatting without changing the customer registry.
         candidates = Phone.checkout_numbers(conversation.contact.phone).flat_map { |n| n.start_with?('55') ? [n, n[2..]] : [n] }

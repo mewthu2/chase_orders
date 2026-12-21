@@ -7,34 +7,35 @@ class ShopifyAbandonedCheckoutService
     @client = ShopifyAPI::Clients::Rest::Admin.new(session: @session)
   end
 
+  class IncompletePage < StandardError; end
+
+  # Só liberar para distribuição depois de validar todas as páginas. O mesmo
+  # período é lido de novo se a API falhar, sem avançar um cursor incompleto.
   def fetch_abandoned_checkouts(since: 1.hour.ago)
-    begin
-      Rails.logger.info "Fetching abandoned checkouts since #{since}"
-      
-      query = {
-        status: 'open',
-        created_at_min: since.iso8601,
-        limit: 250
-      }
-      
-      response = @client.get(path: 'checkouts.json', query: query)
-      checkouts = response.body['checkouts'] || []
-      
-      Rails.logger.info "Found #{checkouts.count} abandoned checkouts"
-      
-      parse_checkouts(checkouts)
-    rescue StandardError => e
-      Rails.logger.error "Error fetching abandoned checkouts: #{e.message}"
-      Rails.logger.error e.backtrace.join("\n")
-      []
+    query = { status: 'open', created_at_min: since.iso8601, limit: 250 }
+    seen = {}
+    checkouts = {}
+    loop do
+      response = @client.get(path: 'checkouts', query: query)
+      rows = response.body['checkouts']
+      unless rows.is_a?(Array) && rows.all? { |row| row.is_a?(Hash) && row['id'].present? }
+        raise IncompletePage, 'Resposta de carrinhos incompleta.'
+      end
+      parse_checkouts(rows).each { |checkout| checkouts[checkout[:checkout_id].to_s] = checkout }
+
+      cursor = response.next_page_info
+      break if cursor.blank?
+      raise IncompletePage, 'Paginação de carrinhos repetida.' if seen[cursor]
+
+      seen[cursor] = true
+      query = { page_info: cursor, limit: 250 }
     end
+    checkouts.values
   end
 
   private
 
   def parse_checkouts(checkouts_data)
-    return [] unless checkouts_data.is_a?(Array)
-
     checkouts_data.map do |checkout|
       phone = checkout.dig('billing_address', 'phone') || 
               checkout.dig('shipping_address', 'phone') || 

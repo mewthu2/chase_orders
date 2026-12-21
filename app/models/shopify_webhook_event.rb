@@ -7,6 +7,8 @@ class ShopifyWebhookEvent < ApplicationRecord
   ].freeze
   RETRY_DELAYS = [15.seconds, 1.minute, 5.minutes, 15.minutes, 1.hour].freeze
   LEASE = 5.minutes
+  RECOVERY_GRACE = 2.minutes
+  RECOVERY_BATCH = 200
 
   encrypts :payload
   scope :pending, -> { where(processed_at: nil, failed_at: nil) }
@@ -36,11 +38,25 @@ class ShopifyWebhookEvent < ApplicationRecord
   def self.recover!
     return 0 unless enabled?
 
-    # Leave the normal queue and scheduled retries time to run first.
-    ids = pending.where(next_attempt_at: ..2.minutes.ago).order(:next_attempt_at, :id).limit(200).pluck(:id)
-    # A Redis outage must not impose up to 200 network timeouts on the
-    # scheduled import. Events left behind are still eligible for recovery.
-    ids.take_while { |id| enqueue(id) }.size
+    # Move each selected deadline to now. A worker can still claim it immediately,
+    # but another dispatcher will not select it again during the grace period.
+    # An expired reservation sorts behind the older, untouched backlog.
+    now = Time.current
+    cutoff = now - RECOVERY_GRACE
+    ids = transaction do
+      batch = pending.where(next_attempt_at: ..cutoff).order(:next_attempt_at, :id)
+                     .limit(RECOVERY_BATCH).lock('FOR UPDATE SKIP LOCKED').pluck(:id)
+      where(id: batch).update_all(next_attempt_at: now, updated_at: now) if batch.any?
+      batch
+    end
+
+    # Do not hold MySQL locks during Redis I/O. On the first failure, return
+    # unsent IDs to eligibility without touching a worker's lease or a retry.
+    sent = ids.take_while { |id| enqueue(id) }.size
+    if sent < ids.size
+      pending.where(id: ids.drop(sent), next_attempt_at: now).update_all(next_attempt_at: cutoff)
+    end
+    sent
   end
 
   def self.recover_safely

@@ -14,7 +14,8 @@ class CustomerCouponEligibilityService
   end
 
   def eligible_coupons_for(customer)
-    customer_gid = "gid://shopify/Customer/#{customer.shopify_customer_id}"
+    customer_gid = Shopify::CustomerIdentity.coupon_owner(customer)
+    raise ArgumentError, 'Confira o cadastro da cliente. ID Shopify inválido ou duplicado.' unless customer_gid
 
     eligible = []
     segment_candidates = [] # [{ node_id:, discount_data:, segment_ids: [], segment_names: {} }]

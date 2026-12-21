@@ -5,6 +5,7 @@ require_relative '../support/shopify_order_factory'
 require_relative '../support/nfe_company_factory'
 
 class FiscalNotesShopifyTest < ActionDispatch::IntegrationTest
+  self.fixture_table_names = []
   include NfeCompanyFactory
 
   def setup

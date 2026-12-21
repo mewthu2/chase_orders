@@ -13,11 +13,9 @@ module Cashback
       unless codes.size == 2 && codes.uniq.size == 2 && codes.all? { |code| code.match?(/\AMTZ[A-Z0-9_-]{1,252}\z/) }
         raise Error, 'Informe dois cupons MTZ diferentes.'
       end
-      unless customer&.shopify_customer_id.to_s.match?(/\A[1-9]\d*\z/)
-        raise Error, 'Selecione uma cliente com cadastro na Shopify.'
-      end
+      gid = Shopify::CustomerIdentity.coupon_owner(customer)
+      raise Error, 'Selecione uma cliente com cadastro Shopify válido e sem duplicidade.' unless gid
 
-      gid = "gid://shopify/Customer/#{customer.shopify_customer_id}"
       sources = codes.map do |code|
         node = @gateway.lookup(code)
         raise Error, "Cupom #{code} não encontrado na Shopify." unless node

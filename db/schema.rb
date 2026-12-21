@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_010000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_020000) do
   create_table "active_storage_attachments", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -626,7 +626,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_010000) do
     t.string "first_name"
     t.string "last_name"
     t.string "currency"
-    t.string "tags"
+    t.text "tags"
     t.integer "orders_count"
     t.decimal "total_spent", precision: 15, scale: 2
     t.boolean "verified_email"
@@ -1093,6 +1093,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_010000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "shopify_line_item_id"
+    t.integer "tiny_original_quantity"
+    t.integer "shopify_original_quantity"
     t.index ["order_id", "shopify_line_item_id"], name: "idx_order_items_shopify_line"
     t.index ["order_id"], name: "index_order_items_on_order_id"
     t.index ["product_id"], name: "index_order_items_on_product_id"
@@ -1207,7 +1209,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_010000) do
     t.datetime "shopify_cancelled_at"
     t.json "shopify_tracking"
     t.decimal "shopify_refunded_amount", precision: 12, scale: 2
+    t.bigint "reconciled_into_order_id"
+    t.boolean "shopify_customer_repair_pending", default: false, null: false
     t.index ["customer_id"], name: "index_orders_on_customer_id"
+    t.index ["kinds", "tiny_order_id"], name: "idx_orders_tiny_source"
     t.index ["location_id"], name: "index_orders_on_location_id"
     t.index ["shopify_order_id"], name: "index_orders_on_shopify_order_id"
   end
@@ -1289,6 +1294,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_010000) do
     t.string "cest"
     t.integer "origin", default: 0, null: false
     t.string "commercial_unit", default: "UN", null: false
+    t.index ["sku"], name: "index_products_on_sku"
     t.index ["stock_eldorado_sp"], name: "index_products_on_stock_eldorado_sp"
     t.index ["stock_fortaleza_rio_mar"], name: "index_products_on_stock_fortaleza_rio_mar"
     t.index ["stock_porto_alegre_bourbon"], name: "index_products_on_stock_porto_alegre_bourbon"
@@ -1326,7 +1332,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_010000) do
 
   create_table "shopify_import_locks", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.string "resource_key", limit: 64, null: false
+    t.datetime "next_request_at"
     t.index ["resource_key"], name: "index_shopify_import_locks_on_resource_key", unique: true
+  end
+
+  create_table "shopify_reconciliation_cursors", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.string "resource", null: false
+    t.datetime "completed_at"
+    t.datetime "window_end"
+    t.text "page_info"
+    t.string "lease_token"
+    t.datetime "lease_until"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["resource"], name: "index_shopify_reconciliation_cursors_on_resource", unique: true
   end
 
   create_table "shopify_webhook_events", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|

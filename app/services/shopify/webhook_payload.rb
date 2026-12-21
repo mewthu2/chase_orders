@@ -30,7 +30,11 @@ module Shopify
 
       def import!(topic, data)
         if topic.start_with?('customers/')
-          data = fetch('customer', data.fetch('id'), CUSTOMER_FIELDS.join(',')) unless complete_customer?(data)
+          unless complete_customer?(data)
+            latest = fetch('customer', data.fetch('id'), (CUSTOMER_FIELDS - ['name']).join(','))
+            verify_version!(data, latest)
+            data = latest
+          end
           raise IncompleteSnapshot unless complete_customer?(data)
 
           return Orders.import_webhook_customer!(customer_fields(data))
@@ -45,6 +49,7 @@ module Shopify
           data
         end
         raise IncompleteSnapshot unless complete_order?(topic, order)
+        verify_version!(data, order) unless related || order.equal?(data)
         if related
           resource = Array(order[topic.split('/').first]).find { |item| item['id'].to_s == data['id'].to_s }
           raise IncompleteSnapshot unless resource
@@ -84,6 +89,11 @@ module Shopify
         order
       end
 
+      def verify_version!(notification, snapshot)
+        stamp = OrderImporter.timestamp(notification['updated_at'])
+        raise IncompleteSnapshot if OrderImporter.stale?(stamp, OrderImporter.timestamp(snapshot['updated_at']))
+      end
+
       def complete_customer?(data)
         data['updated_at'].present? && CustomerImporter::FIELDS.any? { |key| data.key?(key) }
       end
@@ -91,15 +101,16 @@ module Shopify
       def complete_order?(topic, data)
         return false unless data['created_at'].present? && data['updated_at'].present? && data['line_items'].is_a?(Array)
         return false if topic == 'orders/cancelled' && data['cancelled_at'].blank?
-        return false if topic == 'orders/paid' && data['financial_status'].blank?
+        if topic == 'orders/paid'
+          return false unless %w[paid partially_refunded refunded].include?(data['financial_status'])
+        end
 
         data['line_items'].all? { |item| %w[id price quantity].all? { |key| item[key].present? } }
       end
 
       def fetch(resource, id, fields)
         remote_id = OrderImporter.remote_id(id, resource.capitalize)
-        client = ShopifyAPI::Clients::Rest::Admin.new(session: Orders.orders_session)
-        record = client.get(path: "#{resource}s/#{remote_id}", query: { fields: fields }).body.fetch(resource)
+        record = WebhookRest.get(path: "#{resource}s/#{remote_id}", query: { fields: fields }).body.fetch(resource)
         raise IncompleteSnapshot unless record.is_a?(Hash) && record['id'].to_s == remote_id
 
         record

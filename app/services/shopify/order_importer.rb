@@ -76,28 +76,49 @@ module Shopify
         order.shopify_creation_date = created_at if created_at
         order.created_at = created_at if order.new_record? && created_at
       end
+      tied = incoming_time && incoming_time == order.shopify_updated_at
       order.shopify_updated_at = incoming_time if incoming_time
       %w[current_total_price current_total_discounts].each do |field|
         order.public_send("#{field}=", @data[field].nil? ? nil : BigDecimal(@data[field].to_s)) if @data.key?(field)
       end
       { 'financial_status' => :shopify_financial_status, 'fulfillment_status' => :shopify_fulfillment_status,
         'cancelled_at' => :shopify_cancelled_at }.each do |remote, local|
+        next if tied && remote == 'fulfillment_status' && order.shopify_fulfillment_status.present? && @data[remote].blank?
         order.public_send("#{local}=", @data[remote]) if @data.key?(remote)
       end
-      order.shopify_tracking = tracking if @data.key?('fulfillments')
+      if @data.key?('fulfillments')
+        order.shopify_tracking = tied ? merge_tracking(order.shopify_tracking) : tracking
+      end
       order.shopify_refunded_amount = refunded_amount if @data.key?('refunds')
       assign_notes(order)
 
-      if @data['customer'].is_a?(Hash) && @data['customer']['id'].present?
-        customer_data = @data['customer']
-        customer = if (customer_data.keys - %w[id admin_graphql_api_id]).empty?
-          customer_id = self.class.remote_id(customer_data['id'], 'Customer')
-          Customer.where(shopify_customer_id: [customer_id, "gid://shopify/Customer/#{customer_id}"]).order(:id).lock.first
+      attach_customer(order, @data['customer'])
+    end
+
+    # A bad profile must not cost us the sale. Savepoints isolate customer
+    # validation failures without committing anything if a line later fails.
+    # Connection errors and deadlocks still abort the whole transaction.
+    def attach_customer(order, data)
+      return unless data.is_a?(Hash) && data['id'].present?
+
+      only_id = (data.keys - %w[id admin_graphql_api_id]).empty?
+      customer = Customer.transaction(requires_new: true) do
+        if only_id
+          CustomerIdentity.unique_local(data['id'], scope: Customer.lock)
         else
-          CustomerImporter.call(customer_data)
+          CustomerImporter.call(data)
         end
-        order.customer = customer if customer&.persisted?
       end
+      if customer&.persisted?
+        order.customer = customer
+        order.shopify_customer_repair_pending = false unless only_id
+      else
+        order.shopify_customer_repair_pending = true
+      end
+    rescue CustomerImporter::AmbiguousIdentity, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotSaved,
+           ActiveRecord::ValueTooLong, ActiveRecord::RangeError, ActiveRecord::NotNullViolation, ArgumentError, TypeError
+      order.shopify_customer_repair_pending = true
+      Rails.logger.warn "[Shopify] Customer repair pending for order=#{@id}"
     end
 
     def assign_notes(order)
@@ -149,38 +170,70 @@ module Shopify
       raise ArgumentError, 'Itens Shopify inválidos' unless lines.is_a?(Array)
 
       existing = order.order_items.order(:id).lock.to_a
-      used = []
-      seen_ids = []
+      indexed = existing.select { |row| row.shopify_line_item_id.present? }.index_by(&:shopify_line_item_id)
+      by_sku = existing.group_by { |item| item.sku.presence }
+      unlinked = existing.select { |row| row.shopify_line_item_id.blank? }.group_by { |item| item.sku.presence }
+      skus = lines.filter_map { |line| line['sku'].presence }.uniq
+      products = Product.where(sku: skus).order(:id).pluck(:sku, :id).each_with_object({}) do |(sku, id), map|
+        map[sku.downcase] ||= id
+      end
+      used = {}
+      seen_ids = {}
       lines.each do |line|
         remote_id = line['id'].present? ? self.class.remote_id(line['id'], 'LineItem') : nil
-        raise ArgumentError, 'Identificador de item Shopify repetido' if remote_id && seen_ids.include?(remote_id)
-        seen_ids << remote_id if remote_id
+        raise ArgumentError, 'Identificador de item Shopify repetido' if remote_id && seen_ids[remote_id]
+        seen_ids[remote_id] = true if remote_id
         sku = line['sku'].presence
-        item = existing.find { |record| remote_id && record.shopify_line_item_id == remote_id && !used.include?(record.id) }
-        # Adopt each pre-webhook row at most once, even for two lines with the same SKU.
-        item ||= existing.find { |record| (remote_id.nil? || record.shopify_line_item_id.blank?) && record.sku.presence == sku && !used.include?(record.id) }
-        item ||= order.order_items.build
-        product = if item.persisted? && item.sku.presence == sku && item.product_id.present?
-          item.product
-        else
-          sku.present? ? Product.find_by(sku: sku) : nil
+        item = remote_id && indexed[remote_id]
+        raise ArgumentError, 'Item Shopify ambíguo' if item && used[item.id]
+        unless item
+          candidates = (remote_id ? unlinked : by_sku)[sku]
+          candidates.shift while candidates&.first && used[candidates.first.id]
+          item = candidates&.shift || order.order_items.build
         end
-        quantity = Integer(line.fetch('current_quantity', line.fetch('quantity')).to_s, 10)
-        raise ArgumentError, 'Quantidade Shopify inválida' if quantity.negative?
+        sku = item.sku.presence unless line.key?('sku')
+        if item.sku.presence != sku || !item.product_id
+          item.product_id = sku && products[sku.downcase]
+        end
+        original = Integer(line.fetch('quantity').to_s, 10)
+        quantity = Integer(line.fetch('current_quantity', original).to_s, 10)
+        raise ArgumentError, 'Quantidade Shopify inválida' if quantity.negative? || original.negative?
+        if !line.key?('current_quantity') && item.persisted? && item.shopify_line_item_id.present? &&
+           (item.canceled? || item.shopify_original_quantity.to_i > item.quantity.to_i)
+          quantity = [quantity, item.quantity.to_i].min
+        end
+        quantity = 0 if order.shopify_cancelled_at.present?
         price = BigDecimal(line.fetch('price').to_s)
         raise ArgumentError, 'Preço Shopify inválido' unless price.finite? && !price.negative?
 
+        item.tiny_original_quantity ||= item.quantity if item.order_tiny_id.present?
         item.assign_attributes(shopify_line_item_id: remote_id || item.shopify_line_item_id, sku: sku,
-          price: price.to_s('F'), quantity: quantity,
-          canceled: order.shopify_cancelled_at.present? || quantity.zero?)
-        item.product = product
+          price: price.to_s('F'), quantity: quantity, shopify_original_quantity: original, canceled: quantity.zero?)
         item.save! if item.new_record? || item.changed?
-        used << item.id
+        used[item.id] = true
       end
-      # Keep local rows for audit, but removed lines must no longer count as sold.
-      existing.reject { |item| used.include?(item.id) }.each do |item|
-        item.update!(quantity: 0, canceled: true) unless item.canceled? && item.quantity == 0
+      existing.each do |item|
+        next if used[item.id] || (item.canceled? && item.quantity == 0)
+
+        item.tiny_original_quantity ||= item.quantity if item.order_tiny_id.present?
+        item.update!(quantity: 0, canceled: true)
       end
+    end
+
+    def merge_tracking(previous)
+      rows = Array(previous).index_by { |entry| entry['id'].to_s }
+      tracking.each do |entry|
+        id = entry['id'].to_s
+        prior = rows[id]
+        if prior
+          old = self.class.timestamp(prior['updated_at'])
+          fresh = self.class.timestamp(entry['updated_at'])
+          next if self.class.stale?(old, fresh)
+          entry = prior.merge(entry) { |_, a, b| b.blank? && old == fresh ? a : b }
+        end
+        rows[id] = entry
+      end
+      rows.values
     end
 
     def tracking

@@ -28,105 +28,38 @@ class ShopifyInventoryService
     )
   end
 
+  # A correção compara o saldo físico (on_hand). A quantidade disponível
+  # pode ser zero mesmo com peças reservadas em estoque.
+  CORRECTION_API_VERSION = '2026-07'.freeze
+  LEVEL_QUERY = <<~GRAPHQL.freeze
+    query HoneyInventoryLevel($item: ID!, $location: ID!) {
+      inventoryItem(id: $item) {
+        id sku tracked requiresShipping
+        inventoryLevel(locationId: $location) {
+          location { id name }
+          quantities(names: ["on_hand", "available", "committed", "incoming"]) { name quantity }
+        }
+      }
+    }
+  GRAPHQL
+
+  class UnconfirmedInventory < StandardError; end
+
   def check_inventory_level(product, location)
     return { success: false, message: 'Produto sem shopify_inventory_item_id' } unless product.shopify_inventory_item_id.present?
 
     location_id = get_location_id(location)
     return { success: false, message: "Location ID não encontrado para #{location}" } if location_id.blank?
 
-    query = <<~GRAPHQL
-      query getInventoryLevels($inventoryItemId: ID!) {
-        inventoryItem(id: $inventoryItemId) {
-          id
-          sku
-          tracked
-          requiresShipping
-          inventoryLevels(first: 50) {
-            edges {
-              node {
-                id
-                location {
-                  id
-                  name
-                }
-              }
-            }
-          }
-        }
-      }
-    GRAPHQL
-
-    variables = { inventoryItemId: inventory_item_gid(product.shopify_inventory_item_id) }
-
-    client = graphql_client
-    response = client.query(query: query, variables: variables)
-
-    return { success: false, message: "Erro GraphQL: #{response.body['errors']}" } if response.body['errors']
-
-    inventory_item = response.body.dig('data', 'inventoryItem')
-    return { success: false, message: 'Inventory item não encontrado', tracked: false } if inventory_item.nil?
-
-    inventory_levels = inventory_item.dig('inventoryLevels', 'edges') || []
-
-    target = inventory_levels.find do |edge|
-      edge.dig('node', 'location', 'id')&.split('/')&.last == location_id
-    end
-
-    return {
-      success: false,
-      message: "Produto não encontrado na location #{location}",
-      tracked: inventory_item['tracked']
-    } unless target
-
-    quantities = get_inventory_quantities(
-      inventory_item_numeric_id(product.shopify_inventory_item_id),
-      location_id
-    )
-
-    {
-      success: true,
-      available: quantities[:available],
-      on_hand: quantities[:on_hand],
-      committed: quantities[:committed],
-      incoming: quantities[:incoming],
-      tracked: inventory_item['tracked'],
-      requires_shipping: inventory_item['requiresShipping'],
-      location_name: target.dig('node', 'location', 'name'),
-      sku: inventory_item['sku']
-    }
-  rescue StandardError => e
+    read_level(product.shopify_inventory_item_id, location_id).merge(success: true)
+  rescue UnconfirmedInventory => e
     { success: false, message: e.message }
+  rescue StandardError => e
+    { success: false, message: "Consulta de estoque indisponível (#{e.class.name}). Tente novamente." }
   end
 
   def get_inventory_quantities(inventory_item_id, location_id)
-    client = rest_client
-    response = client.get(path: "inventory_levels.json?inventory_item_ids=#{inventory_item_id}&location_ids=#{location_id}")
-
-    inventory_levels = response.body['inventory_levels'] || []
-
-    if inventory_levels.any?
-      level = inventory_levels.first
-      {
-        available: level['available'],
-        on_hand: level['available'],
-        committed: 0,
-        incoming: 0
-      }
-    else
-      {
-        available: 0,
-        on_hand: 0,
-        committed: 0,
-        incoming: 0
-      }
-    end
-  rescue StandardError
-    {
-      available: 0,
-      on_hand: 0,
-      committed: 0,
-      incoming: 0
-    }
+    read_level(inventory_item_id, location_id).slice(:available, :on_hand, :committed, :incoming)
   end
 
   # Disponível ("available") de vários itens numa location do Shopify, em lote.
@@ -137,7 +70,17 @@ class ShopifyInventoryService
     ids.each_slice(50).each_with_object({}) do |slice, result|
       response = rest_client.get(path: 'inventory_levels.json',
                                  query: { inventory_item_ids: slice.join(','), location_ids: location_id, limit: 250 })
-      (response.body['inventory_levels'] || []).each { |level| result[level['inventory_item_id'].to_s] = level['available'] }
+      levels = response.body['inventory_levels']
+      raise UnconfirmedInventory, 'Resposta de estoque incompleta.' unless levels.is_a?(Array)
+      levels.each do |level|
+        id = level.fetch('inventory_item_id').to_s
+        value = level.fetch('available')
+        unless slice.include?(id) && level['location_id'].to_s == location_id.to_s &&
+               !result.key?(id) && (value.nil? || value.is_a?(Integer))
+          raise UnconfirmedInventory, 'Resposta de estoque divergente.'
+        end
+        result[id] = value
+      end
     end
   end
 
@@ -215,19 +158,45 @@ class ShopifyInventoryService
 
     current = check_inventory_level(product, location)
 
-    if current[:success]
-      return { success: true, message: 'Estoque já está correto na Shopify', already_correct: true } if current[:on_hand] == quantity
-      return { success: false, message: "Produto #{product.sku} não está sendo rastreado na Shopify." } unless current[:tracked]
-    end
+    return current unless current[:success]
+    return { success: false, message: "Produto #{product.sku} não está sendo rastreado na Shopify." } unless current[:tracked]
+    return { success: true, message: 'Estoque já está correto na Shopify', already_correct: true } if current[:on_hand] == quantity
 
-    update_inventory_available(product, quantity, location_id, location)
+    update_inventory_available(product, quantity, location_id, location, current.fetch(:on_hand))
 
     { success: true, message: 'Estoque atualizado com sucesso na Shopify' }
+  rescue UnconfirmedInventory => e
+    { success: false, message: e.message }
   rescue StandardError => e
-    { success: false, message: "Erro ao atualizar Shopify: #{e.message}" }
+    { success: false, message: "Falha ao confirmar a correção (#{e.class.name}). Confira o saldo antes de repetir." }
   end
 
   private
+
+  def correction_client
+    @correction_client ||= ShopifyAPI::Clients::Graphql::Admin.new(session: @session, api_version: CORRECTION_API_VERSION)
+  end
+
+  def read_level(inventory_item_id, location_id)
+    variables = { item: inventory_item_gid(inventory_item_id), location: "gid://shopify/Location/#{location_id}" }
+    body = correction_client.query(query: LEVEL_QUERY, variables: variables).body
+    item = body.dig('data', 'inventoryItem')
+    level = item&.dig('inventoryLevel')
+    unless body['errors'].blank? && item&.dig('id') == variables[:item] &&
+           level&.dig('location', 'id') == variables[:location] && level['quantities'].is_a?(Array)
+      raise UnconfirmedInventory, 'Não foi possível confirmar o estoque do produto nessa loja.'
+    end
+
+    quantities = level['quantities'].to_h { |row| [row['name'], row['quantity']] }
+    unless %w[on_hand available].all? { |name| quantities[name].is_a?(Integer) }
+      raise UnconfirmedInventory, 'Quantidade de estoque não informada pela Shopify.'
+    end
+
+    { available: quantities['available'], on_hand: quantities['on_hand'],
+      committed: quantities['committed'], incoming: quantities['incoming'],
+      tracked: item['tracked'], requires_shipping: item['requiresShipping'],
+      location_name: level.dig('location', 'name'), sku: item['sku'] }
+  end
 
   def graphql_client
     ShopifyAPI::Clients::Graphql::Admin.new(session: @session)
@@ -253,13 +222,14 @@ class ShopifyInventoryService
   end
 
   def get_location_id(location)
-    Location.shopify_location_id(location)
+    Location.shopify_location_id(location) if Location::LOCATION_ENV_MAP.key?(location.to_s)
   end
 
-  def update_inventory_available(product, quantity, location_id, location)
+  def update_inventory_available(product, quantity, location_id, location, previous_quantity)
     mutation = <<~GRAPHQL
-      mutation inventorySetOnHandQuantities($input: InventorySetOnHandQuantitiesInput!) {
-        inventorySetOnHandQuantities(input: $input) {
+      mutation inventorySetOnHandQuantities($input: InventorySetOnHandQuantitiesInput!, $key: String!) {
+        inventorySetOnHandQuantities(input: $input) @idempotent(key: $key) {
+          inventoryAdjustmentGroup { id }
           userErrors {
             field
             message
@@ -269,22 +239,29 @@ class ShopifyInventoryService
     GRAPHQL
 
     variables = {
+      key: SecureRandom.uuid,
       input: {
         reason: "correction",
         setQuantities: [
           {
             inventoryItemId: inventory_item_gid(product.shopify_inventory_item_id),
             locationId: "gid://shopify/Location/#{location_id}",
-            quantity: quantity
+            quantity: quantity,
+            changeFromQuantity: previous_quantity
           }
         ]
       }
     }
 
-    response = graphql_client.query(query: mutation, variables: variables)
-
-    errors = response.body.dig('data', 'inventorySetOnHandQuantities', 'userErrors')
-    raise "Shopify error: #{errors.map { |e| e['message'] }.join(', ')}" if errors.present?
+    body = correction_client.query(query: mutation, variables: variables).body
+    payload = body.dig('data', 'inventorySetOnHandQuantities')
+    errors = payload&.dig('userErrors')
+    if errors.present?
+      raise UnconfirmedInventory, "Correção recusada pela Shopify: #{errors.map { |error| error['message'] }.join(', ')}"
+    end
+    unless body['errors'].blank? && errors == [] && payload.dig('inventoryAdjustmentGroup', 'id').present?
+      raise UnconfirmedInventory, 'Correção não confirmada pela Shopify. Confira o saldo antes de repetir.'
+    end
 
     update_local_stock_record(product, location, quantity)
   end
@@ -293,7 +270,7 @@ class ShopifyInventoryService
     field = "stock_#{location}"
 
     if product.respond_to?(field)
-      product.update(field => quantity)
+      product.update!(field => quantity)
     end
   end
 end

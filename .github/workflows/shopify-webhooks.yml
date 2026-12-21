@@ -7,6 +7,15 @@ on:
       - 'app/**/shopify*/**'
       - 'app/**/shopify*.rb'
       - 'app/jobs/orders_update_job.rb'
+      - 'app/jobs/*tiny*.rb'
+      - 'app/jobs/sync_abandoned_checkouts_job.rb'
+      - 'app/models/tiny/orders.rb'
+      - 'app/services/tiny/order_import.rb'
+      - 'app/services/cashback/**'
+      - 'app/services/customer_coupon_eligibility_service.rb'
+      - 'app/services/whatsapp/**'
+      - 'app/controllers/whatsapp/**'
+      - 'app/services/nfe/shopify_order.rb'
       - 'app/models/order*.rb'
       - 'app/models/customer.rb'
       - 'config/**'
@@ -102,8 +111,10 @@ jobs:
       - name: Verify webhook migration can roll back and reapply
         if: env.NEW_WEBHOOK_MIGRATION == 'true'
         run: |
+          bundle exec rails db:migrate:down VERSION=20261221020000
           bundle exec rails db:migrate:down VERSION=20261221010000
           bundle exec rails db:migrate:up VERSION=20261221010000
+          bundle exec rails db:migrate:up VERSION=20261221020000
       - name: Run webhook and order import regressions
         run: |
           bundle exec rails test \
@@ -111,7 +122,11 @@ jobs:
             test/jobs/shopify*webhook*_test.rb test/services/shopify/*_test.rb \
             test/services/shopify_webhook_subscriptions_test.rb test/models/shopify_orders_import_test.rb \
             test/controllers/whatsapp/{webhooks,shopify_context}_test.rb \
-            test/services/whatsapp/{customer_by_cpf,shopify_context}_test.rb
+            test/services/whatsapp/{customer_by_cpf,shopify_context,agent_customer_context,agent_tools}_test.rb \
+            test/services/cashback*_test.rb test/controllers/cashback_unifications_controller_test.rb \
+            test/services/{stock_withdrawal_processor,internal_transfer_reservation_processor}_test.rb \
+            test/jobs/update_shopify_stock_from_correios_batch_job_test.rb test/models/tiny_orders_all_pages_test.rb \
+            test/services/nfe/shopify_order_test.rb test/controllers/fiscal_notes_shopify_test.rb
       - name: Verify the actual worker consumes the dedicated queue
         env:
           SHOPIFY_WEBHOOKS_ENABLED: 'true'
