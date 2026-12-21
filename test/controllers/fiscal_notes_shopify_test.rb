@@ -9,6 +9,9 @@ class FiscalNotesShopifyTest < ActionDispatch::IntegrationTest
   include NfeCompanyFactory
 
   def setup
+    [Profile::ADMIN, Profile::USER].each do |id|
+      Profile.find_or_create_by!(id: id) { |profile| profile.name = "Perfil de teste #{id}" }
+    end
     @admin = User.create!(name: 'Admin Notas', email: 'admin_notas_shopify@example.com', password: 'password123')
     @admin.profiles << Profile.find(Profile::ADMIN)
     @company = create_nfe_company

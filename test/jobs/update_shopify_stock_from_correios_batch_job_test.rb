@@ -49,6 +49,7 @@ end
 
 # Melhoria #3: produto apagado da Shopify sai das próximas sincronizações; recadastrado ganha o vínculo novo.
 class UpdateShopifyStockMissingItemTest < ActiveJob::TestCase
+  self.fixture_table_names = []
   STOCK_URL = 'https://correios.example.com/itens/'.freeze
   FakeResponse = Struct.new(:body)
 

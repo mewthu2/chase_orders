@@ -69,6 +69,8 @@ jobs:
       SHOPIFY_API_KEY: ci-fake-key
       SHOPIFY_API_SECRET: ci-fake-secret
       CHASE_ORDERS_TOKEN: ci-fake-token
+      CORREIOS_CARTAO_POSTAGEM: 'ci-postal-card'
+      TOKEN_LOG_PRODUCTION: 'ci-postal-stub'
       SECRET_KEY_BASE: ci-test-only-secret-key-base-0123456789abcdef0123456789abcdef0123456789
       # User::AVAILABLE_LOCATIONS is loaded at boot; these IDs are synthetic.
       LOCATION_LAGOA_SECA: '1'
@@ -146,3 +148,4 @@ jobs:
             abort "Worker failed to consume the encrypted event" unless event.processed_at && event.payload.nil? &&
               Customer.exists?(shopify_customer_id: "888001", first_name: "Synthetic")
           ' || { tail -n 50 tmp/sidekiq-ci.log; exit 1; }
+          bundle exec rails runner test/support/shopify_worker_burst.rb || { tail -n 50 tmp/sidekiq-ci.log; exit 1; }

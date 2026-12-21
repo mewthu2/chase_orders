@@ -7,6 +7,7 @@ class StockWithdrawalProcessorTest < ActiveSupport::TestCase
   LEVELS_URL = %r{\Ahttps://chasebrasil\.myshopify\.com/admin/api/2025-01/inventory_levels\.json}
 
   def setup
+    Profile.find_or_create_by!(id: Profile::USER) { |profile| profile.name = 'Operador de teste' }
     ENV['CHASE_ORDERS_TOKEN'] = 'fake-shopify-token'
     @user = User.create!(name: 'Processador', email: 'processador@example.com', password: 'password123')
     @lagoa = Location.create!(slug: 'lagoa_seca', name: 'Lagoa Seca', shopify_location_id: '111')

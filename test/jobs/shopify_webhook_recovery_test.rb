@@ -67,8 +67,11 @@ class ShopifyWebhookRecoveryTest < ActiveJob::TestCase
     ENV['SHOPIFY_WEBHOOKS_ENABLED'] = 'false'
     assert_equal 0, recover_batch
     ENV['SHOPIFY_WEBHOOKS_ENABLED'] = 'true'
-    assert_enqueued_jobs(1, only: ShopifyWebhookJob) { assert_equal 1, recover_batch }
-    clear_enqueued_jobs
+    notifications = []
+    ShopifyWebhookJob.stub(:perform_later, ->(id) { notifications << id }) do
+      assert_equal 1, recover_batch
+      assert_equal [event.id], notifications
+    end
     assert_equal 0, recover_batch
 
     travel 3.minutes do
