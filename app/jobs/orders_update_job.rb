@@ -49,6 +49,7 @@ class OrdersUpdateJob < ApplicationJob
   end
 
   def sync_shopify_orders_routine(options)
+    ShopifyWebhookEvent.recover_safely
     limit     = options[:limit] || 250
     status    = options[:status] || 'any'
     routine   = options[:routine] || :last_3_hours
@@ -75,7 +76,7 @@ class OrdersUpdateJob < ApplicationJob
     shopify_order = ShopifyAPI::Order.find(
       session:,
       id: shopify_order_id,
-      fields: 'id,name,email,created_at,total_price,line_items,customer,financial_status,fulfillment_status,note_attributes'
+      fields: Shopify::Orders::IMPORT_FIELDS
     )
 
     return unless shopify_order
@@ -130,15 +131,13 @@ class OrdersUpdateJob < ApplicationJob
 
     shopify_customer = shopify_order.customer
 
-    customer = Customer.find_or_initialize_by(
-      shopify_customer_id: shopify_customer.id.to_s
-    )
+    customer = Shopify::Orders.import_webhook_customer!(shopify_customer.as_json)
 
-    Shopify::Orders.assign_full_customer_data(customer, shopify_customer)
-
-    customer.save! if customer.changed?
-
-    order.update!(customer_id: customer.id)
+    # A webhook may have linked the customer while the network call was in flight.
+    ShopifyImportLock.with_order(Shopify::OrderImporter.remote_id(order.shopify_order_id, 'Order')) do
+      order.reload(lock: true)
+      order.update!(customer_id: customer.id) if order.customer_id.nil?
+    end
 
     Rails.logger.info "[OrdersUpdateJob] Order #{order.id} atualizado com customer #{customer.id}"
   end

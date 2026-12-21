@@ -3,6 +3,7 @@ class Shopify::Orders
   extend ApplicationHelper
 
   IMPORT_SUBJECT = 'Importação de vendas da Shopify'.freeze
+  IMPORT_FIELDS = 'id,created_at,updated_at,line_items,note_attributes,discount_codes,current_total_price,current_total_discounts,customer,financial_status,fulfillment_status,cancelled_at,fulfillments,refunds'.freeze
 
   class << self
     def build_shopify_order(retorno)
@@ -615,7 +616,7 @@ class Shopify::Orders
       query_params = {
         limit:,
         status:,
-        fields: 'id,created_at,line_items,note_attributes,discount_codes,current_total_price,current_total_discounts,customer'
+        fields: IMPORT_FIELDS
       }
 
       query_params[:created_at_min] = created_at_min if created_at_min.present?
@@ -668,68 +669,31 @@ class Shopify::Orders
       end
     end
 
+    # Retained for callers that explicitly repair a missing customer. Network
+    # access happens outside the import locks.
     def find_or_create_customer_from_shopify(shopify_order)
-      customer_stub = shopify_order['customer']
-      return nil unless customer_stub
-
-      shopify_customer_id = customer_stub['id'].to_s
-
-      shopify_customer = ShopifyAPI::Customer.find(
-        session: orders_session,
-        id: shopify_customer_id
-      )
-
-      return nil unless shopify_customer
-
-      data = shopify_customer.as_json
-
-      customer = Customer.find_or_initialize_by(
-        shopify_customer_id:
-      )
-
-      assign_full_customer_data(customer, data)
-
-      customer.save! if customer.changed?
-
-      customer
+      data = customer_data_for_import(shopify_order.as_json.deep_stringify_keys)
+      import_webhook_customer!(data) if data
     end
 
     def assign_full_customer_data(customer, shopify_customer)
-      data = shopify_customer.respond_to?(:as_json) ? shopify_customer.as_json : shopify_customer
+      Shopify::CustomerImporter.assign(customer, shopify_customer)
+    end
 
-      default_address = data['default_address'] || {}
-      addresses = data['addresses'] || []
+    def import_webhook_order!(data)
+      Shopify::OrderImporter.call(data)
+    end
 
-      customer.assign_attributes(
-        first_name: data['first_name'],
-        last_name: data['last_name'],
-        email: data['email'],
-        phone: data['phone'],
-        currency: data['currency'],
-        tags: data['tags'],
-        orders_count: data['orders_count'],
-        total_spent: data['total_spent'],
-        verified_email: data['verified_email'],
-        tax_exempt: data['tax_exempt'],
-        shopify_created_at: data['created_at'],
-        shopify_updated_at: data['updated_at'],
-        addresses:
-      )
+    def import_webhook_customer!(data)
+      Shopify::CustomerImporter.call(data)
+    end
 
-      return unless default_address.present?
-      customer.assign_attributes(
-        default_address_name: default_address['name'],
-        default_address_company: default_address['company'],
-        default_address_phone: default_address['phone'],
-        default_address_address1: default_address['address1'],
-        default_address_address2: default_address['address2'],
-        default_address_city: default_address['city'],
-        default_address_province: default_address['province'],
-        default_address_country: default_address['country'],
-        default_address_zip: default_address['zip'],
-        default_address_country_code: default_address['country_code'],
-        default_address_province_code: default_address['province_code']
-      )
+    def customer_data_for_import(shopify_order)
+      customer = shopify_order['customer']
+      return unless customer.is_a?(Hash) && customer['id'].present?
+      # The polling/reconciliation path retains its full customer lookup;
+      # webhook imports use the embedded customer and never call this helper.
+      ShopifyAPI::Customer.find(session: orders_session, id: customer['id'].to_s)&.as_json&.deep_stringify_keys
     end
 
     def fetch_shopify_order_by_id(shopify_order_id)
@@ -745,109 +709,17 @@ class Shopify::Orders
     end
 
     def create_or_update_order_from_shopify(shopify_order)
-      shopify_order_id   = shopify_order['id'].to_s
-      shopify_created_at = Time.parse(shopify_order['created_at'])
-
-      raw_note_attributes = shopify_order['note_attributes'] || []
-
-      note_attributes = extract_note_attributes_from_hash(raw_note_attributes)
-
-      staff_id   = note_attributes['staff_ID']
-      staff_name = note_attributes['staff_name']
-
-      iglu_payments = parse_iglu_payments(
-        note_attributes['iglu_payments']
-      )
-
-      current_total_price     = shopify_order['current_total_price']&.to_d
-      current_total_discounts = shopify_order['current_total_discounts']&.to_d
-
-      shopify_discount_codes = Array(shopify_order['discount_codes']).map { |d| d['code'] }
-
-      note_discount_codes =
-        raw_note_attributes.select { |a| a['name'] == 'discount_codes' }
-                           .map { |a| a['value'] }
-
-      order_discounts_info = JSON.parse(note_attributes['order_discounts_info'] || '[]')
-
-      extra_discount_codes =
-        order_discounts_info.map { |d| d['description'] }
-
-      discount_codes =
-        (shopify_discount_codes + note_discount_codes + extra_discount_codes).compact.uniq
-
-      location_shopify_id = note_attributes['location_ID']
-
-      location =
-        if location_shopify_id.present?
-          Location.find_by(shopify_location_id: location_shopify_id)
-        else
-          Location.find_by(slug: 'log+')
-        end
-
-      # Sem o cliente o pedido entra assim mesmo (a rotina sync_customers_from_orders completa depois).
-      customer = begin
-        find_or_create_customer_from_shopify(shopify_order)
+      data = shopify_order.as_json.deep_stringify_keys
+      shopify_order_id = data['id'].to_s
+      # Preserve the polling contract: a customer lookup outage must not block
+      # the order. Missing data never clears an existing customer association.
+      data['customer'] = begin
+        customer_data_for_import(data)
       rescue StandardError => e
         Rails.logger.error "[Shopify::Orders] Cliente do pedido #{shopify_order_id} não veio da Shopify: #{e.message}"
         nil
       end
-
-      order = Order.find_or_initialize_by(
-        shopify_order_id: shopify_order_id
-      )
-
-      order.assign_attributes(
-        staff_id: staff_id.presence || order.staff_id,
-        staff_name: staff_name.presence || order.staff_name,
-        location_id: location&.id,
-        shopify_creation_date: shopify_created_at,
-        iglu_payments: iglu_payments,
-        customer_id: customer&.id,
-        note_attributes: raw_note_attributes,
-        discount_codes: discount_codes,
-        current_total_price: current_total_price,
-        current_total_discounts: current_total_discounts
-      )
-
-      order.created_at = shopify_created_at if order.new_record?
-
-      order.updated_at = Time.current
-      order.save! if order.changed?
-
-      existing_items = order.order_items.index_by(&:sku)
-
-      Array(shopify_order['line_items']).each do |line_item|
-        sku = line_item['sku']
-        next if sku.blank?
-
-        price    = line_item['price'].to_f
-        quantity = line_item['quantity'].to_i
-
-        item = existing_items[sku]
-
-        if item
-          if item.price != price || item.quantity != quantity
-            item.update!(
-              price: price,
-              quantity: quantity
-            )
-          end
-        else
-          product = Product.find_by(sku: sku)
-
-          order.order_items.create!(
-            product_id: product&.id,
-            sku: sku,
-            price: price,
-            quantity: quantity,
-            canceled: false
-          )
-        end
-      end
-
-      order
-
+      import_webhook_order!(data)
     rescue StandardError => e
       @last_import_error = "pedido #{shopify_order_id}: #{e.message.to_s.first(300)}"
       Rails.logger.error "[Shopify::Orders] Erro ao processar pedido #{shopify_order_id}: #{e.message}"

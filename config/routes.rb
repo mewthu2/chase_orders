@@ -1,6 +1,10 @@
 require 'sidekiq/web'
 
 Rails.application.routes.draw do
+  # The terminal Rack middleware owns this URL before parameter parsing. The
+  # direct helper exposes its address without adding a second HTTP handler.
+  direct(:shopify_webhooks) { '/webhooks/shopify' }
+
   devise_for :user, skip: [:registrations], controllers: { sessions: 'users/sessions' }
   # Segunda etapa do login (TwoFactorLogin): código de 6 dígitos enviado por e-mail.
   devise_scope :user do

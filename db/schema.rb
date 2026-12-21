@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_210000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_010000) do
   create_table "active_storage_attachments", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -1092,6 +1092,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_210000) do
     t.date "order_date_rj"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "shopify_line_item_id"
+    t.index ["order_id", "shopify_line_item_id"], name: "idx_order_items_shopify_line"
     t.index ["order_id"], name: "index_order_items_on_order_id"
     t.index ["product_id"], name: "index_order_items_on_product_id"
   end
@@ -1199,8 +1201,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_210000) do
     t.json "discount_codes"
     t.decimal "current_total_price", precision: 10, scale: 2
     t.decimal "current_total_discounts", precision: 10, scale: 2
+    t.datetime "shopify_updated_at"
+    t.string "shopify_financial_status"
+    t.string "shopify_fulfillment_status"
+    t.datetime "shopify_cancelled_at"
+    t.json "shopify_tracking"
+    t.decimal "shopify_refunded_amount", precision: 12, scale: 2
     t.index ["customer_id"], name: "index_orders_on_customer_id"
     t.index ["location_id"], name: "index_orders_on_location_id"
+    t.index ["shopify_order_id"], name: "index_orders_on_shopify_order_id"
   end
 
   create_table "planner_order_items", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
@@ -1313,6 +1322,26 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_210000) do
     t.string "actions", default: "", null: false
     t.index ["profile_id", "screen_key"], name: "index_screen_permissions_on_profile_id_and_screen_key", unique: true
     t.index ["profile_id"], name: "index_screen_permissions_on_profile_id"
+  end
+
+  create_table "shopify_import_locks", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.string "resource_key", limit: 64, null: false
+    t.index ["resource_key"], name: "index_shopify_import_locks_on_resource_key", unique: true
+  end
+
+  create_table "shopify_webhook_events", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.string "delivery_id", null: false, collation: "utf8mb4_bin"
+    t.string "topic", limit: 64, null: false
+    t.text "payload", size: :long
+    t.integer "attempts", default: 0, null: false
+    t.datetime "next_attempt_at", null: false
+    t.datetime "processed_at"
+    t.datetime "failed_at"
+    t.string "error_code"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["delivery_id"], name: "index_shopify_webhook_events_on_delivery_id", unique: true
+    t.index ["processed_at", "failed_at", "next_attempt_at"], name: "idx_shopify_events_due"
   end
 
   create_table "stock_correction_items", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|

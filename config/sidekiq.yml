@@ -5,6 +5,10 @@
   - default
   - products
 :capsules:
+  :shopify_orders:
+    :concurrency: 1
+    :queues:
+      - shopify_orders
   :stock_sync:
     :concurrency: 1
     :queues:
