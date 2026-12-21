@@ -1,6 +1,8 @@
 class FiscalNotesController < ApplicationController
   guard_screen :fiscal_notes, actions: { create_from_shopify: :create, cancel: :destroy, regenerate: :create, correct: :edit,
+                                         update_next_number: :edit,
                                          correction_xml: :export, correction_pdf: :export }
+  before_action :admin_only!, only: :update_next_number
   before_action :set_note, only: [:show, :xml, :danfe, :transmit, :consult, :cancel, :cancel_xml, :regenerate,
                                   :correct, :correction_xml, :correction_pdf]
   before_action :set_correction, only: [:correction_xml, :correction_pdf]
@@ -13,6 +15,30 @@ class FiscalNotesController < ApplicationController
   end
 
   def show; end
+
+  # A rejeição 539 mantém a nota original. O próximo gerador que reservar um número usa o novo contador.
+  def update_next_number
+    company = Company.find(params[:company_id])
+    company.with_lock do
+      previous = company.current_nfe_number
+      unless company.active? && company.environment == params[:environment] &&
+             company.nfe_series.to_s == params[:series].to_s && previous.to_s == params[:current_number].to_s
+        next redirect_to fiscal_notes_path, alert: 'Os dados mudaram. Confira a empresa, o ambiente, a série e a numeração antes de salvar.'
+      end
+
+      if company.change_next_nfe_number(params[:next_number])
+        LogService.create_log(user: true_user, resource_type: 'company', resource_id: company.id,
+                              resource_name: company.legal_name, action_type: 'update_next_nfe_number',
+                              details: { environment: company.environment, series: company.nfe_series },
+                              old_values: { number: previous }, new_values: { number: company.current_nfe_number }, request: request)
+        redirect_to fiscal_notes_path(anchor: "empresa-#{company.id}"),
+                    notice: "Próxima NF-e de #{company.legal_name} (#{company.environment_label}, série #{company.nfe_series}) " \
+                            "alterada de #{previous} para #{company.current_nfe_number}. Nenhuma nota foi emitida."
+      else
+        redirect_to fiscal_notes_path(ajustar: company.id, anchor: "empresa-#{company.id}"), alert: company.errors.full_messages.to_sentence
+      end
+    end
+  end
 
   # A nota do pedido B2B agora fica na aba Nota fiscal da edição do pedido (homologação e produção).
   def new

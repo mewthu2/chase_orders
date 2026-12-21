@@ -11,6 +11,7 @@
 
 .env-card {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.9rem;
   padding: 0.7rem 1rem;
@@ -36,6 +37,17 @@
   &__name { color: $text-primary; font-weight: 600; font-size: 0.9rem; }
   &__meta { color: $text-muted; font-size: 0.75rem; }
   form { margin: 0; }
+}
+
+.env-number {
+  margin-top: 0.35rem;
+  font-size: 0.82rem;
+  max-width: 22rem;
+
+  summary { color: $accent-green-light; cursor: pointer; font-weight: 600; }
+  form { margin-top: 0.65rem; }
+  input[type=number] { min-width: 0; }
+  p { color: $text-muted; margin: 0.5rem 0 0; }
 }
 
 .env-switch {

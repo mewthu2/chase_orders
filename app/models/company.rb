@@ -34,7 +34,8 @@ class Company < ApplicationRecord
   validates :cnpj, presence: true, uniqueness: true
   validates :state, inclusion: { in: STATES.keys }
   validates :tax_regime, inclusion: { in: TAX_REGIMES.keys }
-  validates :nfe_series, :next_nfe_number, :next_nfe_number_homologation, numericality: { only_integer: true, greater_than: 0 }
+  validates :nfe_series, numericality: { only_integer: true, greater_than: 0 }
+  validate :valid_nfe_numbers
   validates :cfop_sale_in_state, :cfop_sale_out_of_state, :cfop_transfer_in_state, :cfop_transfer_out_of_state,
             format: { with: /\A\d{4}\z/, message: 'deve ter 4 dígitos' }
 
@@ -89,6 +90,15 @@ class Company < ApplicationRecord
     env.to_s == 'homologacao' ? next_nfe_number_homologation : next_nfe_number
   end
 
+  def change_next_nfe_number(number)
+    if number.to_s == current_nfe_number.to_s
+      errors.add(:base, 'Informe um número diferente do atual.')
+      return false
+    end
+
+    update(nfe_number_column(environment) => number)
+  end
+
   def advance_nfe_number!(used_number, env = environment)
     update_column(nfe_number_column(env), used_number + 1)
   end
@@ -131,6 +141,25 @@ class Company < ApplicationRecord
 
   def nfe_number_column(env)
     env.to_s == 'homologacao' ? :next_nfe_number_homologation : :next_nfe_number
+  end
+
+  # Mesma regra no cadastro e na tela de emissão. Verifica o valor antes da conversão para inteiro
+  # e preserva a sequência inclusive quando o último número foi rejeitado por duplicidade.
+  def valid_nfe_numbers
+    self.class.environments.each_key do |env|
+      column = nfe_number_column(env)
+      unless read_attribute_before_type_cast(column).to_s.match?(/\A[1-9][0-9]{0,8}\z/)
+        errors.add(:base, 'O próximo número da NF-e deve ser um inteiro de 1 a 999999999.')
+        next
+      end
+      next unless persisted? && will_save_change_to_attribute?(column)
+
+      last = fiscal_notes.where(environment: env, series: nfe_series).maximum(:number)
+      next unless last && self[column] <= last
+
+      label = env == 'producao' ? 'produção' : 'homologação'
+      errors.add(:base, "O próximo número de #{label} deve ser maior que #{last}, último número registrado na série #{nfe_series}.")
+    end
   end
 
   def apply_location

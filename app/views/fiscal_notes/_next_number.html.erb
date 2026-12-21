@@ -1,0 +1,18 @@
+<%= tag.details class: 'env-number', open: params[:ajustar] == company.id.to_s do %>
+  <summary>Ajustar próximo número</summary>
+  <%= form_with url: update_next_number_fiscal_notes_path(company_id: company.id), method: :patch, local: true,
+                data: { hc_confirm: { title: "Alterar a próxima NF-e de #{company.legal_name}?",
+                                      text: "#{company.environment_label} · série #{company.nfe_series}. A mudança vale para a próxima geração desta empresa, de qualquer pedido. Nenhuma nota será emitida.",
+                                      ok: 'Salvar número', no: 'Voltar' }.to_json } do %>
+    <%= hidden_field_tag :environment, company.environment, id: nil %>
+    <%= hidden_field_tag :series, company.nfe_series, id: nil %>
+    <%= hidden_field_tag :current_number, company.current_nfe_number, id: nil %>
+    <%= label_tag "next_number_#{company.id}", "Próximo número · #{company.environment_label} · série #{company.nfe_series}", class: 'field-label' %>
+    <div class="d-flex gap-2">
+      <%= number_field_tag :next_number, nil, id: "next_number_#{company.id}", required: true, min: 1, max: 999999999,
+                           step: 1, inputmode: 'numeric', class: 'field-input', placeholder: "Atual #{company.current_nfe_number}" %>
+      <%= submit_tag 'Salvar número', class: 'btn btn-export' %>
+    </div>
+    <p>Rejeição 539? Confira o último número usado nos outros emissores e informe o próximo livre. Ele vale para qualquer pedido desta empresa na série e no ambiente indicados. Salvar não emite nem altera notas.</p>
+  <% end %>
+<% end %>
