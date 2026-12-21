@@ -63,16 +63,13 @@ module Whatsapp
             WHERE a.conversation_id = whatsapp_conversations.id
               AND a.action = 'reopen' AND a.created_at >= :cutoff
           )
-          AND EXISTS (
-            SELECT 1 FROM whatsapp_messages m
-            WHERE m.id = (
-              SELECT latest.id FROM whatsapp_messages latest
-              WHERE latest.conversation_id = whatsapp_conversations.id
-              ORDER BY latest.sent_at DESC, latest.id DESC LIMIT 1
-            )
-            AND m.direction = 'outgoing' AND m.state IN ('sent', 'delivered', 'read')
-            AND m.deleted_at IS NULL AND m.sent_at < :cutoff
-          )
+          AND (
+            SELECT m.direction = 'outgoing' AND m.state IN ('sent', 'delivered', 'read')
+              AND m.deleted_at IS NULL AND m.sent_at < :cutoff
+            FROM whatsapp_messages m
+            WHERE m.conversation_id = whatsapp_conversations.id
+            ORDER BY m.sent_at DESC, m.id DESC LIMIT 1
+          ) = 1
         SQL
     end
   end

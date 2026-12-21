@@ -83,6 +83,7 @@ jobs:
       - name: Install asset dependencies
         run: npm ci
       - name: Bootstrap original schema in an empty disposable database
+        id: db
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
         run: |
@@ -100,6 +101,7 @@ jobs:
           node --check app/javascript/whatsapp_support.js
           bundle exec rails test test/controllers/whatsapp test/services/whatsapp test/services/ai/customer_contact_test.rb
       - name: Verify a real WhatsApp worker schedules and closes an overdue conversation
+        if: success() || (failure() && steps.db.outcome == 'success')
         env:
           REDIS_URL: redis://127.0.0.1:6379/9
           WHATSAPP_AUTO_CLOSE_TEST: '1'

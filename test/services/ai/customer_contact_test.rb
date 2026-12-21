@@ -1,8 +1,10 @@
 require 'test_helper'
 require 'webmock/minitest'
+require 'active_support/testing/constant_stubbing'
 
 class Ai::CustomerContactTest < ActiveSupport::TestCase
   include ActiveJob::TestHelper
+  include ActiveSupport::Testing::ConstantStubbing
   # Cada caso cria sua conexão e pedido. As fixtures globais duplicam IDs Shopify.
   self.fixture_table_names = []
 
@@ -14,6 +16,9 @@ class Ai::CustomerContactTest < ActiveSupport::TestCase
   EVO_ENV = { 'WHATSAPP_EVOLUTION_URL' => EVO, 'WHATSAPP_EVOLUTION_API_KEY' => 'k', 'WHATSAPP_WEBHOOK_BASE_URL' => 'https://honey.test' }.freeze
 
   def setup
+    [Profile::ADMIN, Profile::MANAGER, Profile::USER].each do |id|
+      Profile.find_or_create_by!(id: id) { |profile| profile.name = "Perfil #{id}" }
+    end
     WebMock.reset_executed_requests!
     @tracking_env = ENV['AI_TRACKING_NOTICE']
     ENV['AI_TRACKING_NOTICE'] = 'on'
@@ -72,7 +77,10 @@ class Ai::CustomerContactTest < ActiveSupport::TestCase
 
   test 'não conseguiu corrigir: entra na fila e chama o cliente no WhatsApp do suporte, no número que o WhatsApp conhece' do
     contact = nil
-    assert_enqueued_jobs(1, only: AiCustomerContactPumpJob) { contact = ask }
+    # O Redis mantém a chave de outros casos após o rollback do MySQL.
+    stub_const(AiCustomerContactPumpJob, :SCHEDULED, "test:contact-pump:#{SecureRandom.uuid}") do
+      assert_enqueued_jobs(1, only: AiCustomerContactPumpJob) { contact = ask }
+    end
     assert_equal 'aguardando_numero', contact.status
 
     whatsapp_has
