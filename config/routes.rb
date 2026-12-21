@@ -24,6 +24,7 @@ Rails.application.routes.draw do
       end
     end
     resources :automations, only: [:index, :show, :create, :update, :destroy] do
+      patch :auto_close, on: :collection
       member do
         post :simulate
         post :rules, action: :create_rule

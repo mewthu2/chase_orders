@@ -10,6 +10,61 @@ class WhatsappAutomationsTest < ActionDispatch::IntegrationTest
     sign_in @agent
     get whatsapp_automations_path
     assert_response :forbidden
+    patch auto_close_whatsapp_automations_path, params: { enabled: 'false' }
+    assert_response :forbidden
+    assert_empty Whatsapp::Setting.all
+  end
+
+  test 'one global switch persists across visits without changing the agent or creating a setting on read' do
+    sign_in @admin
+    agent = @a.automations.create!(name: 'Vendas', enabled: true)
+    get whatsapp_automations_path
+    assert_response :success
+    assert_select 'button[role=switch][aria-checked=true]:not([disabled])', count: 1
+    assert_select 'form[action=?] input[name=enabled][value=false]', auto_close_whatsapp_automations_path
+    assert_empty Whatsapp::Setting.all
+
+    2.times do
+      patch auto_close_whatsapp_automations_path, params: { enabled: 'false' }
+      assert_redirected_to whatsapp_automations_path
+    end
+    refute Whatsapp::Setting.sole.auto_close_enabled?
+    follow_redirect!
+    assert_select 'button[role=switch][aria-checked=false]', text: /Desativado/
+    assert_select 'form[action=?] input[name=enabled][value=true]', auto_close_whatsapp_automations_path
+    assert agent.reload.enabled?
+
+    patch auto_close_whatsapp_automations_path, params: { enabled: 'true' }
+    assert_redirected_to whatsapp_automations_path
+    follow_redirect!
+    assert_select 'button[role=switch][aria-checked=true]', text: /Ativado/
+    assert Whatsapp::Setting.sole.auto_close_enabled?
+    assert agent.reload.enabled?
+  end
+
+  test 'malformed submissions never enable the switch' do
+    sign_in @admin
+    Whatsapp::Setting.set_auto_close!(false)
+    [nil, 'wrong', ['true']].each do |enabled|
+      patch auto_close_whatsapp_automations_path, params: { enabled: enabled }
+      assert_response :unprocessable_entity
+      refute Whatsapp::Setting.auto_close_enabled?
+    end
+  end
+
+  test 'server pause is visible and cannot be bypassed or change the stored preference' do
+    previous = ENV['WHATSAPP_AUTO_CLOSE_ENABLED']
+    sign_in @admin
+    Whatsapp::Setting.set_auto_close!(true)
+    ENV['WHATSAPP_AUTO_CLOSE_ENABLED'] = 'false'
+    get whatsapp_automations_path
+    assert_select 'button[role=switch][aria-checked=false][disabled]'
+    patch auto_close_whatsapp_automations_path, params: { enabled: 'false' }
+    assert_redirected_to whatsapp_automations_path
+    assert Whatsapp::Setting.sole.auto_close_enabled?
+    refute Whatsapp::Setting.auto_close_enabled?
+  ensure
+    ENV['WHATSAPP_AUTO_CLOSE_ENABLED'] = previous
   end
 
   test 'admin creates an automation from what was learned, edits and teaches a gap' do

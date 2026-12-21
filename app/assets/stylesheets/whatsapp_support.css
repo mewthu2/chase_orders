@@ -2061,6 +2061,13 @@
 .wa-auto-power.is-on { border-color: #00a884; }
 .wa-auto-power.is-on .wa-auto-switch { background: #00a884; }
 .wa-auto-power.is-on .wa-auto-switch i { transform: translateX(16px); }
+.wa-auto-close { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 24px; }
+.wa-auto-close > div { flex: 1 1 26rem; }
+.wa-auto-close p { margin: 4px 0 0; color: var(--text-2, #a7b1bf); font-size: 0.88rem; line-height: 1.5; }
+.wa-auto-close form { margin: 0; }
+.wa-auto-close .wa-auto-power { min-height: 44px; min-width: 152px; }
+.wa-auto-close .wa-auto-power:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.wa-auto-close .wa-auto-power:disabled { cursor: not-allowed; opacity: 0.7; }
 .wa-auto-live { border-color: rgba(0, 168, 132, 0.5) !important; background: rgba(0, 168, 132, 0.1) !important; }
 .wa-auto-live > i { color: #06cf9c; animation: wa-blink 1.6s ease-in-out infinite; }
 .wa-auto-rules { display: grid; gap: 8px; }
