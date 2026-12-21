@@ -232,6 +232,10 @@ Rails.application.routes.draw do
   scope 'logistica' do
     resources :stock_entries, path: 'notas-de-entrada', only: %i[index show create destroy] do
       member { get :xml }
+      resource :catalog_preview, path: 'vinculos', controller: 'stock_entry_previews', only: %i[show create] do
+        patch 'itens/:item_id', action: :link, as: :item
+        delete 'itens/:item_id', action: :unlink
+      end
     end
     resource :stock_placement_config, path: 'colocacao-de-estoque/configuracoes', only: %i[edit update]
     resources :stock_placements, path: 'colocacao-de-estoque', only: %i[index show] do

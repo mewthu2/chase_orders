@@ -10,6 +10,7 @@ class StockEntry < ApplicationRecord
   belongs_to :company, optional: true
   belongs_to :created_by, class_name: 'User', optional: true
   has_many :items, -> { order(:position) }, class_name: 'StockEntryItem', dependent: :delete_all
+  has_one :simulation, class_name: 'StockEntrySimulation'
   has_many :placements, class_name: 'StockPlacement', dependent: :destroy
   has_one_attached :xml
 

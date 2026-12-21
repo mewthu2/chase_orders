@@ -57,6 +57,12 @@ module Tiny::Products
   end
 
   def self.assert_cost
+    # A listagem de IDs e o job de custos chegam aqui. A prévia das entradas mantém a importação ativa.
+    if ENV['TINY_02_COST_IMPORT_ENABLED'] == 'false'
+      Rails.logger.info 'Importação periódica de custos do Tiny 02 desativada.'
+      return
+    end
+
     token_tiny2 = ENV.fetch('TOKEN_TINY2_PRODUCTION')
 
     products = Product.select(:id, :tiny_2_id, :cost)

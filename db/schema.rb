@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_050000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_120000) do
   create_table "active_storage_attachments", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -1385,6 +1385,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_050000) do
     t.index ["created_by_id"], name: "index_stock_entries_on_created_by_id"
   end
 
+  create_table "stock_entry_item_links", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.bigint "stock_entry_item_id", null: false
+    t.bigint "product_id"
+    t.bigint "user_id"
+    t.string "ignored_reason"
+    t.boolean "remember", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["product_id"], name: "index_stock_entry_item_links_on_product_id"
+    t.index ["stock_entry_item_id"], name: "index_stock_entry_item_links_on_stock_entry_item_id", unique: true
+    t.index ["user_id"], name: "index_stock_entry_item_links_on_user_id"
+  end
+
   create_table "stock_entry_items", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.bigint "stock_entry_id", null: false
     t.integer "position", null: false
@@ -1403,6 +1416,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_050000) do
     t.datetime "updated_at", null: false
     t.index ["stock_entry_id", "sku"], name: "index_stock_entry_items_on_stock_entry_id_and_sku"
     t.index ["stock_entry_id"], name: "index_stock_entry_items_on_stock_entry_id"
+  end
+
+  create_table "stock_entry_simulations", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.bigint "stock_entry_id", null: false
+    t.bigint "user_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["stock_entry_id"], name: "index_stock_entry_simulations_on_stock_entry_id", unique: true
+    t.index ["user_id"], name: "index_stock_entry_simulations_on_user_id"
   end
 
   create_table "stock_placement_configs", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
@@ -2003,7 +2025,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_050000) do
   add_foreign_key "stock_corrections", "users"
   add_foreign_key "stock_entries", "companies"
   add_foreign_key "stock_entries", "users", column: "created_by_id"
+  add_foreign_key "stock_entry_item_links", "products"
+  add_foreign_key "stock_entry_item_links", "stock_entry_items", on_delete: :cascade
+  add_foreign_key "stock_entry_item_links", "users", on_delete: :nullify
   add_foreign_key "stock_entry_items", "stock_entries"
+  add_foreign_key "stock_entry_simulations", "stock_entries", on_delete: :cascade
+  add_foreign_key "stock_entry_simulations", "users", on_delete: :nullify
   add_foreign_key "stock_placement_configs", "companies"
   add_foreign_key "stock_placement_configs", "operation_natures"
   add_foreign_key "stock_placements", "stock_entries"
