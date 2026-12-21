@@ -7,8 +7,8 @@ class FiscalNoteListsController < ApplicationController
     'atacado' => { screens: [:finance_orders], kinds: %w[sale], title: 'Notas do Atacado',
                    subtitle: 'NF-e dos pedidos de atacado, mês a mês, com o status do pedido e a baixa das parcelas do boleto.',
                    icon: 'fas fa-file-invoice-dollar' },
-    'logistica' => { screens: %i[store_supply b2b_transfers], kinds: %w[stock_transfer b2c_transfer], title: 'Notas da Logística',
-                     subtitle: 'NF-e do abastecimento das lojas e das transferências B2B ⇄ B2C, mês a mês.', icon: 'fas fa-truck-fast' }
+    'logistica' => { screens: %i[store_supply b2b_transfers], kinds: %w[stock_transfer b2c_transfer], placements: true, title: 'Notas da Logística',
+                     subtitle: 'NF-e do abastecimento das lojas, das transferências B2B ⇄ B2C e as remessas da Colocação de estoque, mês a mês.', icon: 'fas fa-truck-fast' }
   }.freeze
   ZIP_STATUSES = %w[autorizada cancelada].freeze
   MAX_ZIP_NOTES = 2000
@@ -62,8 +62,14 @@ class FiscalNoteListsController < ApplicationController
 
   private
 
-  def list_note
-    FiscalNote.joins(:b2b_order).where(b2b_orders: { kind: B2bOrder.kinds.values_at(*list[:kinds]) }).find(params[:id])
+  def list_note = area_notes.find(params[:id])
+
+  # As notas da área: as dos pedidos dos tipos dela e, na Logística, as remessas da Colocação de estoque (sem pedido).
+  def area_notes
+    kinds = { b2b_orders: { kind: B2bOrder.kinds.values_at(*list[:kinds]) } }
+    return FiscalNote.joins(:b2b_order).where(kinds) unless list[:placements]
+
+    FiscalNote.left_joins(:b2b_order).where(kinds).or(FiscalNote.left_joins(:b2b_order).where.not(stock_placement_id: nil))
   end
 
   def list_key = LISTS.key?(params[:list]) ? params[:list] : 'atacado'
@@ -73,8 +79,7 @@ class FiscalNoteListsController < ApplicationController
   # Notas da área no mês escolhido (o atual quando não há mês na URL; "todos" tira o mês) e no ambiente
   # escolhido (produção quando não há ambiente na URL).
   def scope
-    out = FiscalNote.joins(:b2b_order).where(b2b_orders: { kind: B2bOrder.kinds.values_at(*list[:kinds]) })
-                    .includes(:company, :xml_attachment, b2b_order: order_preloads).recent
+    out = area_notes.includes(:company, :xml_attachment, b2b_order: order_preloads, stock_placement: :stock_entry).recent
     out = out.where(environment: params[:amb] == 'homologacao' ? :homologacao : :producao) unless params[:amb] == 'todos'
     range = month_range
     range ? out.where('COALESCE(fiscal_notes.issued_at, fiscal_notes.created_at) BETWEEN ? AND ?', range.begin, range.end) : out

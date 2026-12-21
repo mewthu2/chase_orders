@@ -149,6 +149,34 @@ class StockPlacementsTest < ActionDispatch::IntegrationTest
     assert_match 'certificado', flash[:alert] # passou da conferência sem "ciente"; a empresa de teste não tem certificado
   end
 
+  test 'P e N da colocacao: na lista da colocacao e a remessa em Notas da Logistica' do
+    sign_in @admin
+    upload_xml
+    entry = StockEntry.last
+    upload_csv(entry, 'log02', "sku;estoque\nTAI-1824-P;141\nTAI-1824-M;141\nTAI-1825-G;110\n")
+    placement = entry.reload.placement('log02')
+    note = FiscalNote.create!(company: @company, stock_placement: placement, role: 'remessa', number: 777, series: 4, environment: :producao,
+                              status: :rejeitada, total_value: 50, issued_at: Time.current, access_key: format('%044d', 777))
+
+    get stock_placements_path
+    assert_response :success
+    assert_select "a.pg-pn[data-sp-open='#{stock_placement_path(entry)}']", text: 'P'
+    n = css_select('a.pg-pn.is-err').first
+    assert n, 'N da remessa na cor da situação'
+    assert_includes n.text, '777'
+    assert_includes n['href'], logistics_fiscal_notes_path
+    assert_includes n['href'], 'q=777'
+
+    get logistics_fiscal_notes_path(tipo: 'colocacao')
+    assert_response :success
+    assert_select "tr[data-pg-row='#{note.id}']"
+    assert_select "tr[data-pg-row='#{note.id}'] a.pg-pn[href='#{stock_placements_path(abrir: entry.id)}']", text: 'P'
+    assert_match 'Entrada 2191', response.body
+
+    get logistics_fiscal_notes_path(tipo: 'remessa')
+    assert_select "tr[data-pg-row='#{note.id}']", count: 0
+  end
+
   test 'configuracoes salvam empresa, natureza e destinatario de cada lado' do
     sign_in @admin
     get edit_stock_placement_config_path

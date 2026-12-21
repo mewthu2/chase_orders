@@ -14,7 +14,8 @@ module FiscalNoteListsHelper
     'sale' => ['Venda', 'blue', 'Nota do pedido de atacado.'],
     'stock_transfer' => ['Abastecimento', 'orange', 'Nota do abastecimento de uma loja.'],
     'b2c_transfer' => ['Transferência', 'purple', 'Nota da transferência entre o estoque de atacado (B2B) e a loja online (B2C).'],
-    'remessa' => ['Remessa', 'gray', 'Nota de remessa da transferência ou do abastecimento (a segunda nota do pedido, o N.r).']
+    'remessa' => ['Remessa', 'gray', 'Nota de remessa da transferência ou do abastecimento (a segunda nota do pedido, o N.r).'],
+    'colocacao' => ['Colocação', 'blue', 'Nota de remessa da Colocação de estoque (entrada de fornecedor para o Log02 ou o Log03).']
   }.freeze
   FISCAL_LIST_ENVIRONMENTS = { 'producao' => ['Produção', 'green', 'Nota de verdade, com valor fiscal.'],
                                'homologacao' => ['Homologação', 'yellow', 'Nota de teste, sem valor fiscal.'] }.freeze
@@ -35,7 +36,19 @@ module FiscalNoteListsHelper
         content_tag(:span, "##{order.id}", class: 'mono')
       end
     end
+    placement_row = lambda do |note|
+      entry = note.stock_placement.stock_entry
+      { id: note.id, record: note, num: note.number, serieTxt: "Série #{note.series}", serie: note.series, st: note.status,
+        tipo: 'colocacao', empresa: note.company.selection_label, amb: note.environment,
+        pedido: placement_pn_cell(entry, label: "Entrada #{entry.number}"),
+        dest: "#{note.stock_placement.label} · #{entry.supplier_name}", valor: note.total_value.to_f, pag: note.payment_method.presence || '—',
+        emissao: note.issued_at || note.created_at, natureza: note.operation_nature.presence || '—', cfop: note.cfop_summary.presence || '—',
+        chave: note.access_key.to_s.scan(/\d{1,4}/).join(' ').presence || '—', protocolo: note.protocol.presence || '—', erro: note.error_message,
+        ost: nil, consultor: '—', vendedor: '—' }
+    end
     map = lambda do |note|
+      next placement_row.call(note) if note.b2b_order_id.nil? && note.stock_placement_id
+
       order = note.b2b_order
       receipt = finance_receipt(order, today) unless logistics
       rec_html = finance_receipt_cell(order, receipt, today) unless logistics
@@ -58,7 +71,8 @@ module FiscalNoteListsHelper
     end
     type_sql = lambda do |s, v|
       case v
-      when 'remessa' then s.where(role: 'remessa')
+      when 'remessa' then s.where(role: 'remessa', stock_placement_id: nil)
+      when 'colocacao' then s.where.not(stock_placement_id: nil)
       when *B2bOrder.kinds.keys then s.where(role: nil, b2b_orders: { kind: B2bOrder.kinds[v] })
       else s
       end
@@ -91,7 +105,7 @@ module FiscalNoteListsHelper
       conds << ActiveRecord::Base.sanitize_sql_array(['(fiscal_notes.status <> ? AND b2b_orders.status IN (?))', cancelled, order_values]) if order_values.any?
       conds.any? ? s.where(conds.join(' OR ')) : s.none
     end
-    types = FISCAL_LIST_TYPES.slice(*(logistics ? %w[stock_transfer b2c_transfer remessa] : %w[sale]))
+    types = FISCAL_LIST_TYPES.slice(*(logistics ? %w[stock_transfer b2c_transfer remessa colocacao] : %w[sale]))
 
     HoneyQueryTable.new(params, scope: scope, map: map, search: search, page_size: 50, unit: 'notas', unit1: 'nota', sort: { k: :emissao, dir: -1 },
       attrs: { st: :status, empresa: :company_id, pag: :payment_method },
@@ -125,7 +139,7 @@ module FiscalNoteListsHelper
       filters: [
         { id: :mes, type: :month, label: 'Mês', tip: 'Mês de emissão da nota. As setas trocam de mês, o calendário escolhe de um dia a outro e no fim da lista dá para ver todos os meses.' },
         { id: :q, type: :search, label: 'Buscar', ph: 'Número, pedido, empresa ou chave…', tip: 'Procura no número da nota, no pedido, na empresa e na chave de acesso.' },
-        ({ id: :tipo, type: :select, label: 'Tipo', col: :tipo, options: types.map { |k, v| [k, v[0]] }, all: 'Todos os tipos', tip: 'Abastecimento, transferência B2B ⇄ B2C ou a nota de remessa.' } if logistics),
+        ({ id: :tipo, type: :select, label: 'Tipo', col: :tipo, options: types.map { |k, v| [k, v[0]] }, all: 'Todos os tipos', tip: 'Abastecimento, transferência B2B ⇄ B2C, a nota de remessa ou a remessa da Colocação de estoque.' } if logistics),
         { id: :status, type: :select, label: 'Situação', col: :st, all: 'Todas as situações', tip: 'Em que ponto a nota está.' },
         ({ id: :ost, type: :select, label: 'Status do pedido', col: :ost, all: 'Todos os status', options: order_statuses.map { |k, v| [k, v[0]] },
            tip: 'Em que ponto está o pedido, da aprovação no Log02 até a entrega.' } unless logistics),

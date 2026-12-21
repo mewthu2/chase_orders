@@ -1,5 +1,5 @@
 <% content_for :title, 'Colocação de Estoque' %>
-<% table = stock_entries_table(@entries) %>
+<% table = stock_entries_table(@entries, pn: true) %>
 <% ready = StockPlacement::SIDES.keys.all? { |s| StockPlacementConfig.for(s).ready? } %>
 
 <%= hc_page_header 'Colocação de Estoque', 'Divida cada nota de entrada entre o Correios Log02 e o Log03 com um CSV ou Excel (SKU na coluna A, quantidade na B) e gere a nota de remessa de cada lado.', icon: 'fas fa-boxes-stacked' do %>

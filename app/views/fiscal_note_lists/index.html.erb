@@ -41,6 +41,7 @@
         link: ->(r) {
           note = r[:record]
           if screen_can?(:fiscal_notes) then fiscal_note_path(note)
+          elsif note.b2b_order_id.nil? && note.stock_placement then stock_placements_path(abrir: note.stock_placement.stock_entry_id)
           elsif wholesale && !can_order then edit_finance_order_path(note.b2b_order_id, return_to: request.fullpath)
           else b2b_order_edit_path(note.b2b_order, tab: 'nota', anchor: ('remessaNote' if note.remessa?))
           end
