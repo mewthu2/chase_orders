@@ -56,8 +56,8 @@ module Navigation
           sub('Visão geral'),
           link('log03-funil', 'Funil de Pedidos', 'fas fa-stream', 'Quantos pedidos estão em cada etapa e quais travaram.',
                path: ->(v) { v.correios_pipeline_dashboard_index_path }, perm: 'dashboard_correios', active: page('dashboard', 'correios_pipeline')),
-          link('log03-acomp', 'Acompanhamento', 'fas fa-route', 'Em que etapa está cada pedido.',
-               path: ->(v) { v.order_correios_tracking_dashboard_index_path }, perm: 'dashboard_correios', active: page('dashboard', 'order_correios_tracking')),
+          link('log03-pend', 'Pendências', 'fas fa-triangle-exclamation', 'Só os pedidos travados, com o erro e o que o agente já fez.',
+               path: ->(v) { v.pendencies_dashboard_index_path }, perm: 'dashboard_correios', active: page('dashboard', 'pendencies')),
           sub('Etapas do envio', steps: true),
           link('log03-criacao', 'Criação de Pedidos', 'fas fa-plus-circle', 'Cria no Correios os pedidos "preparando envio" do Tiny.', step: 1,
                path: ->(v) { v.order_correios_create_dashboard_index_path }, perm: 'dashboard_correios', active: page('dashboard', 'order_correios_create')),
@@ -90,8 +90,8 @@ module Navigation
       area('logistica', [
         group('log02', 'Envios Log02', 'fas fa-truck', 'Envios do atacado pelo Correios: da aprovação ao rastreio (etapas 1 a 4).', aka: 'Correios B2B', children: [
           sub('Visão geral'),
-          link('log02-acomp', 'Acompanhamento', 'fas fa-route', 'Em que etapa está cada pedido do atacado.',
-               path: ->(v) { v.order_correios_tracking_b2b_dashboard_index_path }, perm: 'dashboard_correios_b2b', active: page('dashboard', 'order_correios_tracking_b2b')),
+          link('log02-pend', 'Pendências', 'fas fa-triangle-exclamation', 'Só os pedidos do atacado travados, com o erro e o que o agente já fez.',
+               path: ->(v) { v.pendencies_b2b_dashboard_index_path }, perm: 'dashboard_correios_b2b', active: page('dashboard', 'pendencies_b2b')),
           sub('Etapas do envio', steps: true),
           link('log02-aprovar', 'Pedidos p/ Aprovar', 'fas fa-clipboard-check', 'Decida quais pedidos do atacado seguem para o Correios.', step: 1,
                path: ->(v) { v.order_correios_create_b2b_dashboard_index_path }, perm: 'dashboard_correios_b2b', active: page('dashboard', 'order_correios_create_b2b')),

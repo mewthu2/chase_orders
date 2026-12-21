@@ -668,6 +668,40 @@
     ]
    ]
   },
+  "log03-pend": {
+   "title": "Pendências dos envios (Log03)",
+   "flow": "log03",
+   "purpose": "Ver só os pedidos travados em alguma etapa do envio (criação no Correios, nota, XML, rastreio), com o erro, o tipo do problema e o que o Agente de Completude já fez.",
+   "when": "Todo dia, no lugar de olhar etapa por etapa: o que não está aqui está andando sozinho.",
+   "actions": [
+    "Filtros",
+    "Atualizar agora",
+    "Verificar tentativas",
+    "Abrir a etapa"
+   ],
+   "statuses": [
+    [
+     "Agente corrigiu",
+     "O agente gravou a correção; a rotina segue na próxima rodada.",
+     "green"
+    ],
+    [
+     "Precisa de alguém",
+     "O agente olhou e não achou correção segura.",
+     "yellow"
+    ],
+    [
+     "Agente falhou",
+     "O agente tentou e deu erro.",
+     "red"
+    ],
+    [
+     "Agente ainda não atuou",
+     "Ele age depois de 3 erros seguidos e 30 minutos parado.",
+     "blue"
+    ]
+   ]
+  },
   "log03-criacao": {
    "title": "Criação de Pedidos no Correios (Log03)",
    "flow": "log03",
@@ -901,6 +935,41 @@
      "Não se Aplica",
      "Outra transportadora: não tem rastreio.",
      "gray"
+    ]
+   ]
+  },
+  "log02-pend": {
+   "title": "Pendências dos envios (Log02)",
+   "flow": "log02",
+   "purpose": "Ver só os pedidos travados em alguma etapa do envio (criação no Correios, nota, XML, rastreio), com o erro, o tipo do problema e o que o Agente de Completude já fez.",
+   "when": "Todo dia, no lugar de olhar etapa por etapa: o que não está aqui está andando sozinho.",
+   "actions": [
+    "Filtros",
+    "Atualizar agora",
+    "Verificar tentativas",
+    "Abrir a etapa",
+    "Rodar agora"
+   ],
+   "statuses": [
+    [
+     "Agente corrigiu",
+     "O agente gravou a correção; a rotina segue na próxima rodada.",
+     "green"
+    ],
+    [
+     "Precisa de alguém",
+     "O agente olhou e não achou correção segura.",
+     "yellow"
+    ],
+    [
+     "Agente falhou",
+     "O agente tentou e deu erro.",
+     "red"
+    ],
+    [
+     "Agente ainda não atuou",
+     "Ele age depois de 3 erros seguidos e 30 minutos parado.",
+     "blue"
     ]
    ]
   },

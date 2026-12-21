@@ -1,0 +1,208 @@
+<%# Pendências dos envios (Log03 e Log02), no lugar do Acompanhamento, com o Agente de Completude no centro:
+    o painel do agente, como funciona, o que precisa de uma pessoa (com o que fazer e "Ensinar o agente"),
+    o que o agente está cuidando e a lista completa com filtros. Locais: channel ('b2c'/'b2b'), perm. %>
+<% b2b = channel == 'b2b' %>
+<% svc = Shipping::Pendencies %>
+<% title = b2b ? 'Pendências · Log02' : 'Pendências · Log03' %>
+<% content_for :title, title %>
+<% ago = ->(t) {
+     s = (Time.current - t).to_i
+     if s < 3600 then "#{[s / 60, 1].max} min"
+     elsif s < 86_400 then "#{s / 3600} h"
+     else "#{s / 86_400} dia#{'s' if s >= 172_800}"
+     end
+   } %>
+<% steps = (b2b ? svc::B2B_STEPS.values.map { |s, label, _| [s, label] } : svc::B2C_STEPS.values).to_h %>
+<% step_paths = if b2b
+     { 2 => order_correios_create_queue_b2b_dashboard_index_path, 3 => send_xml_b2b_dashboard_index_path, 4 => push_tracking_b2b_dashboard_index_path }
+   else
+     { 1 => order_correios_create_dashboard_index_path, 2 => invoice_emition_dashboard_index_path, 3 => send_xml_dashboard_index_path, 4 => push_tracking_dashboard_index_path }
+   end %>
+<% order_ids = b2b ? @rows.map { |r| r.order.id } : [] %>
+<% notes = b2b ? FiscalNote.latest_by_order(order_ids) : {} %>
+<% remessas = b2b ? FiscalNote.latest_by_order(order_ids, role: 'remessa') : {} %>
+<% person, agent_rows = @rows.partition { |r| svc.needs_person?(r) } %>
+<% today = svc.agent_today(channel) %>
+<% enabled = AiAgentSetting.current.enabled && ENV['AI_DOCTOR'] != 'off' %>
+<% last_run = AiDoctorJob.last_run_at %>
+<% can_run = screen_can?(:agent_completude, :execute) %>
+<% can_teach = screen_can?(:agent_completude, :edit) %>
+<% can_step = b2b && screen_can?(perm, :execute) %>
+<% order_cell = ->(r) { b2b ? b2b_pn_cell(r.order, notes[r.order.id], remessa: remessas[r.order.id]) : content_tag(:span, r.order_ref, class: 'mono') } %>
+<% attempts_url = ->(r) { b2b ? verify_attempts_attempts_path(b2b_order_id: r.order.id) : verify_attempts_attempts_path(tiny_order_id: r.attempt.tiny_order_id || r.attempt.order_correios_id) } %>
+<% teachable = ->(r) { can_teach && r.fix && %w[sem_alteracao falhou].include?(r.fix.status) } %>
+
+<%= hc_page_header title, "O Agente de Completude cuida dos pedidos do #{b2b ? 'atacado (Log02)' : 'site (Log03)'} que travam no envio. Aqui aparece só o que travou: o resto está andando sozinho.", icon: 'fas fa-robot' do %>
+  <%= link_to url_for(request.query_parameters.merge(atualizar: 1)), class: 'btn btn-secondary', data: { tip: "A lista fica guardada por 3 minutos#{" (montada às #{l(@pendencies_at, format: '%H:%M')})" if @pendencies_at}. Clique para refazer agora." } do %><i class="fas fa-rotate"></i>Atualizar<% end %>
+  <%= link_to attempts_path(channel: b2b ? 'b2b' : 'b2c'), class: 'btn btn-secondary' do %><i class="fas fa-paperclip"></i>Tentativas<% end %>
+<% end %>
+
+<div class="pg-blocks pd">
+  <%# ---- O agente ---- %>
+  <section class="pd-agent <%= enabled ? 'is-on' : 'is-off' %>">
+    <div class="pd-bot" aria-hidden="true"><span class="pd-bot-ring"></span><span class="pd-bot-ring is-2"></span><i class="fas fa-robot"></i></div>
+    <div class="pd-agent-main">
+      <div class="pd-agent-top">
+        <h3>Agente de Completude · <%= b2b ? 'Atacado (Log02)' : 'Site (Log03)' %></h3>
+        <%= hc_status(enabled ? 'Ligado' : 'Desligado', enabled ? 'green' : 'gray', tip: enabled ? 'Ele vigia as filas e corrige sozinho o que for seguro.' : 'Ligue em Agentes › Configuração.') %>
+      </div>
+      <p class="pd-agent-line">
+        <% if today[:last] %>
+          <i class="fas fa-wand-magic-sparkles"></i> Última ação há <%= ago.call(today[:last].created_at) %>: <%= today[:last].summary.to_s.truncate(140).presence || today[:last].subject %>
+        <% else %>
+          <i class="fas fa-mug-hot"></i> Nenhuma ação hoje neste canal<%= ' — tudo tranquilo' if @rows.empty? %>.
+        <% end %>
+        <% if last_run %><span class="pd-muted"> · Última varredura completa há <%= ago.call(last_run) %></span><% end %>
+      </p>
+      <div class="pd-stats">
+        <div class="pd-stat is-green"><b><%= today[:fixed] %></b><span>corrigiu hoje</span></div>
+        <div class="pd-stat is-blue"><b><%= agent_rows.size %></b><span>cuidando agora</span></div>
+        <div class="pd-stat is-yellow<%= ' is-alert' if person.any? %>"><b><%= person.size %></b><span>precisa de você</span></div>
+      </div>
+    </div>
+    <div class="pd-agent-acts">
+      <% if can_run && enabled %>
+        <%= button_to run_ai_fixes_path(return_to: request.fullpath), method: :post, class: 'btn btn-primary',
+                      form: { data: { hc_confirm: { title: 'Rodar o agente agora?', text: 'Ele confere os pedidos parados (NCM, CEP, nota rejeitada e filas) e corrige o que for seguro. Roda em segundo plano: atualize a página em alguns minutos.', ok: 'Rodar', icon: 'fas fa-wand-magic-sparkles' }.to_json } } do %>
+          <i class="fas fa-wand-magic-sparkles"></i>Rodar o agente agora
+        <% end %>
+      <% end %>
+      <% if screen_can?(:agent_completude) %>
+        <%= link_to ai_fixes_path, class: 'btn btn-ghost btn-sm' do %><i class="fas fa-clock-rotate-left"></i>O que ele fez<% end %>
+      <% end %>
+    </div>
+  </section>
+
+  <%# ---- Como funciona ---- %>
+  <ol class="pd-how">
+    <li><i class="fas fa-gears"></i><div><b>A rotina tenta</b><span>Criação no Correios, nota, XML e rastreio rodam sozinhos várias vezes por hora.</span></div></li>
+    <li><i class="fas fa-robot"></i><div><b>Travou? O agente age</b><span>Depois de 3 erros seguidos e 30 min parado, ele analisa e corrige NCM, CEP, nota e fila.</span></div></li>
+    <li><i class="fas fa-user-gear"></i><div><b>Não deu? Vem para você</b><span>Falta de estoque, postagem e o que ele não resolve aparecem em "Precisa de você", com o que fazer.</span></div></li>
+  </ol>
+
+  <% if b2b && @awaiting_approval.to_i.positive? %>
+    <div class="callout pg-banner"><i class="fas fa-clipboard-check"></i>
+      <div><strong><%= @awaiting_approval %> pedido<%= 's' if @awaiting_approval != 1 %> esperando aprovação</strong> para seguir ao Correios. Não é erro: é decisão de alguém.
+        <%= link_to 'Abrir Pedidos p/ Aprovar', order_correios_create_b2b_dashboard_index_path %></div></div>
+  <% end %>
+
+  <% if @rows.empty? %>
+    <div class="pd-zero"><i class="fas fa-circle-check"></i><h3>Nenhum pedido travado</h3><p>Todos os pedidos do <%= b2b ? 'atacado' : 'site' %> estão andando sozinhos. O agente continua de olho.</p></div>
+  <% end %>
+
+  <%# ---- Precisa de você ---- %>
+  <% if person.any? %>
+    <section class="pd-lane is-person">
+      <header><h4><i class="fas fa-user-gear"></i>Precisa de você <span class="pd-count"><%= person.size %></span></h4><span class="pd-muted">Do mais antigo para o mais novo</span></header>
+      <div class="pd-cards">
+        <% person.each do |r| %>
+          <% pr = svc::PROBLEMS[r.problem] %>
+          <% ag = svc::AGENT[r.agent_state] %>
+          <article class="pd-card" style="--c: <%= hc_tone(pr[1]) %>" id="pd-<%= r.key %>">
+            <div class="pd-card-head">
+              <div class="pd-card-id"><%= order_cell.call(r) %><span class="pd-cust"><%= r.customer.presence || '—' %></span></div>
+              <div class="pd-card-tags"><%= hc_status(pr[0], pr[1], tip: pr[2]) %><span class="pd-step"><i class="fas fa-location-dot"></i><%= r.step_label %></span><span class="pd-age" data-tip="Parado desde <%= l(r.since, format: '%d/%m %H:%M') %> · <%= r.tries %> tentativa<%= 's' if r.tries != 1 %>"><i class="fas fa-hourglass-half"></i><%= ago.call(r.since) %></span></div>
+            </div>
+            <dl class="pd-story">
+              <dt><i class="fas fa-circle-exclamation"></i>O que aconteceu</dt><dd><%= r.error.to_s.truncate(260) %></dd>
+              <dt><i class="fas fa-robot"></i>O agente</dt><dd><%= hc_status(ag[0], ag[1], tip: ag[2]) %> <%= r.fix&.summary.to_s.truncate(200) %></dd>
+              <dt><i class="fas fa-hand-point-right"></i>O que fazer</dt><dd class="pd-todo"><%= svc::GUIDANCE.dig(r.problem, channel) %></dd>
+            </dl>
+            <div class="pd-card-acts">
+              <% if can_step %>
+                <%= button_to run_honey_b2b_step_dashboard_index_path(id: r.order.id), method: :post, class: 'btn btn-primary btn-sm' do %><i class="fas fa-play"></i>Rodar a etapa agora<% end %>
+              <% end %>
+              <% if teachable.call(r) %>
+                <button type="button" class="btn btn-secondary btn-sm" data-pg-detail="teach-<%= r.fix.id %>"><i class="fas fa-graduation-cap"></i>Ensinar o agente</button>
+              <% end %>
+              <% if step_paths[r.step] %><%= link_to step_paths[r.step], class: 'btn btn-ghost btn-sm' do %><i class="fas fa-list-ol"></i>Abrir a etapa<% end %><% end %>
+              <%= link_to attempts_url.call(r), class: 'btn btn-ghost btn-sm', target: '_blank' do %><i class="fas fa-paperclip"></i>Tentativas<% end %>
+            </div>
+          </article>
+          <% if teachable.call(r) %>
+            <script type="text/html" id="teach-<%= r.fix.id %>">
+              <div class="backdrop" data-close="drawer"></div>
+              <%= form_with url: suggest_ai_fix_path(r.fix), method: :post, class: 'drawer', html: { role: 'dialog', 'aria-label': 'Ensinar o agente' } do %>
+                <%= hidden_field_tag :return_to, request.fullpath %>
+                <div class="drawer-head"><div class="page-icon is-area"><i class="fas fa-graduation-cap"></i></div><div><h2>Ensinar o agente</h2><p>Pedido <%= r.order_ref %>: diga como resolver. A correção é aplicada agora e vira regra para os próximos casos.</p></div><button type="button" class="icon-btn" data-close="drawer" aria-label="Fechar"><i class="fas fa-times"></i></button></div>
+                <div class="drawer-body"><div class="pg-fields">
+                  <div class="pg-fnote"><i class="fas fa-circle-exclamation"></i><span><%= r.error.to_s.truncate(300) %></span></div>
+                  <% if r.fix.kind == 'ncm' %>
+                    <div class="form-group pg-fg"><label class="field-label">NCM certo (8 dígitos)</label><%= text_field_tag :ncm, nil, class: 'field-input', inputmode: 'numeric', maxlength: 10 %></div>
+                  <% elsif %w[endereco fila].include?(r.fix.kind) && r.problem == 'endereco' %>
+                    <div class="form-group pg-fg"><label class="field-label">CEP</label><%= text_field_tag :cep, nil, class: 'field-input', inputmode: 'numeric' %></div>
+                    <div class="form-group pg-fg"><label class="field-label">Bairro</label><%= text_field_tag :bairro, nil, class: 'field-input' %></div>
+                    <div class="form-group pg-fg"><label class="field-label">Número</label><%= text_field_tag :numero, nil, class: 'field-input' %></div>
+                    <div class="form-group pg-fg"><label class="field-label">Complemento</label><%= text_field_tag :complemento, nil, class: 'field-input' %></div>
+                  <% end %>
+                  <div class="form-group pg-fg"><label class="field-label">Como resolver <span class="required">*</span></label><%= text_area_tag :note, nil, class: 'field-input', rows: 4, required: true, placeholder: 'Ex.: quando o Correios recusar o bairro, use o bairro do ViaCEP.' %></div>
+                </div></div>
+                <div class="drawer-foot"><button type="button" class="btn btn-ghost" data-close="drawer">Cancelar</button><button type="submit" class="btn btn-primary"><i class="fas fa-graduation-cap"></i>Ensinar e aplicar</button></div>
+              <% end %>
+            </script>
+          <% end %>
+        <% end %>
+      </div>
+    </section>
+  <% end %>
+
+  <%# ---- O agente está cuidando ---- %>
+  <% if agent_rows.any? %>
+    <section class="pd-lane is-agent">
+      <header><h4><i class="fas fa-robot"></i>O agente está cuidando <span class="pd-count"><%= agent_rows.size %></span></h4><span class="pd-muted">Não precisa fazer nada: ele age e a rotina tenta de novo</span></header>
+      <div class="pd-mini">
+        <% agent_rows.each do |r| %>
+          <% pr = svc::PROBLEMS[r.problem] %>
+          <% ag = svc::AGENT[r.agent_state] %>
+          <div class="pd-mini-row" style="--c: <%= hc_tone(ag[1]) %>">
+            <span class="pd-mini-dot"></span>
+            <span class="pd-mini-id"><%= order_cell.call(r) %></span>
+            <span class="pd-mini-txt"><b><%= ag[0] %></b> · <%= r.step_label %> · <%= pr[0] %><small><%= (r.fix&.summary.presence || r.error).to_s.truncate(150) %></small></span>
+            <span class="pd-age"><i class="fas fa-hourglass-half"></i><%= ago.call(r.since) %></span>
+            <%= link_to attempts_url.call(r), class: 'action-btn', target: '_blank', data: { tip: 'Verificar tentativas' }, 'aria-label': 'Verificar tentativas' do %><i class="fas fa-paperclip"></i><% end %>
+          </div>
+        <% end %>
+      </div>
+    </section>
+  <% end %>
+
+  <%# ---- Todas, com filtros ---- %>
+  <% if @rows.any? %>
+    <% table_rows = @rows.map do |r|
+         { id: r.key, record: r, ref: r.order_ref, pedido: order_cell.call(r), cliente: r.customer.presence || '—', etapa: r.step.to_s,
+           problema: r.problem, agente: r.agent_state, erro: r.error.to_s.truncate(400), tentativas: r.tries, desde: r.since,
+           agente_fez: r.fix&.summary.presence || '—', fazer: svc::GUIDANCE.dig(r.problem, channel) }
+       end %>
+    <% table = HoneyTable.new(params, rows: table_rows, unit: 'pendências', unit1: 'pendência', page_size: 25, sort: { k: :desde, dir: 1 },
+         cols: [
+           { k: :pedido, label: b2b ? 'Pedido' : 'Pedido (Tiny)', t: :html, main: true, nodetail: true },
+           { k: :ref, label: 'Número', t: :mono, hide: true, copy: true },
+           { k: :cliente, label: b2b ? 'Destino' : 'Cliente', sort: true },
+           { k: :etapa, label: 'Travou em', t: :status, map: steps.to_h { |s, label| [s.to_s, [label, 'blue', "Etapa #{s} do envio."]] }, sort: true },
+           { k: :problema, label: 'Problema', t: :status, map: svc::PROBLEMS },
+           { k: :agente, label: 'Agente', t: :status, map: svc::AGENT },
+           { k: :erro, label: 'Erro', hide: true },
+           { k: :agente_fez, label: 'O que o agente fez', hide: true },
+           { k: :fazer, label: 'O que fazer', hide: true },
+           { k: :tentativas, label: 'Tentativas', t: :qty, sort: true },
+           { k: :desde, label: 'Parado desde', t: :dt, sort: true }
+         ],
+         filters: [
+           { id: :q, type: :search, label: 'Buscar', ph: b2b ? 'Pedido, destino ou erro…' : 'Pedido, cliente ou erro…', cols: %i[ref cliente erro] },
+           { id: :etapa, type: :select, label: 'Etapa', col: :etapa, all: 'Todas as etapas' },
+           { id: :problema, type: :select, label: 'Problema', col: :problema, all: 'Todos os problemas' },
+           { id: :agente, type: :select, label: 'Agente', col: :agente, all: 'Todos' }
+         ]) %>
+    <%= hc_pg_table(table, title: 'Todas as pendências', icon: 'fas fa-table-list',
+          meta: 'Para filtrar e exportar. A espera normal do Correios ("indisponível para faturamento") e o rastreio dos primeiros 2 dias não contam.',
+          detail: { title: ->(r) { "Pedido #{r[:ref]}" }, fields: [['Erro completo', :erro], ['O que o agente fez', :agente_fez], ['O que fazer', :fazer]] },
+          actions: ->(r) {
+            row = r[:record]
+            safe_join([
+              (hc_row_action('fas fa-play', 'Rodar a etapa agora', run_honey_b2b_step_dashboard_index_path, method: :post, params: { id: row.order.id }) if can_step),
+              (link_to(content_tag(:i, '', class: 'fas fa-list-ol'), step_paths[row.step], class: 'action-btn', data: { tip: "Abrir a etapa: #{row.step_label}" }, 'aria-label': 'Abrir a etapa') if step_paths[row.step]),
+              link_to(content_tag(:i, '', class: 'fas fa-paperclip'), attempts_url.call(row), class: 'action-btn', target: '_blank', data: { tip: 'Verificar tentativas' }, 'aria-label': 'Verificar tentativas')
+            ].compact)
+          }) %>
+  <% end %>
+</div>

@@ -124,6 +124,8 @@ Rails.application.routes.draw do
       post :run_invoice_emition_now
       get :invoice_emition_b2b
       get :order_correios_tracking_b2b
+      get :pendencies
+      get :pendencies_b2b
       get :api_correios
       get :api_correios_b2b
       get :tracking

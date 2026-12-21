@@ -8,7 +8,7 @@ class DashboardController < ApplicationController
     invoice_emition_b2b
     order_correios_create_b2b order_correios_create_queue_b2b run_create_correios_b2b
     approve_order_b2b ignore_order_b2b approve_honey_order_b2b ignore_honey_order_b2b run_honey_b2b_step
-    order_correios_stock_errors_b2b order_correios_tracking_b2b api_correios_b2b
+    order_correios_stock_errors_b2b order_correios_tracking_b2b api_correios_b2b pendencies_b2b
   ].freeze
 
   # Actions usadas pelas duas telas (buscas via AJAX) — liberadas para quem
@@ -628,6 +628,22 @@ class DashboardController < ApplicationController
   # Só os pedidos do Honey, por etapa (o acompanhamento por tentativas era dos pedidos antigos do Tiny).
   def order_correios_tracking_b2b; end
 
+  # Pendências (no lugar do Acompanhamento): só os pedidos travados em alguma etapa, com o que o agente já fez.
+  # O Log03 percorre as tentativas de 7 dias: o resultado fica 3 minutos guardado ("Atualizar agora" refaz).
+  PENDENCIES_CACHE = 3.minutes
+
+  def pendencies
+    @rows = cached_pendencies('b2c') { Shipping::Pendencies.new.b2c }
+    render :pendencies, locals: { channel: 'b2c', perm: :dashboard_correios }
+  end
+
+  def pendencies_b2b
+    service = Shipping::Pendencies.new
+    @rows = cached_pendencies('b2b') { service.b2b }
+    @awaiting_approval = service.b2b_awaiting_approval
+    render :pendencies, locals: { channel: 'b2b', perm: :dashboard_correios_b2b }
+  end
+
   def correios_pipeline
     @period = params[:period].presence || '30'
 
@@ -701,6 +717,13 @@ class DashboardController < ApplicationController
   # Números da fila no padrão das telas novas: o que saiu hoje, o último erro de cada pedido
   # da fila e quando a rotina rodou pela última vez.
   # Colunas da Attempt para listas: sem xml_nota/requisition, que são textos grandes.
+  def cached_pendencies(channel, &block)
+    key = "shipping_pendencies/#{channel}"
+    Rails.cache.delete(key) if params[:atualizar].present?
+    @pendencies_at = Rails.cache.fetch("#{key}/at", expires_in: PENDENCIES_CACHE, force: params[:atualizar].present?) { Time.current }
+    Rails.cache.fetch(key, expires_in: PENDENCIES_CACHE, &block)
+  end
+
   def light_attempt_columns
     Attempt.column_names - %w[xml_nota requisition]
   end
