@@ -1,11 +1,13 @@
 require 'test_helper'
-require 'minitest/mock'
+require 'webmock/minitest'
 require_relative '../support/finance_factory'
 
 class StockEntryPreviewsTest < ActionDispatch::IntegrationTest
   include FinanceFactory
+  self.fixture_table_names = []
 
   def setup
+    Profile.find_or_create_by!(id: Profile::USER) { |profile| profile.name = 'Usuário' }
     @operator = finance_user
     @profile = Profile.create!(name: 'Vínculos de entrada')
     @profile.update!(screen_actions: { stock_entries: 'VE' })

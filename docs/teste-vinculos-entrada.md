@@ -23,10 +23,19 @@ O piloto salva a seleção de variantes e a revisão em duas tabelas de simulaç
 
 ## Validação técnica
 
-Executar no ambiente de teste preparado do projeto, com dados sintéticos e integrações externas bloqueadas.
+Executar no ambiente de teste preparado do projeto, com dados sintéticos e integrações externas bloqueadas. Estes arquivos dispensam as fixtures globais.
 
 ```sh
-RAILS_ENV=test bundle exec rails test test/controllers/stock_entry_previews_test.rb test/controllers/stock_placements_test.rb test/services/nfe/placement_generator_test.rb test/models/screen_test.rb
+RAILS_ENV=test bundle exec rails test test/controllers/stock_entry_previews_test.rb test/models/tiny/cost_import_test.rb
 ```
 
-Os testes geram as amostras em memória. Confirmar com a equipe se o custo futuro deverá ser separado por CNPJ comprador, quais unidades precisam de conversão e se haverá rateio de descontos ou frete. Antes da gravação real, revisar os agendamentos de `UpdateProductsCostJob`, os demais escritores de custo e a publicação para a Shopify. Este piloto não desliga o Tiny 02.
+Os testes geram as amostras em memória. Confirmar com a equipe se o custo futuro deverá ser separado por CNPJ comprador, quais unidades precisam de conversão e se haverá rateio de descontos ou frete.
+
+## Mudança futura da origem de custo
+
+A importação periódica do Tiny 02 continua ativa por padrão. Manter a variável `TINY_02_COST_IMPORT_ENABLED` ausente durante o piloto, inclusive se a versão de prévia for publicada. Revisar uma simulação não confirma uma compra real.
+
+1. Na versão que gravar o custo, prever a troca de origem entre rodadas da importação. Conferir que a versão ativa em produção contém a gravação por compra confirmada e que a função está habilitada. Manter o Tiny ativo se houver apenas simulação ou se o deploy falhar.
+2. Assim que essa versão estiver ativa, antes de liberar as primeiras confirmações, aplicar `TINY_02_COST_IMPORT_ENABLED=false` no HONEY. A alteração de configuração do Heroku reinicia os processos. Aguardar a conclusão e conferir a versão ativa nos processos web e de fila.
+3. Verificar a próxima rodada pelo registro “Importação periódica de custos do Tiny 02 desativada.” O bloqueio em `Tiny::Products.assert_cost` cobre a chamada direta de `UpdateProductsCostJob` e a chamada na listagem de produtos, inclusive via `SyncProductsSituationJob`. Manter os jobs de IDs, estoques e Shopify. A consulta pontual de `CreateNoteTinyJob` para produtos sem custo é separada e continua como está.
+4. Se houver reversão da versão que grava o custo, conferir a origem ativa antes de retomar a importação. Remover a variável ou definir `true` restabelece a leitura periódica. Avaliar o impacto nos custos já gravados antes de reativá-la.
