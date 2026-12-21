@@ -464,6 +464,7 @@ Rails.application.routes.draw do
 
   resources :fiscal_notes, only: [:index, :show, :new, :create] do
     collection do
+      patch 'empresas/:company_id/proximo-numero', action: :update_next_number, as: :update_next_number
       get :shopify
       post :create_from_shopify
     end

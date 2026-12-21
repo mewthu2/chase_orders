@@ -1,5 +1,8 @@
 class CompaniesController < ApplicationController
+  NUMBER_FIELDS = %i[next_nfe_number next_nfe_number_homologation].freeze
+
   guard_screen :companies
+  before_action :admin_only!, only: [:create, :update], if: -> { NUMBER_FIELDS.any? { |key| params[:company]&.key?(key) } }
   before_action :set_company, only: [:edit, :update, :destroy, :toggle_environment]
 
   def index
@@ -30,7 +33,19 @@ class CompaniesController < ApplicationController
     # Senha em branco sem arquivo novo = manter o certificado e a senha atuais.
     attrs = attrs.except(:certificate_password) if attrs[:certificate_password].blank? && attrs[:certificate_file].blank?
 
-    saved = Company.transaction do
+    saved = @company.with_lock do
+      # Salvar outro dado em uma aba antiga não pode desfazer um ajuste ou uma reserva da emissão.
+      NUMBER_FIELDS.each do |key|
+        original = params.dig(:original_numbers, key)
+        next unless original && attrs.key?(key)
+
+        if attrs[key] == original
+          attrs.delete(key)
+        elsif original != @company[key].to_s
+          @company.errors.add(:base, 'A numeração mudou. Confira os próximos números antes de salvar.')
+          raise ActiveRecord::Rollback
+        end
+      end
       (@company.update(attrs) && link_natures?) || raise(ActiveRecord::Rollback)
     end
     if saved
@@ -73,7 +88,7 @@ class CompaniesController < ApplicationController
     params.require(:company).permit(
       :legal_name, :trade_name, :cnpj, :state_registration, :municipal_registration, :cnae, :tax_regime,
       :street, :number, :complement, :neighbourhood, :city, :city_ibge_code, :state, :zip, :phone, :email,
-      :environment, :nfe_series, :next_nfe_number, :next_nfe_number_homologation,
+      :environment, :nfe_series, *NUMBER_FIELDS,
       :active, :certificate_file, :certificate_password, :location_id
     )
   end

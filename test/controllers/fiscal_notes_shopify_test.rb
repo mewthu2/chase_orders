@@ -6,8 +6,11 @@ require_relative '../support/nfe_company_factory'
 
 class FiscalNotesShopifyTest < ActionDispatch::IntegrationTest
   include NfeCompanyFactory
+  self.fixture_table_names = []
 
   def setup
+    Profile.find_or_create_by!(id: Profile::USER) { |profile| profile.name = 'Usuário' }
+    Profile.find_or_create_by!(id: Profile::ADMIN) { |profile| profile.name = 'Administrador' }
     @admin = User.create!(name: 'Admin Notas', email: 'admin_notas_shopify@example.com', password: 'password123')
     @admin.profiles << Profile.find(Profile::ADMIN)
     @company = create_nfe_company
@@ -85,6 +88,28 @@ class FiscalNotesShopifyTest < ActionDispatch::IntegrationTest
     assert_select '.flash-messages-container .alert', text: /CPF\/CNPJ válido/
     assert_select 'input[name="recipient[name]"][value="Nome digitado"]'
     assert_equal 0, FiscalNote.count
+  end
+
+  test 'after 539 a fresh draft uses the adjusted number in the XML and key without replacing the rejection' do
+    rejected = @company.fiscal_notes.create!(shopify_order_name: '#1001', number: 1, series: @company.nfe_series,
+                                            environment: :homologacao, status: :rejeitada, sefaz_status_code: '539')
+    @company.advance_nfe_number!(1)
+    Nfe::Transmitter.stub(:call, ->(*, **) { flunk 'o ajuste e o rascunho não transmitem' }) do
+      patch update_next_number_fiscal_notes_path(company_id: @company.id),
+            params: { environment: 'homologacao', series: @company.nfe_series, current_number: 2, next_number: 123 }
+      with_order do
+        post create_from_shopify_fiscal_notes_path, params: {
+          shopify_order_id: '6100000000001', emission: "#{@company.id}:#{@nature.id}", draft: '1',
+          recipient: recipient_params, payment: { method: '03', installments: '3' }
+        }
+      end
+    end
+    draft = FiscalNote.rascunho.last!
+    assert_equal 123, draft.number
+    assert_equal '000000123', draft.access_key[25, 9]
+    assert_equal '123', Nokogiri::XML(draft.xml.download).at_xpath('//*[local-name()="nNF"]').text
+    assert_equal 124, @company.reload.next_nfe_number_homologation
+    assert_equal [1, 'rejeitada', '539'], rejected.reload.values_at(:number, :status, :sefaz_status_code)
   end
 
   test 'DANFE downloads as a PDF from the stored XML' do

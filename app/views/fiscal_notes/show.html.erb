@@ -90,6 +90,10 @@
         <div class="sefaz-result__code">
           <%= note.erro? ? 'Sem resposta definitiva da SEFAZ: consulte antes de transmitir de novo.' : "Código #{note.sefaz_status_code}" %>
         </div>
+        <% if current_user.admin? && note.rejeitada? && Nfe::Transmitter::NUMBER_TAKEN_CODES.include?(note.sefaz_status_code) &&
+              note.company.active? && note.environment == note.company.environment && note.series == note.company.nfe_series %>
+          <%= link_to 'Ajustar próximo número', fiscal_notes_path(ajustar: note.company_id, anchor: "empresa-#{note.company_id}"), class: 'btn btn-export mt-2' %>
+        <% end %>
       </div>
     </div>
   <% elsif note.rascunho? %>
