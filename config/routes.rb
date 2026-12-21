@@ -233,6 +233,7 @@ Rails.application.routes.draw do
     resources :stock_entries, path: 'notas-de-entrada', only: %i[index show create destroy] do
       member { get :xml }
       resource :catalog_preview, path: 'vinculos', controller: 'stock_entry_previews', only: %i[show create] do
+        post 'automaticos', action: :match_exact, as: :match_exact
         patch 'itens/:item_id', action: :link, as: :item
         delete 'itens/:item_id', action: :unlink
       end

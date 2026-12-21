@@ -18,33 +18,37 @@
   <%= render 'picker', item: @item if @item %>
 
   <section class="sp-check">
-    <header><h4>Itens do fornecedor</h4><span class="sp-hint">Confira cor e tamanho antes de vincular.</span></header>
+    <header><h4>Itens do fornecedor</h4><span class="sp-hint">O vínculo automático exige um único SKU idêntico ao código do XML.</span></header>
+    <% if @preview.pending.positive? %>
+      <p>Escolha manualmente a variante dos itens pendentes. Confira o código, a cor e o tamanho.</p>
+    <% end %>
     <div class="table-responsive">
       <table class="table sp-table">
         <thead><tr><th>Item · Código do fornecedor</th><th>Quantidade</th><th>Preço unitário</th><th>NCM da NF</th><th>Produto HONEY</th><th>Ações</th></tr></thead>
         <tbody>
           <% @entry.items.each do |item| %>
-            <% link = item.catalog_link; suggestion = @suggestions[item.sku] %>
+            <% link = item.catalog_link; code = @codes[item.position]; suggestion = @suggestions[code] %>
+            <% selected = link && !link.manual_pending? %>
             <tr id="linha-<%= item.id %>">
-              <td><b><%= item.position %> · <%= item.sku %></b><span class="cell-sub"><%= item.description %></span></td>
+              <td><b><%= item.position %> · <code><%= code || item.sku %></code></b><span class="cell-sub"><%= item.description %></span></td>
               <td><%= preview_quantity(item.quantity) %> <%= item.unit %></td>
               <td><%= preview_price(item.unit_price) %></td>
               <td><%= item.ncm.presence || '—' %></td>
               <td>
                 <% if link&.product %>
                   <b><%= link.product.sku %></b><span class="cell-sub"><%= preview_variant(link.product) %></span>
+                  <% if link.automatic? %><small>Automático · SKU idêntico</small><% end %>
                   <% if link.remember? %><small>Salvo para este fornecedor</small><% end %>
-                <% elsif link %>
+                <% elsif selected %>
                   Fora do catálogo<span class="cell-sub"><%= link.ignored_reason %></span>
-                <% elsif suggestion %>
-                  <%= suggestion[:source] %><span class="cell-sub"><%= suggestion[:products].one? ? suggestion[:products].first.sku : 'Selecione a variante correta' %></span>
                 <% else %>
                   <%= hc_status('Pendente', 'yellow') %>
+                  <% if suggestion %><span class="cell-sub"><%= suggestion[:source] %> · <%= suggestion[:products].one? ? suggestion[:products].first.sku : 'Selecione a variante correta' %></span><% end %>
                 <% end %>
               </td>
               <td>
-                <%= link_to link ? 'Rever' : 'Vincular produto', stock_entry_catalog_preview_path(@entry, item_id: item.id, anchor: 'escolher'), class: 'btn btn-secondary btn-sm' %>
-                <% if link %>
+                <%= link_to selected ? 'Rever' : 'Vincular produto', stock_entry_catalog_preview_path(@entry, item_id: item.id, anchor: 'escolher'), class: 'btn btn-secondary btn-sm' %>
+                <% if selected %>
                   <%= button_to 'Desfazer', item_stock_entry_catalog_preview_path(@entry, item_id: item.id), method: :delete,
                                 params: { version: link.cache_key_with_version }, class: 'btn btn-ghost btn-sm', form: { class: 'd-inline' } %>
                 <% end %>

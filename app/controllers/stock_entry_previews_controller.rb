@@ -1,18 +1,31 @@
 class StockEntryPreviewsController < ApplicationController
-  guard_screen :stock_entries, actions: { show: :edit, link: :edit, unlink: :edit, create: :edit }
+  guard_screen :stock_entries, actions: { show: :edit, match_exact: :edit, link: :edit, unlink: :edit, create: :edit }
   before_action -> { head :not_acceptable unless request.format.html? }
   before_action :set_entry
   helper StockEntriesHelper
 
   def show
     load_items
-    @preview = StockEntries::CatalogPreview.new(@entry)
+    xml = StockEntries::InvoiceXml.new(@entry)
+    @preview = StockEntries::CatalogPreview.new(@entry, xml:)
     @review_issue = @preview.review_issue unless @entry.simulation
-    @suggestions = StockEntries::ProductMatcher.new(@entry).suggestions
+    matcher = StockEntries::ProductMatcher.new(@entry, xml:)
+    @codes = matcher.codes_by_position
+    @suggestions = matcher.suggestions
     return if params[:item_id].blank?
 
     @item = @entry.items.find { |i| i.id.to_s == params[:item_id] } or raise ActiveRecord::RecordNotFound
     @results = StockEntries::ProductMatcher.search(params[:q].to_s)
+  end
+
+  def match_exact
+    count = StockEntries::ProductMatcher.new(@entry).link_exact!(user: current_user)
+    if count.nil?
+      flash[:alert] = 'Não foi possível conferir os códigos no XML original. Vincule os itens manualmente.'
+    elsif count.positive?
+      flash[:notice] = count == 1 ? '1 item vinculado automaticamente pelo SKU.' : "#{count} itens vinculados automaticamente pelo SKU."
+    end
+    redirect_to stock_entry_catalog_preview_path(@entry), status: :see_other
   end
 
   def link
@@ -28,14 +41,16 @@ class StockEntryPreviewsController < ApplicationController
         remember = params[:remember] == '1' && item.sku.present? && @entry.supplier_cnpj.present?
         link.assign_attributes(product:, ignored_reason: nil, remember:)
       end
-      link.update!(user: current_user)
+      link.update!(user: current_user, match_kind: :manual)
     end
   rescue ActiveRecord::RecordInvalid
     redirect_to stock_entry_catalog_preview_path(@entry, item_id: params[:item_id]), alert: 'Informe o motivo com até 200 caracteres.'
   end
 
   def unlink
-    change_link { |item| item.catalog_link&.destroy! }
+    change_link do |item|
+      item.catalog_link&.update!(product: nil, ignored_reason: nil, remember: false, user: current_user, match_kind: :manual_pending)
+    end
   end
 
   def create

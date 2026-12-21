@@ -1,8 +1,8 @@
-<% suggestion = @suggestions[item.sku] %>
+<% code = @codes[item.position]; suggestion = @suggestions[code] %>
 <% results = params[:q].present? ? @results : suggestion&.fetch(:products, []) || [] %>
 <section class="sp-check se-picker" id="escolher">
   <header>
-    <h4>Item <%= item.position %> · <%= item.sku %> · <%= item.description %></h4>
+    <h4>Item <%= item.position %> · <code><%= code || item.sku %></code> · <%= item.description %></h4>
     <%= link_to 'Fechar', stock_entry_catalog_preview_path(@entry, anchor: "linha-#{item.id}"), class: 'btn btn-ghost' %>
   </header>
   <p><%= preview_quantity(item.quantity) %> <%= item.unit %> a <%= preview_price(item.unit_price) %> · NCM <%= item.ncm.presence || 'ausente' %> · EAN <%= item.ean.presence || 'ausente' %></p>

@@ -22,9 +22,11 @@ class StockEntryPreviewsTest < ActionDispatch::IntegrationTest
 
   def purchase(number, supplier: '45723174000110', day: 1, env: 1, code: 'FORN-1', protocol: nil)
     key = format('%044d', number)
-    lines = [[10, 40], [30, 44]].map.with_index(1) do |(quantity, price), i|
+    codes = code.is_a?(Array) ? code : [code, code]
+    lines = codes.map.with_index(1) do |raw_code, i|
+      quantity, price = i == 1 ? [10, 40] : [30, 44]
       <<~XML
-        <det nItem="#{i}"><prod><cProd>#{code}</cProd><cEAN>SEM GTIN</cEAN><xProd>Calça #{i}</xProd>
+        <det nItem="#{i}"><prod><cProd>#{ERB::Util.html_escape(raw_code)}</cProd><cEAN>SEM GTIN</cEAN><xProd>Calça #{i}</xProd>
         <NCM>61062000</NCM><CFOP>6101</CFOP><uCom>PC</uCom><qCom>#{quantity}</qCom>
         <vUnCom>#{price}</vUnCom><vProd>#{quantity * price}</vProd></prod></det>
       XML
@@ -50,10 +52,121 @@ class StockEntryPreviewsTest < ActionDispatch::IntegrationTest
     post stock_entry_catalog_preview_path(entry), params: { revision: token, purchase: '1' }
   end
 
+  test 'opening the matcher links only literal unique XML codes even with a case insensitive database' do
+    Product.create!(sku: '0012')
+    Product.create!(sku: 'aZ-P')
+    Product.create!(sku: 'ABC ')
+    Product.create!(sku: 'café')
+    entry = purchase(102, code: ['az-m', ' AZ-M', 'AZ-M ', 'AZM', '12', 'A', 'ABC', 'cafe', '', 'AZ-P', 'aZ-P', '0012'])
+    assert_equal ['AZ-M'] * 3, entry.items.first(3).map(&:sku)
+    post match_exact_stock_entry_catalog_preview_path(entry), params: { product_id: @product.id }
+    assert_response :see_other
+    assert_redirected_to stock_entry_catalog_preview_path(entry)
+    assert_equal [nil] * 9 + ['AZ-P', 'aZ-P', '0012'], entry.reload.items.map { |i| i.catalog_link&.product&.sku }
+    follow_redirect!
+    assert_select 'tr', text: /Automático · SKU idêntico/, count: 3
+    assert_select 'tr', text: /Pendente/, count: 9
+    assert_select 'tr', text: /az-m.*SKU exato/m, count: 0
+    choose(entry.items.first)
+    assert entry.items.first.reload.catalog_link.manual?
+  end
+
+  test '27 different exact codes with one existing decision create only 26 links, once' do
+    products = Array.new(27) { |i| Product.create!(sku: format('TEST-%04d', i), cost: '35.00') }
+    entry = purchase(2229, code: products.map(&:sku))
+    choose(entry.items.first, products.first, remember: true)
+    previous = entry.items.first.reload.catalog_link.attributes
+    original = [entry.reload.attributes, entry.xml.download, products.map { |p| p.reload.attributes }]
+    path = match_exact_stock_entry_catalog_preview_path(entry)
+    assert_no_difference ['StockEntrySimulation.count', 'ProductUpdate.count', 'FiscalNote.count', 'StockPlacement.count'] do
+      assert_difference('StockEntryItemLink.count', 26) { post path }
+      assert_match(/26 itens vinculados/, flash[:notice])
+      follow_redirect!
+      assert_select '#previa tbody tr', count: 27
+      assert_no_difference('StockEntryItemLink.count') { post path }
+    end
+    links = entry.reload.items.map(&:catalog_link)
+    assert_equal products.map(&:id), links.map(&:product_id)
+    assert_equal previous, links.first.attributes
+    assert links.drop(1).all? { |link| link.automatic? && link.user == @operator && !link.remember? }
+    assert_equal original, [entry.reload.attributes, entry.xml.download, products.map { |p| p.reload.attributes }]
+  end
+
+  test 'repeated codes keep each invoice line and an undo is respected on reopening' do
+    entry = purchase(102, code: @product.sku)
+    path = match_exact_stock_entry_catalog_preview_path(entry)
+    post path
+    assert_equal [@product.id, @product.id], entry.reload.items.map { |item| item.catalog_link.product_id }
+    assert_equal [43], StockEntries::CatalogPreview.new(entry).rows.pluck(:price)
+    review(entry)
+    reviewed = entry.reload.simulation.attributes
+    post path
+    assert_equal reviewed, entry.reload.simulation.attributes
+    item = entry.items.first
+    delete item_stock_entry_catalog_preview_path(entry, item_id: item.id), params: { version: item.catalog_link.cache_key_with_version }
+    post path
+    assert_nil entry.reload.simulation
+    assert item.reload.catalog_link.manual_pending?
+    preview = StockEntries::CatalogPreview.new(entry)
+    assert_equal [1, 0], [preview.pending, preview.ignored]
+    review(entry)
+    assert_nil entry.reload.simulation
+    choose(item, @small)
+    post path
+    assert_equal @small.id, item.reload.catalog_link.product_id
+    assert item.catalog_link.manual?
+  end
+
+  test 'remembered, ignored and manually selected lines never trigger replacement' do
+    choose(@entry.items.first, remember: true)
+    entry = purchase(102, code: ['FORN-1', @product.sku, @product.sku])
+    choose(entry.items.second, @small)
+    patch item_stock_entry_catalog_preview_path(entry, item_id: entry.items.last.id), params: { outside: 1, reason: 'Amostra' }
+    assert_no_difference('StockEntryItemLink.count') { post match_exact_stock_entry_catalog_preview_path(entry) }
+    assert_nil entry.reload.items.first.catalog_link
+    assert_equal @small.id, entry.items.second.catalog_link.product_id
+    assert_equal 'Amostra', entry.items.last.catalog_link.ignored_reason
+  end
+
+  test 'a missing or mismatched XML cannot supply automatic links, manual selection remains available' do
+    entry = purchase(102, code: @product.sku)
+    entry.xml.attach(@entry.xml.blob)
+    path = match_exact_stock_entry_catalog_preview_path(entry)
+    post path
+    assert_match(/XML original/, flash[:alert])
+    assert_empty StockEntryItemLink.for_entry(entry)
+    entry.xml.detach
+    post path
+    assert_empty StockEntryItemLink.for_entry(entry)
+    follow_redirect!
+    assert_response :success
+    choose(entry.items.first)
+    assert_equal @product.id, entry.reload.items.first.catalog_link.product_id
+  end
+
+  test 'a manual selection between reading the XML and saving matches wins, and stale edits are blocked' do
+    entry = purchase(102, code: @product.sku)
+    matcher = StockEntries::ProductMatcher.new(entry)
+    choose(entry.items.first, @small)
+    assert_equal 1, matcher.link_exact!(user: @operator)
+    item = entry.reload.items.last
+    patch item_stock_entry_catalog_preview_path(entry, item_id: item.id), params: { product_id: @small.id }
+    assert_match(/outra aba/, flash[:alert])
+    assert_equal [@small.id, @product.id], entry.reload.items.map { |i| i.catalog_link.product_id }
+  end
+
+  test 'an XML replacement while a comparison is in progress cancels the write' do
+    entry = purchase(102, code: @product.sku)
+    matcher = StockEntries::ProductMatcher.new(entry)
+    StockEntry.find(entry.id).xml.attach(@entry.xml.blob)
+    assert_nil matcher.link_exact!(user: @operator)
+    assert_empty StockEntryItemLink.for_entry(entry)
+  end
+
   test 'operator searches by variant and reviews weighted cost without changing the catalog or invoice' do
     original = [@product.reload.attributes, @small.reload.attributes, @entry.reload.attributes, @entry.xml.download, @entry.quantities]
     get stock_entry_path(@entry)
-    assert_select "a[href='#{stock_entry_catalog_preview_path(@entry)}']"
+    assert_select "form[action='#{match_exact_stock_entry_catalog_preview_path(@entry)}'][method=post]"
     get stock_entry_catalog_preview_path(@entry, item_id: @entry.items.first.id, q: 'Legging AZ-M')
     assert_response :success
     assert_select 'input[name=product_id]', count: 1
@@ -87,10 +200,15 @@ class StockEntryPreviewsTest < ActionDispatch::IntegrationTest
     assert_includes response.body, 'Conflito entre variantes'
   end
 
-  test 'exact matches are suggestions and duplicated catalog SKUs demand an explicit selection' do
+  test 'a GET only suggests and duplicated identical SKUs always require selection' do
     entry = purchase(102, code: @product.sku)
+    get stock_entry_catalog_preview_path(entry)
+    assert_empty StockEntryItemLink.for_entry(entry)
     assert_equal 'SKU exato', StockEntries::ProductMatcher.new(entry).suggestions[@product.sku][:source]
     Product.create!(sku: @product.sku, option1: 'Outro')
+    post match_exact_stock_entry_catalog_preview_path(entry)
+    follow_redirect!
+    assert_select 'tr', text: /Conflito entre variantes/, count: 2
     assert_equal 2, StockEntries::ProductMatcher.new(entry).suggestions[@product.sku][:products].size
     assert_empty StockEntryItemLink.for_entry(entry)
   end
@@ -120,7 +238,8 @@ class StockEntryPreviewsTest < ActionDispatch::IntegrationTest
     item = newer.items.first
     delete item_stock_entry_catalog_preview_path(newer, item_id: item.id), params: { version: item.reload.catalog_link.cache_key_with_version }
     assert_nil newer.reload.simulation
-    assert_nil item.reload.catalog_link
+    assert item.reload.catalog_link.manual_pending?
+    assert_nil item.catalog_link.product_id
     assert_nil StockEntries::CatalogPreview.new(@entry.reload).rows.first[:newer]
   end
 
@@ -184,7 +303,9 @@ class StockEntryPreviewsTest < ActionDispatch::IntegrationTest
   test 'view and import rights alone cannot open, change or review links' do
     @profile.update!(screen_actions: { stock_entries: 'VC' })
     get stock_entry_path(@entry)
-    assert_select "a[href='#{stock_entry_catalog_preview_path(@entry)}']", count: 0
+    assert_select "form[action='#{match_exact_stock_entry_catalog_preview_path(@entry)}']", count: 0
+    post match_exact_stock_entry_catalog_preview_path(purchase(102, code: @product.sku))
+    assert_redirected_to root_path
     get stock_entry_catalog_preview_path(@entry)
     assert_redirected_to root_path
     choose(@entry.items.first)
