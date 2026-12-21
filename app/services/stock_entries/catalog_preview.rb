@@ -4,10 +4,11 @@ module StockEntries
     PIECES = %w[UN UND UNID PC PCS PÇ PÇS PECA PECAS PEÇA PEÇAS].freeze
     attr_reader :rows, :pending, :ignored
 
-    def initialize(entry)
+    def initialize(entry, xml: InvoiceXml.new(entry))
       @entry = entry
-      @pending = entry.items.count { |i| !i.catalog_link }
-      @ignored = entry.items.count { |i| i.catalog_link && !i.catalog_link.product_id }
+      @xml = xml
+      @pending = entry.items.count { |i| !i.catalog_link || i.catalog_link.manual_pending? }
+      @ignored = entry.items.count { |i| i.catalog_link&.ignored_reason.present? }
       grouped = entry.items.select { |i| i.catalog_link&.product_id }.group_by { |i| i.catalog_link.product }
       history = later_purchases(grouped.keys.map(&:id))
       @rows = grouped.map do |product, items|
@@ -31,7 +32,9 @@ module StockEntries
 
     # A entrada aceita também XMLs sem protocolo. Eles permitem testar o vínculo, mas não definir a última compra.
     def valid_document?
-      doc = Nokogiri::XML(@entry.xml.download) { |c| c.strict.nonet }
+      doc = @xml.document
+      return false unless doc
+
       ns = XmlImport::NS
       inf = doc.at_xpath('/n:nfeProc/n:NFe/n:infNFe', ns)
       protocol = doc.at_xpath('/n:nfeProc/n:protNFe/n:infProt', ns)
@@ -40,8 +43,6 @@ module StockEntries
         protocol.at_xpath('n:chNFe', ns)&.text == @entry.access_key && protocol.at_xpath('n:nProt', ns)&.text.present? &&
         protocol.at_xpath('n:tpAmb', ns)&.text == '1' &&
         %w[100 150].include?(protocol.at_xpath('n:cStat', ns)&.text)
-    rescue Nokogiri::XML::SyntaxError, ActiveStorage::FileNotFoundError
-      false
     end
 
     def price_issue(product, items)

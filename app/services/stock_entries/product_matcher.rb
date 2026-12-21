@@ -1,13 +1,44 @@
 module StockEntries
-  # A sugestão nunca grava o vínculo. O mesmo código pode aparecer em mais de um tamanho.
   class ProductMatcher
-    def initialize(entry)
+    attr_reader :codes_by_position
+
+    def initialize(entry, xml: InvoiceXml.new(entry))
       @entry = entry
-      @codes = entry.items.map(&:sku).compact_blank.uniq
+      @xml = xml
+      @codes_by_position = xml.codes_by_position
+      @codes = codes_by_position.values.compact_blank.uniq
+    end
+
+    # A mesma trava é usada para a edição manual e a revisão. O download do XML ocorre antes dela.
+    def link_exact!(user:)
+      @entry.with_lock do
+        next 0 if @entry.simulation
+        next unless @xml.blob_id && @entry.xml.blob&.id == @xml.blob_id && codes_by_position.any?
+
+        items = @entry.items.where.missing(:catalog_link).to_a
+        next 0 if items.empty?
+
+        # SKU não é indexado. Travar pela chave primária evita bloquear o catálogo inteiro.
+        ids = Product.where(sku: @codes).pluck(:id)
+        candidates = Product.where(id: ids).select(:id, :sku).lock.group_by(&:sku)
+        links = items.filter_map do |item|
+          code = codes_by_position[item.position]
+          # A normalização serve apenas para conferir a posição da linha importada.
+          next if code.blank? || item.sku != code.strip.upcase
+
+          # A chave Ruby é literal mesmo se o MySQL ignorar caixa ou acentos.
+          matches = candidates[code]
+          next unless matches&.one?
+
+          { stock_entry_item_id: item.id, product_id: matches.first.id, user_id: user.id, match_kind: :automatic }
+        end
+        StockEntryItemLink.insert_all!(links) if links.any?
+        links.size
+      end
     end
 
     def suggestions
-      exact = Product.where(sku: @codes).group_by { |p| p.sku.strip.upcase }
+      exact = Product.where(sku: @codes).group_by(&:sku)
       previous = remembered
       @codes.to_h do |code|
         products = (Array(previous[code]) + Array(exact[code])).uniq(&:id)

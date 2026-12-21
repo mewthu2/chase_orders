@@ -2710,6 +2710,7 @@ tr:hover .correios-flag { animation: correiosWave .7s ease-in-out; }
 .se-facts .se-key { grid-column: 1 / -1; }
 .se-danger { display: flex; justify-content: flex-end; }
 .se-preview :is(section,tr) { scroll-margin-top: 100px; }
+.se-preview code { white-space: pre-wrap; overflow-wrap: anywhere; }
 .se-preview p { margin: 0; font-size: 13px; color: var(--text-3); }
 .se-preview .cell-sub { white-space: normal; max-width: 32ch; }
 .se-preview .se-picker { padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
