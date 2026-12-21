@@ -53,6 +53,7 @@ module Whatsapp
     def eligible
       # Olhar a última mensagem de qualquer direção ANTES de filtrar.
       # O índice idx_wa_history atende a mesma ordenação da tela de atendimento.
+      # Uma atividade "reopen" reinicia o prazo sem inventar uma mensagem.
       @connection.conversations.where(state: 'open').joins(:contact)
         .where('whatsapp_contacts.provider_jid NOT LIKE ?', '%@g.us')
         .where('whatsapp_conversations.last_message_at < ?', @cutoff)

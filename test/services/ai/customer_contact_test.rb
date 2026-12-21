@@ -3,6 +3,8 @@ require 'webmock/minitest'
 
 class Ai::CustomerContactTest < ActiveSupport::TestCase
   include ActiveJob::TestHelper
+  # Cada caso cria sua conexão e pedido. As fixtures globais duplicam IDs Shopify.
+  self.fixture_table_names = []
 
   OPENAI = 'https://api.openai.com/v1/chat/completions'.freeze
   ADDRESS = { endereco: 'Rua Sao Sebastiao', numero: '4420', complemento: '', bairro: 'Sul do Rio', cep: '88140000',

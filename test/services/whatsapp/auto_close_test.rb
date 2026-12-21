@@ -1,9 +1,11 @@
 require 'test_helper'
 require 'webmock/minitest'
+require 'active_support/testing/constant_stubbing'
 require_relative '../../support/whatsapp_factory'
 
 class WhatsappAutoCloseTest < ActionDispatch::IntegrationTest
   include WhatsappFactory
+  include ActiveSupport::Testing::ConstantStubbing
   include ActiveJob::TestHelper
   self.fixture_table_names = []
 
@@ -176,6 +178,35 @@ class WhatsappAutoCloseTest < ActionDispatch::IntegrationTest
     @a.with_lock { @conversation.reload.absorb!(duplicate) }
     assert_finished
     assert_equal 3, @conversation.messages.count
+  end
+
+  test 'a new answer after the manual reopening starts its own 24 hours' do
+    reply
+    assert_equal 1, sweep
+    patch whatsapp_conversation_path(@conversation), params: { operation: 'reopen' }, as: :json
+    travel 6.hours
+    ingest('phone-send', from_me: true)
+    travel 19.hours
+    assert_equal 0, sweep
+    travel 5.hours + 1.second
+    assert_equal 1, sweep
+    assert_finished
+  end
+
+  test 'a batch renews the selection and drains the backlog without skipping another number' do
+    reply
+    first = another(@a, '5511910000001@s.whatsapp.net')
+    reply(conversation: first, at: 3.days.ago)
+    other = another(@b, @jid)
+    reply(conversation: other)
+    stub_const(Whatsapp::AutoClose, :BATCH_SIZE, 1) do
+      assert_equal 2, sweep
+      assert_equal 'closed', first.reload.state
+      assert_equal 'closed', other.reload.state
+      assert_equal 'open', @conversation.reload.state
+      assert_equal 1, sweep
+      assert_finished
+    end
   end
 
   test 'the job honors the emergency pause and can resume' do
