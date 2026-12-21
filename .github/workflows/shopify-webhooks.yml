@@ -126,10 +126,10 @@ jobs:
       - name: Verify webhook migration can roll back and reapply
         if: env.NEW_WEBHOOK_MIGRATION == 'true'
         run: |
-          bundle exec rails db:migrate:down VERSION=20261221050000
-          bundle exec rails db:migrate:down VERSION=20261221040000
-          bundle exec rails db:migrate:up VERSION=20261221040000
-          bundle exec rails db:migrate:up VERSION=20261221050000
+          bundle exec rails db:migrate:down VERSION=20261221052312
+          bundle exec rails db:migrate:down VERSION=20261221052311
+          bundle exec rails db:migrate:up VERSION=20261221052311
+          bundle exec rails db:migrate:up VERSION=20261221052312
           bundle exec rails runner test/support/shopify_migration_volume.rb verify
       - name: Run webhook and order import regressions
         run: |

@@ -16,7 +16,7 @@
       <p class="login-tip"><i class="fas fa-clock" aria-hidden="true"></i> O link vale por <%= distance_of_time_in_words(Devise.reset_password_within) %>. Confira também a caixa de spam.</p>
 
       <div class="form-actions">
-        <%= f.submit 'Enviar link de redefinição', class: 'btn btn-login', data: { disable_with: 'Enviando…', turbo_submits_with: 'Enviando…' } %>
+        <%= f.submit 'Enviar link de redefinição', class: 'btn btn-primary btn-login', data: { disable_with: 'Enviando…', turbo_submits_with: 'Enviando…' } %>
       </div>
     <% end %>
   </div>

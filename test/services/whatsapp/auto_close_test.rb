@@ -210,6 +210,34 @@ class WhatsappAutoCloseTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test 'a pause skips queued checks for all numbers and resuming includes overdue conversations' do
+    reply
+    other = another(@b, @jid)
+    reply(conversation: other)
+    Whatsapp::AutoCloseJob.perform_later
+    Whatsapp::Setting.set_auto_close!(false)
+    perform_enqueued_jobs(only: Whatsapp::AutoCloseJob)
+    assert_equal 'open', @conversation.reload.state
+    assert_equal 'open', other.reload.state
+    Whatsapp::Setting.set_auto_close!(true)
+    Whatsapp::AutoCloseJob.perform_now
+    assert_finished
+    assert_equal 'closed', other.reload.state
+    Whatsapp::Setting.set_auto_close!(false)
+    assert_finished
+    assert_not_requested :any, %r{\Ahttps?://}
+  end
+
+  test 'a pause after selection prevents a close already in the current batch' do
+    reply
+    service = Whatsapp::AutoClose.new(@a)
+    assert_includes service.candidates, @conversation.id
+    Whatsapp::Setting.set_auto_close!(false)
+    refute service.close_if_due(@conversation.id)
+    assert_equal 'open', @conversation.reload.state
+    assert_nil @conversation.auto_closed_at
+  end
+
   test 'the job honors the emergency pause and can resume' do
     reply
     ENV['WHATSAPP_AUTO_CLOSE_ENABLED'] = 'false'

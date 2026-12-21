@@ -96,6 +96,10 @@ jobs:
             bundle exec rails db:migrate:down VERSION=20261221030000
             bundle exec rails db:migrate:up VERSION=20261221030000
           fi
+          if ! grep -q 'create_table "whatsapp_settings"' tmp/whatsapp-base-schema.rb; then
+            bundle exec rails db:migrate:down VERSION=20261221050000
+            bundle exec rails db:migrate:up VERSION=20261221050000
+          fi
       - name: Test inbox, auto-close and customer contact
         run: |
           node --check app/javascript/whatsapp_support.js

@@ -5,6 +5,9 @@ module Whatsapp
     BATCH_SIZE = 50
 
     def self.call
+      # Ler no início da execução, inclusive nas tarefas já enfileiradas.
+      return 0 unless Setting.auto_close_enabled?
+
       Connection.listed.find_each.sum do |connection|
         new(connection).call
       rescue StandardError => error
@@ -41,6 +44,9 @@ module Whatsapp
         Conversation.uncached do
           conversation = @connection.conversations.lock.find_by(id: id, state: 'open')
           next false unless conversation && eligible.where(id: id).exists?
+
+          # A pausa pode ter sido salva depois da seleção do lote.
+          next false unless Setting.auto_close_enabled?(lock: true)
 
           conversation.update!(state: 'closed', auto_closed_at: Time.current)
           true

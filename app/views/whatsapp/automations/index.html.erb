@@ -7,6 +7,28 @@
     <% end %>
   <% end %>
 
+  <section class="wa-auto-section wa-auto-close panel pg-card" aria-labelledby="wa-auto-close-title">
+    <div>
+      <h2 id="wa-auto-close-title"><i class="fas fa-clock" aria-hidden="true"></i>Fechamento automático após 24 horas</h2>
+      <p id="wa-auto-close-info">Em todos os números, finaliza conversas individuais quando a última mensagem foi da equipe e o cliente não respondeu por mais de 24 horas.</p>
+      <% if @auto_close_paused %>
+        <p id="wa-auto-close-status">O servidor suspendeu o fechamento automático. O controle está indisponível.</p>
+      <% elsif @auto_close_enabled %>
+        <p id="wa-auto-close-status">Desativar mantém as conversas já finalizadas como estão.</p>
+      <% else %>
+        <p id="wa-auto-close-status">Ao ativar, a próxima verificação incluirá as conversas antigas que já passaram de 24 horas.</p>
+      <% end %>
+    </div>
+    <%= form_with url: auto_close_whatsapp_automations_path, method: :patch, local: true do %>
+      <%= hidden_field_tag :enabled, !@auto_close_enabled, id: nil %>
+      <button type="submit" role="switch" aria-checked="<%= @auto_close_enabled %>"
+              aria-labelledby="wa-auto-close-title" aria-describedby="wa-auto-close-info wa-auto-close-status"
+              class="wa-auto-power<%= ' is-on' if @auto_close_enabled %>" <%= 'disabled' if @auto_close_paused %>>
+        <span class="wa-auto-switch" aria-hidden="true"><i></i></span><%= @auto_close_enabled ? 'Ativado' : 'Desativado' %>
+      </button>
+    <% end %>
+  </section>
+
   <% unless Whatsapp::Agent.configured? %>
     <div class="callout pg-banner is-warn"><i class="fas fa-triangle-exclamation"></i><div><strong>Chave da OpenAI não configurada.</strong> Você pode montar as automações, mas o agente só responde depois que a variável <code>OPENAI_API_KEY</code> for configurada no servidor.</div></div>
   <% end %>

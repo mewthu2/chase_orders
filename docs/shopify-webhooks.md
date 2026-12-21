@@ -11,7 +11,7 @@ O receptor `POST https://honey.chasebrasil.com/webhooks/shopify` registra evento
 
 ## Ativação após o deploy
 
-1. Confirme o sucesso das duas migrações de release `20261221040000_add_shopify_webhook_import` e `20261221050000_protect_shopify_imports`. A aplicação depende de ambas. **Não execute `db:schema:load` em uma instalação existente.**
+1. Confirme o sucesso das duas migrações de release `20261221052311_add_shopify_webhook_import` e `20261221052312_protect_shopify_imports`. A aplicação depende de ambas. **Não execute `db:schema:load` em uma instalação existente.**
 2. Confirme que o worker principal executa `bundle exec sidekiq -C config/sidekiq.yml`, com a fila `shopify_orders`, e que MySQL/Redis estão disponíveis. Preserve as chaves de criptografia Active Record já utilizadas pelo Honey.
 3. Reutilize `CHASE_ORDERS_TOKEN` para as consultas. Configure `SHOPIFY_WEBHOOK_SECRET` com o **client secret do mesmo app Shopify que emitiu esse token**. Esse segredo verifica a assinatura dos eventos. Não gere uma nova credencial nem copie valores para código, logs ou este documento.
 4. Execute a simulação abaixo para conferir as assinaturas acessíveis ao app. Revise qualquer conflito antes de prosseguir.

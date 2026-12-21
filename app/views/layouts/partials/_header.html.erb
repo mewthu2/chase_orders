@@ -56,6 +56,8 @@
         <button type="button" class="menu-item" role="menuitem" data-act="tour"><i class="fas fa-route"></i>Fazer o tour</button>
         <button type="button" class="menu-item" role="menuitem" data-act="map"><i class="fas fa-map"></i>Mapa do sistema</button>
         <button type="button" class="menu-item" role="menuitem" data-act="help"><i class="fas fa-circle-question"></i>Ajuda desta tela</button>
+        <%# No celular a lâmpada sai do topo (falta espaço) e o atalho fica aqui. %>
+        <%= link_to honey_suggestions_path(link: (request.original_url unless controller_name == 'honey_suggestions')), class: 'menu-item menu-item--mobile', role: 'menuitem' do %><i class="fas fa-lightbulb"></i>Melhorias Honey<% if hs_new.positive? %> <span class="hs-top-count"><%= hs_new %></span><% end %><% end %>
         <div class="menu-sep"></div>
         <%= link_to destroy_user_session_path, class: 'menu-item danger', role: 'menuitem' do %><i class="fas fa-sign-out-alt"></i>Sair<% end %>
       </div>
