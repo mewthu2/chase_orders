@@ -22,8 +22,8 @@ class B2bOrdersController < ApplicationController
     @order_ids_with_active_note = FiscalNote.active_statuses.where(b2b_order_id: B2bOrder.where(kind: order_kind).select(:id)).pluck(:b2b_order_id).to_set
     @order_ids_with_canceled_note = FiscalNote.cancelada.where(b2b_order_id: B2bOrder.where(kind: order_kind).select(:id)).pluck(:b2b_order_id).to_set
     @filter_locations = TransferLocation.order(:name) if order_kind == 'stock_transfer'
-    @latest_notes = latest_notes_by_order if %w[sale b2c_transfer].include?(order_kind)
-    @latest_remessas = FiscalNote.latest_by_order(B2bOrder.where(kind: order_kind).select(:id), role: 'remessa') if order_kind == 'b2c_transfer'
+    @latest_notes = latest_notes_by_order
+    @latest_remessas = FiscalNote.latest_by_order(B2bOrder.where(kind: order_kind).select(:id), role: 'remessa') unless order_kind == 'sale'
   end
 
   def new

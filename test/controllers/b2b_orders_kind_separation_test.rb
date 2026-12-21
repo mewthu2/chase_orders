@@ -1,7 +1,10 @@
 require 'test_helper'
 require 'webmock/minitest'
+require_relative '../support/nfe_company_factory'
 
 class B2bOrdersKindSeparationTest < ActionDispatch::IntegrationTest
+  include NfeCompanyFactory
+
   def setup
     @admin = User.create!(name: 'Admin Sep', email: 'admin_sep@example.com', password: 'password123')
     @admin.profiles << Profile.find(Profile::ADMIN)
@@ -239,5 +242,16 @@ class B2bOrdersKindSeparationTest < ActionDispatch::IntegrationTest
 
     assert_select 'td', text: '777', count: 0
     assert_select "a[href*='erp.tiny.com.br']", count: 0
+  end
+
+  test 'the stock transfers list has the P (pedido) and N (nota) shortcuts, with the note number' do
+    transfer = build_transfer
+    FiscalNote.create!(company: create_nfe_company, b2b_order: transfer, number: 1324, series: 1, environment: :producao, status: :autorizada)
+
+    get stock_transfers_path
+
+    assert_select "a.pg-pn[href='#{edit_stock_transfer_path(transfer)}']", text: 'P'
+    assert_select "a.pg-pn.is-ok[href='#{edit_stock_transfer_path(transfer, tab: 'nota')}']", text: /N\s*1324/
+    assert_select "a.pg-pn--remessa[href='#{edit_stock_transfer_path(transfer, tab: 'nota', anchor: 'remessaNote')}']"
   end
 end
