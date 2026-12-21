@@ -10,6 +10,7 @@ class FiscalNotesController < ApplicationController
 
   def index
     @scope = FiscalNote.includes(:company, :order, { b2b_order: %i[client transfer_location] }, :nature, :xml_attachment, :corrections,
+                                 supplier_return: :stock_entry,
                                  internal_transfer_shipment: [:origin_location, { internal_transfer: :destination_location }]).recent
     @companies = Company.order(:legal_name)
   end
@@ -93,15 +94,23 @@ class FiscalNotesController < ApplicationController
   def transmit
     return redirect_to(fiscal_note_path(@fiscal_note), alert: @fiscal_note.company.production_block_message) if @fiscal_note.production_blocked?
 
-    @fiscal_note.assinada! if @fiscal_note.emittable?
-    Nfe::Transmitter.call(@fiscal_note)
+    if (record = @fiscal_note.supplier_return)
+      @fiscal_note = record.submit!
+    else
+      @fiscal_note.assinada! if @fiscal_note.emittable?
+      Nfe::Transmitter.call(@fiscal_note)
+    end
     redirect_to fiscal_note_path(@fiscal_note), transmission_flash(@fiscal_note)
   rescue Nfe::Transmitter::Error => e
     redirect_to fiscal_note_path(@fiscal_note), alert: e.message
   end
 
   def consult
-    Nfe::Transmitter.call(@fiscal_note, consult: true)
+    if (record = @fiscal_note.supplier_return)
+      @fiscal_note = record.submit!(consult: true)
+    else
+      Nfe::Transmitter.call(@fiscal_note, consult: true)
+    end
     redirect_to fiscal_note_path(@fiscal_note), transmission_flash(@fiscal_note)
   rescue Nfe::Transmitter::Error => e
     redirect_to fiscal_note_path(@fiscal_note), alert: e.message

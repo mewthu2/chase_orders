@@ -230,6 +230,15 @@ Rails.application.routes.draw do
 
   # Logística › Notas Fiscais de Entrada e Colocação de estoque (Log02 e Log03, com as notas de remessa).
   scope 'logistica' do
+    resources :supplier_returns, path: 'devolucao-ao-fornecedor', only: %i[index show] do
+      member do
+        post 'rascunho', action: :create, as: :draft
+        delete 'notas/:note_id', action: :destroy, as: :discard
+        post 'notas/:note_id/emitir', action: :transmit, as: :transmit
+        get 'notas/:note_id/xml', action: :xml, as: :xml
+        get 'notas/:note_id/danfe', action: :danfe, as: :danfe
+      end
+    end
     resources :stock_entries, path: 'notas-de-entrada', only: %i[index show create destroy] do
       member { get :xml }
       resource :catalog_preview, path: 'vinculos', controller: 'stock_entry_previews', only: %i[show create] do

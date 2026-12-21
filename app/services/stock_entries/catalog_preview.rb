@@ -1,7 +1,6 @@
 module StockEntries
   # Simulação por variante. Não usa o estoque anterior nem escreve no produto ou nos dados da NF.
   class CatalogPreview
-    PIECES = %w[UN UND UNID PC PCS PÇ PÇS PECA PECAS PEÇA PEÇAS].freeze
     attr_reader :rows, :pending, :ignored
 
     def initialize(entry, xml: InvoiceXml.new(entry))
@@ -25,25 +24,10 @@ module StockEntries
       return 'Confira as linhas com preço, quantidade ou unidade incompatível.' if rows.any? { |r| r[:issue] }
       return 'Falta a data de emissão da nota.' unless @entry.issued_at
       return 'Falta o XML original com protocolo de autorização.' unless @entry.authorized? && @entry.xml.attached?
-      return 'Apenas uma NF-e normal de produção com protocolo da mesma chave pode entrar no histórico simulado.' unless valid_document?
+      return 'Apenas uma NF-e normal de produção com protocolo da mesma chave pode entrar no histórico simulado.' unless @xml.authorized_normal?
     end
 
     private
-
-    # A entrada aceita também XMLs sem protocolo. Eles permitem testar o vínculo, mas não definir a última compra.
-    def valid_document?
-      doc = @xml.document
-      return false unless doc
-
-      ns = XmlImport::NS
-      inf = doc.at_xpath('/n:nfeProc/n:NFe/n:infNFe', ns)
-      protocol = doc.at_xpath('/n:nfeProc/n:protNFe/n:infProt', ns)
-      inf && protocol && inf['Id'] == "NFe#{@entry.access_key}" &&
-        inf.at_xpath('n:ide/n:tpAmb', ns)&.text == '1' && inf.at_xpath('n:ide/n:finNFe', ns)&.text == '1' &&
-        protocol.at_xpath('n:chNFe', ns)&.text == @entry.access_key && protocol.at_xpath('n:nProt', ns)&.text.present? &&
-        protocol.at_xpath('n:tpAmb', ns)&.text == '1' &&
-        %w[100 150].include?(protocol.at_xpath('n:cStat', ns)&.text)
-    end
 
     def price_issue(product, items)
       return 'Preço ou quantidade inválidos' if items.any? { |i| !i.unit_price.positive? || !i.quantity.positive? }
@@ -54,7 +38,7 @@ module StockEntries
 
     def unit(value)
       code = value.to_s.strip.upcase
-      PIECES.include?(code) ? 'UN' : code
+      StockEntryItem::PIECE_UNITS.include?(code) ? 'UN' : code
     end
 
     def ncm_preview(product, items)

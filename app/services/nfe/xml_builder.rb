@@ -190,9 +190,11 @@ module Nfe
     # Base, alíquota e valor de cada tributo por item, calculados uma vez e usados no item e no total.
     def item_taxes
       @item_taxes ||= @items.each_with_index.map do |item, index|
-        base = line_totals[index] - money(item[:discount]) + money(item[:freight])
+        base = line_totals[index] - money(item[:discount]) + money(item[:freight]) + money(item[:insurance]) + money(item[:other])
         taxes = { base: base, icms_base: ZERO, icms_rate: ZERO, icms: ZERO }
-        if icms_taxed?
+        if item[:returned_icms]
+          taxes.merge!(item[:returned_icms])
+        elsif icms_taxed?
           icms_rate = item_icms_rate(item)
           taxes.merge!(icms_base: base, icms_rate: icms_rate, icms: percent(base, icms_rate))
         end
@@ -381,7 +383,9 @@ module Nfe
     end
 
     def line_totals
-      @line_totals ||= @items.map { |item| (BigDecimal(item[:quantity].to_s) * BigDecimal(item[:unit_price].to_s)).round(2) }
+      @line_totals ||= @items.map do |item|
+        item[:product_total] || (BigDecimal(item[:quantity].to_s) * BigDecimal(item[:unit_price].to_s)).round(2)
+      end
     end
 
     def money(value)
@@ -397,8 +401,11 @@ module Nfe
     end
 
     def note_total
-      line_totals.sum - discount_total + freight_total
+      line_totals.sum - discount_total + freight_total + insurance_total + other_total
     end
+
+    def insurance_total = @items.sum { |item| money(item[:insurance]) }
+    def other_total = @items.sum { |item| money(item[:other]) }
 
     def build_det(xml, item, index)
       quantity = BigDecimal(item[:quantity].to_s)
@@ -409,21 +416,23 @@ module Nfe
       xml.det(nItem: (index + 1).to_s) do
         xml.prod do
           xml.cProd item[:code]
-          xml.cEAN 'SEM GTIN'
+          xml.cEAN(item[:ean].presence || 'SEM GTIN')
           xml.xProd description
           xml.NCM item[:ncm]
           xml.CEST item[:cest] if item[:cest].present?
           xml.CFOP item[:cfop]
           xml.uCom unit
           xml.qCom format('%.4f', quantity)
-          xml.vUnCom format('%.4f', unit_price)
+          xml.vUnCom(item[:product_total] ? unit_price.to_s('F') : format('%.4f', unit_price))
           xml.vProd format('%.2f', line_totals[index])
-          xml.cEANTrib 'SEM GTIN'
+          xml.cEANTrib(item[:ean_trib].presence || 'SEM GTIN')
           xml.uTrib unit
           xml.qTrib format('%.4f', quantity)
-          xml.vUnTrib format('%.4f', unit_price)
+          xml.vUnTrib(item[:product_total] ? unit_price.to_s('F') : format('%.4f', unit_price))
           xml.vFrete format('%.2f', money(item[:freight])) if money(item[:freight]).positive?
+          xml.vSeg format('%.2f', money(item[:insurance])) if money(item[:insurance]).positive?
           xml.vDesc format('%.2f', money(item[:discount])) if money(item[:discount]).positive?
+          xml.vOutro format('%.2f', money(item[:other])) if money(item[:other]).positive?
           xml.indTot '1'
           xml.xPed @order_number if @order_number
         end
@@ -546,12 +555,12 @@ module Nfe
           %w[vFCP vBCST vST vFCPST vFCPSTRet].each { |tag| xml.send(tag, '0.00') }
           xml.vProd format('%.2f', line_totals.sum)
           xml.vFrete format('%.2f', freight_total)
-          xml.vSeg '0.00'
+          xml.vSeg format('%.2f', insurance_total)
           xml.vDesc format('%.2f', discount_total)
           %w[vII vIPI vIPIDevol].each { |tag| xml.send(tag, '0.00') }
           xml.vPIS format('%.2f', sum_tax { |t| t[:pis][:value] })
           xml.vCOFINS format('%.2f', sum_tax { |t| t[:cofins][:value] })
-          xml.vOutro '0.00'
+          xml.vOutro format('%.2f', other_total)
           xml.vNF format('%.2f', total)
         end
         if ibs_cbs?

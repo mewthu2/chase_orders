@@ -47,6 +47,7 @@ class Screen
     transfer_locations:     { label: 'Locais de Transferência',               area: 'logistica', acts: 'VCED' },
     b2b_transfers:          { label: 'Transferência B2B → B2C',               area: 'logistica', acts: 'VCEXDP' },
     stock_entries:          { label: 'Notas Fiscais de Entrada',              area: 'logistica', acts: 'VCEDP' },
+    supplier_returns:       { label: 'Devolução ao Fornecedor',               area: 'logistica', acts: 'VCXDP' },
     stock_placements:       { label: 'Colocação de Estoque',                  area: 'logistica', acts: 'VCEXP' },
     clients:                { label: 'Cadastro de Clientes',                  area: 'atacado',   acts: 'VCED' },
     b2b_orders:             { label: 'Pedidos de Atacado',                    area: 'atacado',   acts: 'VCEXDP' },

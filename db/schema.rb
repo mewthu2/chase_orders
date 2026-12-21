@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_190000) do
   create_table "active_storage_attachments", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -1545,6 +1545,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_150000) do
     t.index ["user_id"], name: "index_stock_withdrawals_on_user_id"
   end
 
+  create_table "supplier_returns", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.bigint "stock_entry_id", null: false
+    t.bigint "fiscal_note_id", null: false
+    t.bigint "user_id"
+    t.string "reason", null: false
+    t.json "lines", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["fiscal_note_id"], name: "index_supplier_returns_on_fiscal_note_id", unique: true
+    t.index ["stock_entry_id"], name: "index_supplier_returns_on_stock_entry_id"
+    t.index ["user_id"], name: "index_supplier_returns_on_user_id"
+  end
+
   create_table "table_column_preferences", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.string "table_key", limit: 191, null: false
@@ -2042,6 +2055,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_150000) do
   add_foreign_key "stock_withdrawal_items", "stock_withdrawals"
   add_foreign_key "stock_withdrawal_items", "users", column: "reverted_by_id"
   add_foreign_key "stock_withdrawals", "users"
+  add_foreign_key "supplier_returns", "fiscal_notes", on_delete: :cascade
+  add_foreign_key "supplier_returns", "stock_entries"
+  add_foreign_key "supplier_returns", "users", on_delete: :nullify
   add_foreign_key "table_column_preferences", "users"
   add_foreign_key "ticket_messages", "tickets"
   add_foreign_key "ticket_messages", "users"

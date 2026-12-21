@@ -41,6 +41,7 @@ module Ai
     def call
       return unless AiAgentSetting.on?(:nota_fiscal)
       return unless @note.rejeitada?
+      return if @note.supplier_return
       return take_next_number if number_taken?
       return unless OpenAi.configured?
 

@@ -1,0 +1,47 @@
+<section class="sp-check" id="historico">
+  <header><h4>Devoluções desta entrada</h4></header>
+  <% @balance.history.each do |record| %>
+    <% note = record.fiscal_note %>
+    <article class="se-picker sp-check">
+      <div class="return-actions">
+        <strong><%= link_to_if screen_can?(:fiscal_notes), "NF-e #{note.number} / #{note.series}", fiscal_note_path(note) %>
+          · <%= note.environment_label %> · <%= stock_money(note.total_value) %></strong>
+        <%= fiscal_note_status_pill(note) %>
+      </div>
+      <p><%= record.reason %> · <%= note.operation_nature %> · CFOP <%= note.cfop_summary %> · <%= record.user&.name %> · <%= record.created_at.strftime('%d/%m/%Y %H:%M') %></p>
+      <details <%= 'open' if note.rascunho? %>>
+        <summary>Produtos devolvidos (<%= record.lines.size %>)</summary>
+        <% record.lines.each do |id, line| %>
+          <% item = @items.fetch(id) %>
+          <p><b><%= preview_quantity(line['quantity'].to_d) %> <%= item.unit %></b> · Linha <%= item.position %> · <%= item.sku %> · <%= item.description %></p>
+        <% end %>
+      </details>
+      <% if note.error_message.present? %><p role="alert"><%= note.error_message %></p><% end %>
+      <div class="se-preview-actions return-actions">
+        <% if screen_can?(:supplier_returns, :export) %>
+          <%= link_to 'DANFE', danfe_supplier_return_path(@entry, note_id: note.id), class: 'btn btn-export', data: { turbo: false } %>
+          <%= link_to 'XML', xml_supplier_return_path(@entry, note_id: note.id), class: 'btn btn-export', data: { turbo: false } %>
+        <% end %>
+        <% if note.rascunho? && screen_can?(:supplier_returns, :destroy) %>
+          <%= button_to 'Descartar rascunho', discard_supplier_return_path(@entry, note_id: note.id), method: :delete, class: 'btn btn-secondary',
+                form: { data: { hc_confirm: { title: "Descartar o rascunho nº #{note.number}?", text: 'As quantidades voltarão ao saldo.', ok: 'Descartar', danger: true }.to_json } } %>
+        <% end %>
+        <% if screen_can?(:supplier_returns, :execute) %>
+          <% if note.erro? || note.assinada? %>
+            <%= button_to 'Consultar SEFAZ', transmit_supplier_return_path(@entry, note_id: note.id), params: { consult: '1' }, class: 'btn btn-secondary' %>
+          <% end %>
+          <% if note.rascunho? || note.assinada? %>
+            <% if note.production_blocked? %>
+              <p><%= note.company.production_block_message %></p>
+            <% else %>
+              <%= button_to 'Emitir na SEFAZ', transmit_supplier_return_path(@entry, note_id: note.id), class: 'btn btn-primary',
+                    form: { data: { hc_confirm: { title: "Emitir NF-e nº #{note.number} em #{note.environment_label}?",
+                      text: "#{@entry.supplier_name} · #{stock_money(note.total_value)}. #{note.producao? ? 'A nota terá valor fiscal.' : 'Teste sem valor fiscal.'}",
+                      ok: 'Emitir na SEFAZ', no: 'Voltar' }.to_json } } %>
+            <% end %>
+          <% end %>
+        <% end %>
+      </div>
+    </article>
+  <% end %>
+</section>

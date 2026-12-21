@@ -64,6 +64,7 @@
         empty: { title: 'Nenhuma nota de entrada ainda', text: 'Arraste o XML de uma nota de compra para a área no topo.' },
         actions: ->(r) {
           safe_join([
+            (hc_row_action('fas fa-rotate-left', 'Devolver ao fornecedor', supplier_return_path(r[:record])) if screen_can?(:supplier_returns) && SupplierReturn.eligible?(r[:record])),
             (hc_row_action('fas fa-boxes-stacked', 'Colocação de estoque', stock_placements_path(abrir: r[:id])) if screen_can?(:stock_placements)),
             (hc_row_action('fas fa-file-code', 'Baixar XML', xml_stock_entry_path(r[:record])) if screen_can?(:stock_entries, :export))
           ].compact)

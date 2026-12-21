@@ -18,6 +18,18 @@ module StockEntries
       @document = nil
     end
 
+    def authorized_normal?
+      return false unless document
+
+      inf = document.at_xpath('/n:nfeProc/n:NFe/n:infNFe', NS)
+      protocol = document.at_xpath('/n:nfeProc/n:protNFe/n:infProt', NS)
+      inf && protocol && inf['Id'] == "NFe#{@entry.access_key}" &&
+        inf.at_xpath('n:ide/n:tpAmb', NS)&.text == '1' && inf.at_xpath('n:ide/n:finNFe', NS)&.text == '1' &&
+        protocol.at_xpath('n:chNFe', NS)&.text == @entry.access_key && protocol.at_xpath('n:nProt', NS)&.text.present? &&
+        protocol.at_xpath('n:tpAmb', NS)&.text == '1' &&
+        %w[100 150].include?(protocol.at_xpath('n:cStat', NS)&.text)
+    end
+
     def codes_by_position
       inf = document&.at_xpath('/n:nfeProc/n:NFe/n:infNFe | /n:NFe/n:infNFe', NS)
       return {} unless inf && inf['Id'] == "NFe#{@entry.access_key}"

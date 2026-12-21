@@ -1,0 +1,46 @@
+<script>
+(() => {
+  const form = document.getElementById('return-form')
+  const filter = form.querySelector('#return-filter')
+  const rows = Array.from(form.querySelectorAll('[data-return-item]'))
+  const fields = Array.from(form.querySelectorAll('.return-qty'))
+  const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+  const normalize = s => s.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+  function refresh() {
+    const term = normalize(filter.value)
+    rows.forEach(row => { row.hidden = !normalize(row.dataset.returnItem).includes(term) })
+    form.querySelector('#return-empty').hidden = rows.some(row => !row.hidden)
+    if (!fields.length) return
+    let count = 0, total = 0, hidden = 0
+    fields.forEach(field => {
+      const row = field.closest('tr')
+      const quantity = field.valueAsNumber
+      row.classList.toggle('is-selected', quantity > 0)
+      if (!(quantity > 0)) return
+      count++
+      if (row.hidden) hidden++
+      total += Math.round(quantity * Number(field.dataset.price) * 100)
+    })
+    form.querySelector('#return-submit').disabled = !count
+    form.querySelector('#return-total').textContent = count + (count === 1 ? ' linha' : ' linhas') +
+      (hidden ? ' (' + hidden + ' fora da busca)' : '') + ' · ' + money.format(total / 100)
+  }
+
+  function fill(all) {
+    filter.value = ''
+    fields.forEach(field => { field.value = all ? field.max : '' })
+    refresh()
+  }
+  form.addEventListener('input', refresh)
+  form.addEventListener('invalid', () => { filter.value = ''; refresh() }, true)
+  filter.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault() })
+  form.querySelector('#return-all')?.addEventListener('click', () => fill(true))
+  form.querySelector('#return-clear')?.addEventListener('click', () => fill(false))
+  form.querySelector('#reason')?.addEventListener('change', e => {
+    form.querySelector('#detail').required = e.target.value === 'Outro'
+  })
+  form.addEventListener('submit', () => { if (filter.value) { filter.value = ''; refresh() } })
+  refresh()
+})()
+</script>
