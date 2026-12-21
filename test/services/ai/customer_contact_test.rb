@@ -40,6 +40,7 @@ class Ai::CustomerContactTest < ActiveSupport::TestCase
     @evo_env.each { |k, v| v ? ENV[k] = v : ENV.delete(k) }
     @tracking_env ? ENV['AI_TRACKING_NOTICE'] = @tracking_env : ENV.delete('AI_TRACKING_NOTICE')
     travel_back
+    super
   end
 
   # No WhatsApp o número dela está sem o nono dígito: é para esse endereço que a mensagem vai.

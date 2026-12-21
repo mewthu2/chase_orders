@@ -100,6 +100,7 @@ jobs:
         run: |
           node --check app/javascript/whatsapp_support.js
           bundle exec rails test test/controllers/whatsapp test/services/whatsapp test/services/ai/customer_contact_test.rb
+          bundle exec rails test test/services/ai/customer_contact_test.rb test/services/whatsapp/auto_close_test.rb --seed 17904
       - name: Verify a real WhatsApp worker schedules and closes an overdue conversation
         if: success() || (failure() && steps.db.outcome == 'success')
         env:

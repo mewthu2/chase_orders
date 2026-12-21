@@ -10,6 +10,7 @@ class WhatsappAutoCloseTest < ActionDispatch::IntegrationTest
   self.fixture_table_names = []
 
   setup do
+    WebMock.reset_executed_requests!
     freeze_time
     @original_flag = ENV.delete('WHATSAPP_AUTO_CLOSE_ENABLED')
     setup_whatsapp
