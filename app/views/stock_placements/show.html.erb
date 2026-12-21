@@ -60,6 +60,13 @@
               </label>
               <button type="submit" class="btn btn-primary btn-sm" disabled>Subir</button>
             <% end %>
+            <% other_side = (StockPlacement::SIDES.keys - [side]).first %>
+            <% if @entry.placement(other_side).nil? && @entry.items.any? %>
+              <%= button_to fill_all_stock_placement_path(@entry, side: side), method: :post, class: 'btn btn-secondary btn-sm sp-fill-all',
+                            form: { data: { hc_confirm: { title: "Colocar todo o estoque no #{side_label}?", text: "Todos os #{@entry.quantities.size} SKUs e #{stock_qty(@entry.pieces)} peças da nota vão para o #{side_label}, sem planilha.#{' O arquivo atual deste lado é substituído.' if placement}", ok: 'Colocar tudo', icon: 'fas fa-boxes-stacked' }.to_json } } do %>
+                <i class="fas fa-boxes-stacked"></i>Colocar todo o estoque aqui
+              <% end %>
+            <% end %>
           <% end %>
 
           <% if placement&.divergence_acknowledged_at %>

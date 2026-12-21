@@ -243,6 +243,7 @@ Rails.application.routes.draw do
     resources :stock_placements, path: 'colocacao-de-estoque', only: %i[index show] do
       member do
         post 'csv/:side', action: :upload, as: :upload
+        post 'tudo/:side', action: :fill_all, as: :fill_all
         delete 'csv/:side', action: :remove, as: :remove
         post 'nota/:side', action: :generate, as: :generate
         post 'nota/:note_id/emitir', action: :transmit, as: :transmit

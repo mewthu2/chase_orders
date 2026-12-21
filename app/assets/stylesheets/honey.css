@@ -2746,6 +2746,7 @@ tr:hover .correios-flag { animation: correiosWave .7s ease-in-out; }
 .sp-wait { margin: 0; color: var(--text-3); font-size: 13px; display: flex; gap: 8px; align-items: center; }
 .sp-upload { display: flex; gap: 8px; align-items: center; margin: 0; }
 .sp-upload label { cursor: pointer; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0; }
+.sp-side form.button_to:has(.sp-fill-all) { margin: 8px 0 0; }
 .sp-notes { display: flex; flex-direction: column; gap: 8px; }
 .sp-notes form { margin: 0; display: inline; }
 .sp-note { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border-2); }

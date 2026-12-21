@@ -220,6 +220,28 @@ class StockPlacementsTest < ActionDispatch::IntegrationTest
     assert_equal @admin, entry.scheduling_emailed_by
   end
 
+  test 'colocar todo o estoque num lado sem planilha' do
+    sign_in @admin
+    upload_xml
+    entry = StockEntry.last
+
+    get stock_placement_path(entry)
+    assert_select "form[action='#{fill_all_stock_placement_path(entry, side: 'log03')}']"
+
+    post fill_all_stock_placement_path(entry, side: 'log03')
+    assert_match 'todo o estoque', flash[:notice]
+    entry.reload
+    assert_equal({ 'TAI-1824-P' => 141, 'TAI-1824-M' => 141, 'TAI-1825-G' => 110 }, entry.placement('log03').quantities)
+    assert entry.balanced?
+
+    # Com arquivo no outro lado, não coloca tudo (a conferência não bateria) e o botão some.
+    get stock_placement_path(entry)
+    assert_select "form[action='#{fill_all_stock_placement_path(entry, side: 'log02')}']", 0
+    post fill_all_stock_placement_path(entry, side: 'log02')
+    assert_match 'já tem arquivo', flash[:alert]
+    assert_nil entry.reload.placement('log02')
+  end
+
   test 'configuracoes salvam empresa, natureza e destinatario de cada lado' do
     sign_in @admin
     get edit_stock_placement_config_path

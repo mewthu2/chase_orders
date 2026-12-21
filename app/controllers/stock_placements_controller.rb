@@ -4,10 +4,10 @@
 # entrada, cada lado gera a sua nota de remessa (Nfe::PlacementGenerator), emitida na SEFAZ pelo botão Emitir.
 # O painel de uma entrada abre num modal (turbo-frame "placement_panel"); sem o frame, abre como página.
 class StockPlacementsController < ApplicationController
-  guard_screen :stock_placements, actions: { upload: :create, remove: :create, generate: :execute, transmit: :execute,
+  guard_screen :stock_placements, actions: { upload: :create, fill_all: :create, remove: :create, generate: :execute, transmit: :execute,
                                              discard_note: :execute, send_schedule: :execute, note_xml: :export, note_danfe: :export }
   before_action :set_entry, except: :index
-  before_action :set_side, only: %i[upload remove generate]
+  before_action :set_side, only: %i[upload fill_all remove generate]
   before_action :set_note, only: %i[transmit discard_note note_xml note_danfe]
 
   def index
@@ -35,6 +35,24 @@ class StockPlacementsController < ApplicationController
     back_to_panel(notice: msg)
   rescue ArgumentError => e
     back_to_panel(alert: "Arquivo do #{StockPlacement::SIDES[@side]}: #{e.message}")
+  end
+
+  # Toda a nota de entrada num lado só (Log02 ou Log03), sem planilha: o lado recebe todos os SKUs com as quantidades
+  # da nota. Só com o outro lado sem arquivo, para a conferência bater.
+  def fill_all
+    placement = @entry.placement(@side)
+    return back_to_panel(alert: "O #{StockPlacement::SIDES[@side]} já tem nota de remessa: exclua ou cancele a nota para trocar.") if placement&.active_note
+
+    other = (StockPlacement::SIDES.keys - [@side]).first
+    return back_to_panel(alert: "O #{StockPlacement::SIDES[other]} já tem arquivo: retire o arquivo dele para colocar todo o estoque no #{StockPlacement::SIDES[@side]}.") if @entry.placement(other)
+
+    items = @entry.quantities.select { |_, qty| qty.positive? }.to_a
+    return back_to_panel(alert: 'A nota de entrada não tem itens com quantidade.') if items.empty?
+
+    placement ||= @entry.placements.build(side: @side)
+    placement.update!(items: items, csv_filename: "Todo o estoque da NF #{@entry.number}", uploaded_by: current_user)
+    @entry.placements.reset
+    back_to_panel(notice: "#{placement.label}: todo o estoque da nota (#{items.size} SKUs, #{placement.pieces} peças). A conferência bateu: já dá para gerar a nota de remessa.")
   end
 
   def remove
