@@ -113,6 +113,25 @@
       <% end %>
     </div>
 
+    <% if @entry.schedulable? || @entry.scheduling_emailed_at %>
+      <section class="sp-check sp-schedule">
+        <header>
+          <h4><i class="fas fa-envelope"></i>Agendamento da entrada no Correios</h4>
+          <% if @entry.scheduling_emailed_at %>
+            <%= hc_status("Enviado #{l(@entry.scheduling_emailed_at, format: '%d/%m %H:%M')}", 'green', tip: "Por #{@entry.scheduling_emailed_by&.name || '—'}.") %>
+          <% end %>
+        </header>
+        <p class="sp-hint">E-mail com origem, destino, o DANFE e o XML de cada remessa autorizada para <%= StockPlacementMailer.recipients.join(', ') %>, com cópia para <%= StockPlacementMailer.cc.join(', ') %>. As respostas vão para <%= StockPlacementMailer.reply_to %>.</p>
+        <% if can_emit && @entry.schedulable? %>
+          <%= form_with url: send_schedule_stock_placement_path(@entry), method: :post,
+                        data: { hc_confirm: { title: @entry.scheduling_emailed_at ? 'Reenviar o e-mail de agendamento?' : 'Enviar o e-mail de agendamento?',
+                                              text: "Vai para #{(StockPlacementMailer.recipients + StockPlacementMailer.cc).join(', ')}, com o DANFE e o XML de cada remessa.", ok: 'Enviar', icon: 'fas fa-envelope' }.to_json } do %>
+            <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-paper-plane"></i><%= @entry.scheduling_emailed_at ? 'Reenviar e-mail de agendamento' : 'Enviar e-mail de agendamento' %></button>
+          <% end %>
+        <% end %>
+      </section>
+    <% end %>
+
     <section class="sp-check">
       <header>
         <h4><i class="fas fa-scale-balanced"></i>Conferência com a nota de entrada</h4>

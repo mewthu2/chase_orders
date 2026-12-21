@@ -37,7 +37,7 @@ class Nfe::PlacementGeneratorTest < ActiveSupport::TestCase
     doc = Nokogiri::XML(xml)
     assert_equal %w[TAI-1 TAI-2], doc.xpath('//n:det/n:prod/n:cProd', NS).map(&:text)
     assert_equal '34028316900520', doc.at_xpath('//n:dest/n:CNPJ', NS).text # CLI CONTAGEM (em homologação o nome vira o aviso da SEFAZ)
-    assert_match 'NF-e de entrada nº 2191', doc.at_xpath('//n:infCpl', NS).text
+    assert_match "Destino: 002; Origem: NF 2191; Fornecedor: Fornecedor; Remessa: #{note.number.to_s.rjust(6, '0')}", doc.at_xpath('//n:infCpl', NS).text
 
     error = assert_raises(Nfe::PlacementGenerator::Error) { Nfe::PlacementGenerator.call(placement: @log02.reload, environment: 'homologacao') }
     assert_match 'ativa', error.message

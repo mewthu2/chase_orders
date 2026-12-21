@@ -249,6 +249,7 @@ Rails.application.routes.draw do
         delete 'nota/:note_id', action: :discard_note, as: :discard_note
         get 'nota/:note_id/xml', action: :note_xml, as: :note_xml
         get 'nota/:note_id/danfe', action: :note_danfe, as: :note_danfe
+        post 'agendamento', action: :send_schedule, as: :send_schedule
       end
     end
   end

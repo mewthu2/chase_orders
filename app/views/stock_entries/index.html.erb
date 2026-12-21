@@ -1,5 +1,5 @@
 <% content_for :title, 'Notas Fiscais de Entrada' %>
-<% table = stock_entries_table(@entries) %>
+<% table = stock_entries_table(@entries, pn: :link) %>
 
 <%= hc_page_header 'Notas Fiscais de Entrada', 'Suba o XML da nota de compra: fornecedor, itens e valores ficam guardados para a colocação no Log02 e no Log03.', icon: 'fas fa-file-import' %>
 

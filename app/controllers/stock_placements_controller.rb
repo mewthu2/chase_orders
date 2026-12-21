@@ -5,7 +5,7 @@
 # O painel de uma entrada abre num modal (turbo-frame "placement_panel"); sem o frame, abre como página.
 class StockPlacementsController < ApplicationController
   guard_screen :stock_placements, actions: { upload: :create, remove: :create, generate: :execute, transmit: :execute,
-                                             discard_note: :execute, note_xml: :export, note_danfe: :export }
+                                             discard_note: :execute, send_schedule: :execute, note_xml: :export, note_danfe: :export }
   before_action :set_entry, except: :index
   before_action :set_side, only: %i[upload remove generate]
   before_action :set_note, only: %i[transmit discard_note note_xml note_danfe]
@@ -69,6 +69,18 @@ class StockPlacementsController < ApplicationController
     end
   rescue Nfe::Transmitter::Error => e
     back_to_panel(alert: e.message)
+  end
+
+  # E-mail de agendamento da entrada no Correios, com o DANFE de cada remessa autorizada. Só pelo botão.
+  def send_schedule
+    return back_to_panel(alert: 'O e-mail de agendamento sai quando as notas de remessa de todos os lados com arquivo estiverem autorizadas.') unless @entry.schedulable?
+
+    StockPlacementMailer.with(entry: @entry, user: current_user).scheduling.deliver_now
+    @entry.update_columns(scheduling_emailed_at: Time.current, scheduling_emailed_by_id: current_user.id)
+    back_to_panel(notice: "E-mail de agendamento enviado para #{StockPlacementMailer.recipients.join(', ')} (cópia: #{StockPlacementMailer.cc.join(', ')}).")
+  rescue StandardError => e
+    Rails.logger.error("[agendamento colocação #{@entry.id}] #{e.class}: #{e.message}")
+    back_to_panel(alert: "Não deu para enviar o e-mail de agendamento: #{e.message}")
   end
 
   def discard_note

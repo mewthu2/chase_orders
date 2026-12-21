@@ -1,4 +1,5 @@
 require 'test_helper'
+require 'minitest/mock'
 require_relative '../support/finance_factory'
 
 # Notas Fiscais de Entrada (XML de compra) e Colocação de estoque (CSV do Log02 e do Log03, conferência e remessa).
@@ -167,6 +168,11 @@ class StockPlacementsTest < ActionDispatch::IntegrationTest
     assert_includes n['href'], logistics_fiscal_notes_path
     assert_includes n['href'], 'q=777'
 
+    get stock_entries_path
+    assert_response :success
+    assert_select "a.pg-pn[href='#{stock_placements_path(abrir: entry.id)}']", text: 'P'
+    assert_select 'a.pg-pn.is-err', text: /777/
+
     get logistics_fiscal_notes_path(tipo: 'colocacao')
     assert_response :success
     assert_select "tr[data-pg-row='#{note.id}']"
@@ -175,6 +181,43 @@ class StockPlacementsTest < ActionDispatch::IntegrationTest
 
     get logistics_fiscal_notes_path(tipo: 'remessa')
     assert_select "tr[data-pg-row='#{note.id}']", count: 0
+  end
+
+  test 'e-mail de agendamento so pelo botao, com as remessas autorizadas, o danfe e a copia' do
+    sign_in @admin
+    upload_xml
+    entry = StockEntry.last
+    upload_csv(entry, 'log02', "sku;estoque\nTAI-1824-P;141\nTAI-1824-M;141\nTAI-1825-G;110\n")
+    placement = entry.reload.placement('log02')
+
+    post send_schedule_stock_placement_path(entry)
+    assert_match 'autorizadas', flash[:alert]
+
+    note = FiscalNote.create!(company: @company, stock_placement: placement, role: 'remessa', number: 42, series: 4, environment: :producao,
+                              status: :autorizada, total_value: 50, issued_at: Time.current, access_key: format('%044d', 42))
+    note.xml.attach(io: StringIO.new('<nfeProc/>'), filename: 'n.xml', content_type: 'application/xml')
+    get stock_placement_path(entry)
+    assert_select "form[action='#{send_schedule_stock_placement_path(entry)}']"
+
+    fake = Struct.new(:render).new('%PDF-1.4 teste')
+    ActionMailer::Base.deliveries.clear
+    Nfe::Danfe.stub(:new, ->(*) { fake }) { post send_schedule_stock_placement_path(entry) }
+    assert_match 'enviado', flash[:notice]
+
+    mail = ActionMailer::Base.deliveries.last
+    assert_equal %w[correioslogmais@correios.com.br Matheusgregorio@correios.com.br work2@chasebrasil.com], mail.to
+    assert_equal %w[work1@chasebrasil.com], mail.from
+    assert_equal 'Agendamento Entrada de Produtos - NF 2191 - FORNECEDOR TESTE LTDA', mail.subject
+    assert_equal %w[work1@chasebrasil.com], mail.cc
+    assert_equal %w[work2@chasebrasil.com], mail.reply_to
+    assert_equal ['DANFE-remessa-002-NF42.pdf', 'XML-remessa-002-NF42.xml'], mail.attachments.map(&:filename)
+    body = mail.text_part.decoded
+    assert_match 'Destino: 002', body
+    assert_match 'Origem: NF 2191', body
+    assert_match 'Remessa: 000042', body
+    assert_match '1 nota de remessa para 1 nota do fornecedor', body
+    assert entry.reload.scheduling_emailed_at
+    assert_equal @admin, entry.scheduling_emailed_by
   end
 
   test 'configuracoes salvam empresa, natureza e destinatario de cada lado' do

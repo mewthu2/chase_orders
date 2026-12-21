@@ -40,15 +40,16 @@ module StockEntriesHelper
                                   amb: ('homologacao' if note.homologacao?) }.compact)
   end
 
-  # Lista das notas de entrada (as duas telas usam a mesma; a da Colocação tem a coluna do P e do N).
-  def stock_entries_table(entries, pn: false)
+  # Lista das notas de entrada (as duas telas usam a mesma) com a coluna do P e do N. pn: :panel na Colocação
+  # (o P abre o modal ali mesmo), :link nas Notas de Entrada (o P leva à Colocação já aberta na nota).
+  def stock_entries_table(entries, pn: nil)
     rows = entries.map do |e|
       sides = StockPlacement::SIDES.keys.to_h { |s| [s, e.placement(s)] }
       { id: e.id, record: e, num: e.number, serie: "Série #{e.series}", fornecedor: e.supplier_name.to_s, cnpj: Nfe::Cnpj.format(e.supplier_cnpj),
         empresa: e.company&.trade_name.presence || e.company&.legal_name || '—', emissao: e.issued_at&.to_date, itens: e.items.size,
         pecas: e.pieces, valor: e.total_value.to_f, st: e.status,
         log02: sides['log02'] ? "#{stock_qty(sides['log02'].pieces)} peças" : '—', log03: sides['log03'] ? "#{stock_qty(sides['log03'].pieces)} peças" : '—',
-        chave: e.access_key.scan(/\d{1,4}/).join(' '), pn: (placement_pn_cell(e, in_panel: true) if pn) }
+        chave: e.access_key.scan(/\d{1,4}/).join(' '), pn: (placement_pn_cell(e, in_panel: pn == :panel) if pn) }
     end
     HoneyTable.new(params, rows: rows, unit: 'notas', unit1: 'nota', page_size: 25, sort: { k: :emissao, dir: -1 },
       cols: [

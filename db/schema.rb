@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_200000) do
   create_table "active_storage_attachments", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -1380,6 +1380,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_160000) do
     t.bigint "created_by_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "scheduling_emailed_at"
+    t.bigint "scheduling_emailed_by_id"
     t.index ["access_key"], name: "index_stock_entries_on_access_key", unique: true
     t.index ["company_id"], name: "index_stock_entries_on_company_id"
     t.index ["created_by_id"], name: "index_stock_entries_on_created_by_id"

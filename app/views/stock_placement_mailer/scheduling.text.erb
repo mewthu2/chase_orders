@@ -1,0 +1,24 @@
+<%= @greeting %>,
+Gostaria de agendar a entrada dos produtos.
+Segue em anexo <%= @lines.size == 1 ? 'a NF de remessa (DANFE e XML)' : 'as NF de remessa (DANFE e XML)' %>.
+
+<% if @lines.size > 1 -%>
+Conforme alinhamos, já fizemos a separação do estoque <%= @lines.map { |l| l[:destination] }.join(' e ') %>. Dessa forma, temos <%= @lines.size %> notas de remessa para 1 nota do fornecedor.
+<% else -%>
+Conforme alinhamos, toda a mercadoria desta nota vai para o estoque <%= @lines.first[:destination] %>. Dessa forma, temos 1 nota de remessa para 1 nota do fornecedor.
+<% end -%>
+
+Nas observações de <%= @lines.size == 1 ? 'da nota' : 'cada nota' %> consta o número da respectiva NF de origem, para facilitar a identificação da mercadoria.
+
+<% @lines.each do |l| -%>
+Destino: <%= l[:destination] %>
+Origem: <%= l[:origin] %>
+Fornecedor: <%= l[:supplier] %>
+Remessa: <%= l[:remessa] %>
+
+<% end -%>
+Atenciosamente,
+<% if @sender&.name.present? -%>
+<%= @sender.name %>
+<% end -%>
+Chase Brasil

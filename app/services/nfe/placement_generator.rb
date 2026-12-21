@@ -95,9 +95,12 @@ module Nfe
         customer: recipient[:name] }
     end
 
-    def additional_info(recipient)
-      [@nature.notes_for(**note_context(recipient)).presence,
-       "#{@placement.label} - Ref. NF-e de entrada nº #{@entry.number} de #{@entry.supplier_name} (chave #{@entry.access_key})"].compact.join(' | ')
+    # Observações no formato que a logística usa: destino (002/003), nota de origem, fornecedor e o número desta
+    # remessa. Em uma linha, separado por ";": o schema da NF-e não aceita quebra de linha no infCpl.
+    def additional_info(recipient, number)
+      placement = ["Destino: #{@placement.side.delete_prefix('log').rjust(3, '0')}", "Origem: NF #{@entry.number}",
+                   "Fornecedor: #{@entry.supplier_name.to_s.squish}", "Remessa: #{number.to_s.rjust(6, '0')}"].join('; ')
+      [@nature.notes_for(**note_context(recipient)).presence, placement].compact.join(' | ')
     end
 
     def reusable_note
@@ -112,7 +115,7 @@ module Nfe
         company: @company, recipient: recipient, items: items, number: number, series: @company.nfe_series,
         operation_nature: @nature.description, issued_at: issued_at, purpose: @nature.purpose, final_consumer: false,
         tax: @nature.tax_rules(company_state: @company.state, recipient_state: recipient[:state]),
-        additional_info: additional_info(recipient), fisco_info: @nature.fisco_notes_for(**note_context(recipient)),
+        additional_info: additional_info(recipient, number), fisco_info: @nature.fisco_notes_for(**note_context(recipient)),
         environment: @environment, freight_mode: '9', ibs_cbs_exempt: XmlBuilder::IBS_CBS_TRANSFER
       ).call
       signed_xml = Signer.new(@company.nfe_certificate).sign(result.xml)

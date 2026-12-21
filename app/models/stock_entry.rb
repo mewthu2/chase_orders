@@ -9,6 +9,7 @@ class StockEntry < ApplicationRecord
 
   belongs_to :company, optional: true
   belongs_to :created_by, class_name: 'User', optional: true
+  belongs_to :scheduling_emailed_by, class_name: 'User', optional: true
   has_one :confirmation, class_name: 'StockEntryConfirmation', dependent: :restrict_with_exception
   has_many :items, -> { order(:position) }, class_name: 'StockEntryItem', dependent: :delete_all
   has_one :simulation, class_name: 'StockEntrySimulation'
@@ -68,4 +69,7 @@ class StockEntry < ApplicationRecord
 
   # Preserva o histórico de compras confirmadas e o das entradas que já têm uma remessa ativa.
   def locked? = confirmation.present? || placements.any?(&:active_note)
+
+  # O e-mail de agendamento no Correios pode sair: a conferência bateu e todo lado com arquivo tem a remessa autorizada.
+  def schedulable? = status == 'colocada'
 end

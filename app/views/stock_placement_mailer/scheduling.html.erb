@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html>
+  <head><meta http-equiv="Content-Type" content="text/html; charset=utf-8" /></head>
+  <body style="font-family: Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.5; color: #222;">
+    <p><%= @greeting %>,<br>Gostaria de agendar a entrada dos produtos.<br>Segue em anexo <%= @lines.size == 1 ? 'a NF de remessa (DANFE e XML)' : 'as NF de remessa (DANFE e XML)' %>.</p>
+    <% if @lines.size > 1 %>
+      <p>Conforme alinhamos, já fizemos a separação do estoque <%= @lines.map { |l| l[:destination] }.join(' e ') %>. Dessa forma, temos <%= @lines.size %> notas de remessa para 1 nota do fornecedor.</p>
+    <% else %>
+      <p>Conforme alinhamos, toda a mercadoria desta nota vai para o estoque <%= @lines.first[:destination] %>. Dessa forma, temos 1 nota de remessa para 1 nota do fornecedor.</p>
+    <% end %>
+    <p>Nas observações de <%= @lines.size == 1 ? 'da nota' : 'cada nota' %> consta o número da respectiva NF de origem, para facilitar a identificação da mercadoria.</p>
+    <% @lines.each do |l| %>
+      <p>Destino: <%= l[:destination] %><br>Origem: <%= l[:origin] %><br>Fornecedor: <%= l[:supplier] %><br>Remessa: <%= l[:remessa] %></p>
+    <% end %>
+    <p>Atenciosamente,<br><% if @sender&.name.present? %><%= @sender.name %><br><% end %>Chase Brasil</p>
+  </body>
+</html>
