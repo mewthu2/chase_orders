@@ -48,7 +48,8 @@ module Shopify
         if related
           resource = Array(order[topic.split('/').first]).find { |item| item['id'].to_s == data['id'].to_s }
           raise IncompleteSnapshot unless resource
-          if data['updated_at'].present? && OrderImporter.stale?(OrderImporter.timestamp(data['updated_at']), OrderImporter.timestamp(resource['updated_at']))
+          if topic == 'fulfillments/update' && data['updated_at'].present? &&
+             OrderImporter.stale?(OrderImporter.timestamp(data['updated_at']), OrderImporter.timestamp(resource['updated_at']))
             raise IncompleteSnapshot
           end
         end

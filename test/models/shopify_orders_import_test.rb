@@ -5,6 +5,10 @@ require 'minitest/mock'
 # Importação das vendas da Shopify (Shopify::Orders.sync_shopify_orders_to_rails): usa o CHASE_ORDERS_TOKEN, o pedido
 # entra mesmo quando o cliente não vem e rodada com metade ou mais dos pedidos falhando vira aviso no sino.
 class ShopifyOrdersImportTest < ActiveSupport::TestCase
+  # This suite creates its products and receives customers from WebMock.
+  # Global placeholder fixtures reuse the same unique Shopify customer ID.
+  self.fixture_table_names = []
+
   SHOP = 'https://chasebrasil.myshopify.com'.freeze
 
   setup do
