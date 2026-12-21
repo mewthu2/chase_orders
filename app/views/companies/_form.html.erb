@@ -112,11 +112,13 @@
         </div>
         <div class="form-col-3">
           <label class="field-label">Próximo número (produção) <span class="required">*</span></label>
-          <%= form.number_field :next_nfe_number, class: "field-input", min: 1 %>
+          <%= hidden_field_tag 'original_numbers[next_nfe_number]', @company.next_nfe_number_in_database if @company.persisted? && current_user.admin? %>
+          <%= form.number_field :next_nfe_number, class: "field-input", min: 1, max: 999999999, disabled: !current_user.admin? %>
         </div>
         <div class="form-col-3">
           <label class="field-label">Próximo número (homologação) <span class="required">*</span></label>
-          <%= form.number_field :next_nfe_number_homologation, class: "field-input", min: 1 %>
+          <%= hidden_field_tag 'original_numbers[next_nfe_number_homologation]', @company.next_nfe_number_homologation_in_database if @company.persisted? && current_user.admin? %>
+          <%= form.number_field :next_nfe_number_homologation, class: "field-input", min: 1, max: 999999999, disabled: !current_user.admin? %>
         </div>
       </div>
     </div>
