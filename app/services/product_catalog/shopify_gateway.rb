@@ -153,7 +153,7 @@ module ProductCatalog
     end
 
     def execute(document, **variables)
-      token = ENV['BH_SHOPPING_TOKEN_APP'].presence || raise(Error, 'A integração de produtos com a Shopify não está configurada.')
+      token = ENV['CHASE_ORDERS_TOKEN'].presence || raise(Error, 'A integração de produtos com a Shopify não está configurada.')
       response = HTTParty.post(URL, headers: { 'X-Shopify-Access-Token' => token, 'Content-Type' => 'application/json' },
                                body: { query: document, variables: variables }.to_json, timeout: 8, follow_redirects: false)
       body = JSON.parse(response.body) if response.success?

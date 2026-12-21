@@ -11,13 +11,13 @@ class ProductCatalogControllerTest < ActionDispatch::IntegrationTest
     @profile = Profile.create!(name: 'Revisão', allowed_locations: ['rj'], screen_actions: { product_catalog: 'VE' })
     @user.profiles << @profile
     sign_in @user
-    @old_token = ENV['BH_SHOPPING_TOKEN_APP']
-    ENV['BH_SHOPPING_TOKEN_APP'] = 'catalog-test'
+    @old_token = ENV['CHASE_ORDERS_TOKEN']
+    ENV['CHASE_ORDERS_TOKEN'] = 'catalog-test'
     @item = product('AZ-P', 12, 'P')
     @other = product('AZ-M', 13, 'M')
   end
 
-  teardown { ENV['BH_SHOPPING_TOKEN_APP'] = @old_token }
+  teardown { ENV['CHASE_ORDERS_TOKEN'] = @old_token }
 
   def product(sku, id, size)
     Product.create!(sku: sku, shopify_product_id: '10', shopify_variant_id: id.to_s, shopify_inventory_item_id: (id + 10).to_s,
@@ -42,8 +42,24 @@ class ProductCatalogControllerTest < ActionDispatch::IntegrationTest
   end
 
   def shopify(operation, data)
-    stub_request(:post, URL).with { |r| JSON.parse(r.body)['query'].include?("#{operation}(") }
-                            .to_return(status: 200, body: { data: data }.to_json, headers: { 'Content-Type' => 'application/json' })
+    stub = stub_request(:post, URL).with(headers: { 'X-Shopify-Access-Token' => 'catalog-test' }) do |request|
+      JSON.parse(request.body)['query'].include?("#{operation}(")
+    end
+    stub.to_return(status: 200, body: { data: data }.to_json, headers: { 'Content-Type' => 'application/json' })
+  end
+
+  test 'missing Honey token blocks Shopify edits without affecting local fiscal updates' do
+    ENV.delete('CHASE_ORDERS_TOKEN')
+    save change(@item, price: '130')
+    assert_response :bad_gateway
+    assert_includes response.parsed_body['error'], 'não está configurada'
+    assert_equal '110.00', @item.reload.price
+    assert_equal 0, ProductUpdate.count
+
+    save change(@item, origin: '2')
+    assert_response :success
+    assert_equal 2, @item.reload.origin
+    assert_not_requested :post, URL
   end
 
   test 'placement, accessible variants, reserved columns and scoped stock' do
