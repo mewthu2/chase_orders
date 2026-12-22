@@ -36,7 +36,9 @@ class GetTrackingJob2 < ActiveJob::Base
 
   def get_one_tracking(att)
     begin
-      attempt = Attempt.create(kinds: :get_tracking_tiny2, is_transportadora: att.is_transportadora)
+      # Com o número do pedido desde o começo: sem ele, a falha não aparece em pedido nenhum (Pendências, Tentativas).
+      attempt = Attempt.create(kinds: :get_tracking_tiny2, is_transportadora: att.is_transportadora,
+                               tiny_order_id: att.tiny_order_id, order_correios_id: att.order_correios_id)
       tracking = Correios::Orders.get_tracking(att.order_correios_id, from_tiny2: true)
     rescue StandardError => e
       attempt.update(error: e, status: :error, message: 'Erro na solicitação de rastreio aos Correios')

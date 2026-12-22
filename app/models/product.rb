@@ -18,6 +18,11 @@ class Product < ApplicationRecord
   # Metodos estaticos
   # Metodos publicos
 
+  # A transferência entre o B2B e o B2C sai por 70% do custo do produto (nil sem custo cadastrado).
+  def b2c_transfer_price
+    (cost.to_f * 0.7).round(2) if cost.to_f.positive?
+  end
+
   # Contas Tiny onde o produto pode existir: [coluna do id, variável de ambiente do token].
   TINY_ACCOUNTS = [
     [:tiny_2_id, 'TOKEN_TINY2_PRODUCTION'],

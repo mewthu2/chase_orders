@@ -718,7 +718,7 @@ class DashboardController < ApplicationController
   # da fila e quando a rotina rodou pela última vez.
   # Colunas da Attempt para listas: sem xml_nota/requisition, que são textos grandes.
   def cached_pendencies(channel, &block)
-    key = "shipping_pendencies/#{channel}"
+    key = "shipping_pendencies/v2/#{channel}"
     Rails.cache.delete(key) if params[:atualizar].present?
     @pendencies_at = Rails.cache.fetch("#{key}/at", expires_in: PENDENCIES_CACHE, force: params[:atualizar].present?) { Time.current }
     Rails.cache.fetch(key, expires_in: PENDENCIES_CACHE, &block)

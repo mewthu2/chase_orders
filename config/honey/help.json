@@ -671,9 +671,11 @@
   "log03-pend": {
    "title": "Pendências dos envios (Log03)",
    "flow": "log03",
-   "purpose": "Ver só os pedidos travados em alguma etapa do envio (criação no Correios, nota, XML, rastreio), com o erro, o tipo do problema e o que o Agente de Completude já fez.",
+   "purpose": "Ver só os pedidos travados em alguma etapa do envio (criação no Correios, nota, XML, rastreio), agrupados por problema, com o que fazer, os produtos que faltam e o que o Agente de Completude já fez.",
    "when": "Todo dia, no lugar de olhar etapa por etapa: o que não está aqui está andando sozinho.",
    "actions": [
+    "O que falta no Log03",
+    "Ensinar",
     "Filtros",
     "Atualizar agora",
     "Verificar tentativas",
@@ -941,9 +943,11 @@
   "log02-pend": {
    "title": "Pendências dos envios (Log02)",
    "flow": "log02",
-   "purpose": "Ver só os pedidos travados em alguma etapa do envio (criação no Correios, nota, XML, rastreio), com o erro, o tipo do problema e o que o Agente de Completude já fez.",
+   "purpose": "Ver só os pedidos travados em alguma etapa do envio (criação no Correios, nota, XML, rastreio), agrupados por problema, com o que fazer, os produtos que faltam e o que o Agente de Completude já fez.",
    "when": "Todo dia, no lugar de olhar etapa por etapa: o que não está aqui está andando sozinho.",
    "actions": [
+    "O que falta no Log02",
+    "Ensinar",
     "Filtros",
     "Atualizar agora",
     "Verificar tentativas",

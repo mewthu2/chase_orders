@@ -138,6 +138,9 @@ Rails.application.routes.draw do
     end
   end
 
+  # Pendências › O que falta: saldo no outro armazém e a transferência gerada com um clique.
+  resource :shipping_restock, only: [:show, :create]
+
   resources :products, only: [:index] do
     collection do
       get :inventory

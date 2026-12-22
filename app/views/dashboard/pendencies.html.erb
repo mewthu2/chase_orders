@@ -37,7 +37,7 @@
   <%= link_to attempts_path(channel: b2b ? 'b2b' : 'b2c'), class: 'btn btn-secondary' do %><i class="fas fa-paperclip"></i>Tentativas<% end %>
 <% end %>
 
-<div class="pg-blocks pd">
+<div class="pg-blocks pd" id="pd-top">
   <%# ---- O agente ---- %>
   <section class="pd-agent <%= enabled ? 'is-on' : 'is-off' %>">
     <div class="pd-bot" aria-hidden="true"><span class="pd-bot-ring"></span><span class="pd-bot-ring is-2"></span><i class="fas fa-robot"></i></div>
@@ -48,16 +48,16 @@
       </div>
       <p class="pd-agent-line">
         <% if today[:last] %>
-          <i class="fas fa-wand-magic-sparkles"></i> Última ação há <%= ago.call(today[:last].created_at) %>: <%= today[:last].summary.to_s.truncate(140).presence || today[:last].subject %>
+          <i class="fas fa-wand-magic-sparkles"></i> Última ação há <%= ago.call(today[:last].created_at) %>: <%= svc.fix_text(today[:last]).truncate(140).presence || today[:last].subject %>
         <% else %>
           <i class="fas fa-mug-hot"></i> Nenhuma ação hoje neste canal<%= ' — tudo tranquilo' if @rows.empty? %>.
         <% end %>
         <% if last_run %><span class="pd-muted"> · Última varredura completa há <%= ago.call(last_run) %></span><% end %>
       </p>
       <div class="pd-stats">
+        <a class="pd-stat is-yellow<%= ' is-alert' if person.any? %>" href="#<%= person.any? ? 'pd-person' : 'pd-top' %>"><b><%= person.size %></b><span>precisa<%= 'm' if person.size != 1 %> de você</span></a>
+        <a class="pd-stat is-blue" href="#<%= agent_rows.any? ? 'pd-care' : 'pd-top' %>"><b><%= agent_rows.size %></b><span>o agente cuida</span></a>
         <div class="pd-stat is-green"><b><%= today[:fixed] %></b><span>corrigiu hoje</span></div>
-        <div class="pd-stat is-blue"><b><%= agent_rows.size %></b><span>cuidando agora</span></div>
-        <div class="pd-stat is-yellow<%= ' is-alert' if person.any? %>"><b><%= person.size %></b><span>precisa de você</span></div>
       </div>
     </div>
     <div class="pd-agent-acts">
@@ -73,13 +73,6 @@
     </div>
   </section>
 
-  <%# ---- Como funciona ---- %>
-  <ol class="pd-how">
-    <li><i class="fas fa-gears"></i><div><b>A rotina tenta</b><span>Criação no Correios, nota, XML e rastreio rodam sozinhos várias vezes por hora.</span></div></li>
-    <li><i class="fas fa-robot"></i><div><b>Travou? O agente age</b><span>Depois de 3 erros seguidos e 30 min parado, ele analisa e corrige NCM, CEP, nota e fila.</span></div></li>
-    <li><i class="fas fa-user-gear"></i><div><b>Não deu? Vem para você</b><span>Falta de estoque, postagem e o que ele não resolve aparecem em "Precisa de você", com o que fazer.</span></div></li>
-  </ol>
-
   <% if b2b && @awaiting_approval.to_i.positive? %>
     <div class="callout pg-banner"><i class="fas fa-clipboard-check"></i>
       <div><strong><%= @awaiting_approval %> pedido<%= 's' if @awaiting_approval != 1 %> esperando aprovação</strong> para seguir ao Correios. Não é erro: é decisão de alguém.
@@ -90,35 +83,69 @@
     <div class="pd-zero"><i class="fas fa-circle-check"></i><h3>Nenhum pedido travado</h3><p>Todos os pedidos do <%= b2b ? 'atacado' : 'site' %> estão andando sozinhos. O agente continua de olho.</p></div>
   <% end %>
 
-  <%# ---- Precisa de você ---- %>
+  <%# ---- Precisa de você: um bloco por problema, com o que fazer uma vez só ---- %>
   <% if person.any? %>
-    <section class="pd-lane is-person">
-      <header><h4><i class="fas fa-user-gear"></i>Precisa de você <span class="pd-count"><%= person.size %></span></h4><span class="pd-muted">Do mais antigo para o mais novo</span></header>
-      <div class="pd-cards">
-        <% person.each do |r| %>
-          <% pr = svc::PROBLEMS[r.problem] %>
-          <% ag = svc::AGENT[r.agent_state] %>
-          <article class="pd-card" style="--c: <%= hc_tone(pr[1]) %>" id="pd-<%= r.key %>">
-            <div class="pd-card-head">
-              <div class="pd-card-id"><%= order_cell.call(r) %><span class="pd-cust"><%= r.customer.presence || '—' %></span></div>
-              <div class="pd-card-tags"><%= hc_status(pr[0], pr[1], tip: pr[2]) %><span class="pd-step"><i class="fas fa-location-dot"></i><%= r.step_label %></span><span class="pd-age" data-tip="Parado desde <%= l(r.since, format: '%d/%m %H:%M') %> · <%= r.tries %> tentativa<%= 's' if r.tries != 1 %>"><i class="fas fa-hourglass-half"></i><%= ago.call(r.since) %></span></div>
-            </div>
-            <dl class="pd-story">
-              <dt><i class="fas fa-circle-exclamation"></i>O que aconteceu</dt><dd><%= r.error.to_s.truncate(260) %></dd>
-              <dt><i class="fas fa-robot"></i>O agente</dt><dd><%= hc_status(ag[0], ag[1], tip: ag[2]) %> <%= r.fix&.summary.to_s.truncate(200) %></dd>
-              <dt><i class="fas fa-hand-point-right"></i>O que fazer</dt><dd class="pd-todo"><%= svc::GUIDANCE.dig(r.problem, channel) %></dd>
-            </dl>
-            <div class="pd-card-acts">
-              <% if can_step %>
-                <%= button_to run_honey_b2b_step_dashboard_index_path(id: r.order.id), method: :post, class: 'btn btn-primary btn-sm' do %><i class="fas fa-play"></i>Rodar a etapa agora<% end %>
+    <% groups = person.group_by(&:problem) %>
+    <section class="pd-lane is-person" id="pd-person">
+      <header><h4><i class="fas fa-user-gear"></i>Precisa de você <span class="pd-count"><%= person.size %></span></h4>
+        <% if groups.many? %>
+          <nav class="pd-jump" aria-label="Problemas">
+            <% groups.each do |problem, list| %><a href="#pd-g-<%= problem %>" style="--c: <%= hc_tone(svc::PROBLEMS[problem][1]) %>"><i class="<%= svc::PROBLEM_ICONS[problem] %>"></i><%= svc::PROBLEMS[problem][0] %><b><%= list.size %></b></a><% end %>
+          </nav>
+        <% end %>
+      </header>
+      <% groups.each_with_index do |(problem, list), gi| %>
+        <% pr = svc::PROBLEMS[problem] %>
+        <% missing = svc.missing_summary(list) %>
+        <article class="pd-group" id="pd-g-<%= problem %>" style="--c: <%= hc_tone(pr[1]) %>; --i: <%= gi %>">
+          <div class="pd-group-head">
+            <span class="pd-group-ic"><i class="<%= svc::PROBLEM_ICONS[problem] %>"></i></span>
+            <div class="pd-group-txt"><h5><%= pr[0] %> <span class="pd-count"><%= list.size %> pedido<%= 's' if list.size != 1 %></span></h5>
+              <p class="pd-todo"><i class="fas fa-hand-point-right"></i><%= svc::GUIDANCE.dig(problem, channel) %></p></div>
+          </div>
+          <% if missing.any? %>
+            <%# Com permissão nas Transferências, o painel é trocado pelo que tem o saldo do outro armazém e o botão de gerar. %>
+            <% can_restock = screen_can?(:b2b_transfers) %>
+            <% restock_items = missing.each_with_index.to_h { |m, i| [i, { sku: m.sku, quantity: m.quantity }] } %>
+            <%= turbo_frame_tag 'restock', src: (shipping_restock_path(channel: channel, items: restock_items) if can_restock) do %>
+            <div class="pd-restock">
+              <span class="pd-restock-t"><%= b2b ? 'O que falta no Log02' : 'O que falta no Log03' %><% if can_restock %><em class="is-checking"><i class="fas fa-circle-notch fa-spin"></i>vendo o saldo no <%= b2b ? 'Log03' : 'Log02' %>…</em><% end %></span>
+              <% missing.each do |m| %>
+                <div class="pd-sku">
+                  <% if m.image.present? %><%= image_tag m.image, alt: '', loading: 'lazy' %><% else %><span class="pd-sku-none"><i class="fas fa-shirt"></i></span><% end %>
+                  <div><b class="mono"><%= m.sku %></b><small><%= m.name.presence || 'Sem cadastro no Honey' %></small></div>
+                  <span class="pd-sku-n" data-tip="Em <%= m.orders %> pedido<%= 's' if m.orders != 1 %>"><%= m.quantity %> pç<%= 's' if m.quantity != 1 %></span>
+                </div>
               <% end %>
-              <% if teachable.call(r) %>
-                <button type="button" class="btn btn-secondary btn-sm" data-pg-detail="teach-<%= r.fix.id %>"><i class="fas fa-graduation-cap"></i>Ensinar o agente</button>
-              <% end %>
-              <% if step_paths[r.step] %><%= link_to step_paths[r.step], class: 'btn btn-ghost btn-sm' do %><i class="fas fa-list-ol"></i>Abrir a etapa<% end %><% end %>
-              <%= link_to attempts_url.call(r), class: 'btn btn-ghost btn-sm', target: '_blank' do %><i class="fas fa-paperclip"></i>Tentativas<% end %>
             </div>
-          </article>
+            <% end %>
+          <% end %>
+          <% list.each_slice(8).each_with_index do |slice, si| %>
+            <% if si == 1 %><details class="pd-more"><summary>Ver mais <%= list.size - 8 %><i class="fas fa-chevron-down"></i></summary><% end %>
+            <% slice.each do |r| %>
+              <% ag = svc::AGENT[r.agent_state] %>
+              <% agent_text = svc.fix_text(r.fix) %>
+              <div class="pd-row" id="pd-<%= r.key %>">
+                <div class="pd-row-id"><div class="pd-num"><%= order_cell.call(r) %></div><span class="pd-cust"><%= r.customer.presence || 'Cliente não informado' %></span></div>
+                <div class="pd-row-txt">
+                  <% if r.missing.present? %>
+                    <span class="pd-skus"><% r.missing.each do |m| %><span class="mono"><%= m.sku %><%= " ×#{m.quantity}" if m.quantity > 1 %></span><% end %></span>
+                  <% elsif problem == 'sem_rastreio' %>
+                    <span>XML enviado em <%= l((b2b && r.order.xml_sent_at) || r.since, format: '%d/%m/%Y') %><% correios_id = b2b ? r.order.correios_order_id : r.attempt.order_correios_id %><% if correios_id %> · nº no Correios <b class="mono"><%= correios_id %></b><% end %></span>
+                  <% else %>
+                    <span><%= r.error.to_s.truncate(200) %></span>
+                  <% end %>
+                  <% if agent_text.present? %><small data-tip="<%= agent_text.truncate(500) %>"><i class="fas fa-robot"></i><%= agent_text.truncate(130) %></small>
+                  <% elsif r.agent_state != 'humano' %><small><i class="fas fa-robot"></i><%= ag[0] %></small><% end %>
+                </div>
+                <div class="pd-row-when<%= ' is-old' if r.since < 3.days.ago %>" data-tip="Parado desde <%= l(r.since, format: '%d/%m %H:%M') %> · <%= r.tries %> tentativa<%= 's' if r.tries != 1 %>"><b><%= ago.call(r.since) %></b><small><%= r.step_label %></small></div>
+                <div class="pd-row-acts">
+                  <% if can_step %><%= button_to run_honey_b2b_step_dashboard_index_path(id: r.order.id), method: :post, class: 'btn btn-primary btn-sm' do %><i class="fas fa-play"></i>Rodar a etapa<% end %><% end %>
+                  <% if teachable.call(r) %><button type="button" class="btn btn-secondary btn-sm" data-pg-detail="teach-<%= r.fix.id %>"><i class="fas fa-graduation-cap"></i>Ensinar</button><% end %>
+                  <% if step_paths[r.step] %><%= link_to step_paths[r.step], class: 'action-btn', data: { tip: "Abrir a etapa: #{r.step_label}" }, 'aria-label': 'Abrir a etapa' do %><i class="fas fa-list-ol"></i><% end %><% end %>
+                  <%= link_to attempts_url.call(r), class: 'action-btn', target: '_blank', data: { tip: 'Verificar tentativas' }, 'aria-label': 'Verificar tentativas' do %><i class="fas fa-paperclip"></i><% end %>
+                </div>
+              </div>
           <% if teachable.call(r) %>
             <script type="text/html" id="teach-<%= r.fix.id %>">
               <div class="backdrop" data-close="drawer"></div>
@@ -141,14 +168,17 @@
               <% end %>
             </script>
           <% end %>
-        <% end %>
-      </div>
+            <% end %>
+          <% end %>
+          <% if list.size > 8 %></details><% end %>
+        </article>
+      <% end %>
     </section>
   <% end %>
 
   <%# ---- O agente está cuidando ---- %>
   <% if agent_rows.any? %>
-    <section class="pd-lane is-agent">
+    <section class="pd-lane is-agent" id="pd-care">
       <header><h4><i class="fas fa-robot"></i>O agente está cuidando <span class="pd-count"><%= agent_rows.size %></span></h4><span class="pd-muted">Não precisa fazer nada: ele age e a rotina tenta de novo</span></header>
       <div class="pd-mini">
         <% agent_rows.each do |r| %>
@@ -157,7 +187,7 @@
           <div class="pd-mini-row" style="--c: <%= hc_tone(ag[1]) %>">
             <span class="pd-mini-dot"></span>
             <span class="pd-mini-id"><%= order_cell.call(r) %></span>
-            <span class="pd-mini-txt"><b><%= ag[0] %></b> · <%= r.step_label %> · <%= pr[0] %><small><%= (r.fix&.summary.presence || r.error).to_s.truncate(150) %></small></span>
+            <span class="pd-mini-txt"><b><%= ag[0] %></b> · <%= r.step_label %> · <%= pr[0] %><small><%= (svc.fix_text(r.fix).presence || r.error).to_s.truncate(150) %></small></span>
             <span class="pd-age"><i class="fas fa-hourglass-half"></i><%= ago.call(r.since) %></span>
             <%= link_to attempts_url.call(r), class: 'action-btn', target: '_blank', data: { tip: 'Verificar tentativas' }, 'aria-label': 'Verificar tentativas' do %><i class="fas fa-paperclip"></i><% end %>
           </div>
@@ -205,4 +235,12 @@
             ].compact)
           }) %>
   <% end %>
+
+  <%# ---- Como funciona ---- %>
+  <details class="pd-help"><summary><i class="fas fa-circle-question"></i>Como funciona<i class="fas fa-chevron-down"></i></summary>
+  <ol class="pd-how">
+    <li><i class="fas fa-gears"></i><div><b>A rotina tenta</b><span>Criação no Correios, nota, XML e rastreio rodam sozinhos várias vezes por hora.</span></div></li>
+    <li><i class="fas fa-robot"></i><div><b>Travou? O agente age</b><span>Depois de 3 erros seguidos e 30 min parado, ele analisa e corrige NCM, CEP, nota e fila.</span></div></li>
+    <li><i class="fas fa-user-gear"></i><div><b>Não deu? Vem para você</b><span>Falta de estoque, postagem e o que ele não resolve aparecem em "Precisa de você", com o que fazer.</span></div></li>
+  </ol></details>
 </div>

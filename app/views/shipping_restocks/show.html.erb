@@ -1,0 +1,39 @@
+<%# Painel "O que falta" das Pendências, com o saldo do outro armazém. Fica dentro do Turbo Frame da tela. %>
+<% r = @restock %>
+<% can_create = screen_can?(:b2b_transfers, :create) %>
+<% usable = r.lines.select(&:selectable?) %>
+<%= turbo_frame_tag 'restock' do %>
+  <%= form_with url: shipping_restock_path, method: :post, data: { turbo: false,
+        hc_confirm: { title: "Gerar a transferência #{r.direction_label}?", text: "As peças marcadas saem do #{r.origin} para o #{r.missing_at}. #{r.direction == :b2b_to_b2c ? 'Ela ainda espera a aprovação no Log02.' : 'Depois é só emitir as duas notas.'}", ok: 'Gerar transferência', icon: 'fas fa-right-left' }.to_json } do %>
+    <%= hidden_field_tag :channel, r.channel, id: nil %>
+    <div class="pd-restock">
+      <span class="pd-restock-t">O que falta no <%= r.missing_at %> <em><i class="fas fa-right-left"></i>saldo livre no <%= r.origin %></em></span>
+      <% r.lines.each_with_index do |l, i| %>
+        <% ok = l.selectable? && can_create %>
+        <label class="pd-sku<%= ' is-ok' if l.selectable? %><%= ' is-out' unless l.selectable? || l.pending %>" style="--i: <%= i %>">
+          <%# Primeiro campo do label: clicar no cartão marca ou desmarca. %>
+          <% if ok %><%= check_box_tag "items[#{i}][selected]", '1', true, id: nil, 'aria-label': "Transferir #{l.sku}" %><% end %>
+          <% if l.image.present? %><%= image_tag l.image, alt: '', loading: 'lazy' %><% else %><span class="pd-sku-none"><i class="fas fa-shirt"></i></span><% end %>
+          <div><b class="mono"><%= l.sku %></b><small><%= l.name.presence || 'Sem cadastro no Honey' %></small>
+            <span class="pd-sku-have">
+              <% if l.pending %><i class="fas fa-truck-fast"></i>Já na <%= link_to "transferência ##{l.transfer.id}", edit_b2c_transfer_path(l.transfer), data: { turbo_frame: '_top' } %>
+              <% elsif l.error %><i class="fas fa-plug-circle-xmark"></i>O Correios não respondeu o saldo
+              <% elsif !l.available.positive? %><i class="fas fa-circle-xmark"></i>Também não tem no <%= r.origin %>
+              <% elsif l.price.blank? %><i class="fas fa-triangle-exclamation"></i><%= l.available %> no <%= r.origin %>, mas sem custo no cadastro
+              <% else %><i class="fas fa-circle-check"></i><%= l.available %> no <%= r.origin %><%= " (faltam #{l.needed})" if l.available < l.needed %><% end %>
+            </span></div>
+          <% if ok %>
+            <%= hidden_field_tag "items[#{i}][sku]", l.sku, id: nil %>
+            <%= number_field_tag "items[#{i}][quantity]", l.suggested, min: 1, max: l.available, id: nil, class: 'field-input pd-sku-q', 'aria-label': "Peças de #{l.sku}" %>
+          <% else %>
+            <span class="pd-sku-n"><%= l.needed %> pç<%= 's' if l.needed != 1 %></span>
+          <% end %>
+        </label>
+      <% end %>
+      <% if usable.any? && can_create %>
+        <div class="pd-restock-go"><button type="submit" class="btn btn-primary"><i class="fas fa-right-left"></i>Gerar transferência <%= r.direction_label %></button>
+          <span class="pd-muted">Tem saldo no <%= r.origin %> para <%= usable.size %> de <%= r.lines.size %> produto<%= 's' if r.lines.size != 1 %>. Desmarque o que não quiser levar.</span></div>
+      <% end %>
+    </div>
+  <% end %>
+<% end %>
