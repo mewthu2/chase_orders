@@ -160,4 +160,26 @@ class CashbackUnificationTest < ActiveSupport::TestCase
     assert record.reload.needs_review?
     assert_equal 'verify', record.step
   end
+
+  test 'subscription fields are never sent because the shop does not sell subscriptions' do
+    unify(draft_unification)
+    assert_equal %i[items value], @gateway.inputs.first[:customerGets].keys.sort
+  end
+
+  test 'a refused creation keeps the Shopify reason and warns the team' do
+    record = draft_unification
+    @gateway.after_create = -> { raise Cashback::ShopifyGateway::Error, 'field is not permitted' }
+    assert_raises(Cashback::Unify::Error) { unify(record) }
+    assert_includes record.reload.error_message, 'field is not permitted'
+    fix = AiFix.find_by!(record: record, status: 'falhou')
+    assert_includes fix.summary, 'field is not permitted'
+  end
+
+  test 'transport error text is never exposed' do
+    record = draft_unification
+    @gateway.after_create = -> { raise Timeout::Error, 'secret-token' }
+    assert_raises(Cashback::Unify::Error) { unify(record) }
+    assert_not_includes record.reload.error_message, 'secret-token'
+    assert_not_includes AiFix.find_by!(record: record).summary, 'secret-token'
+  end
 end

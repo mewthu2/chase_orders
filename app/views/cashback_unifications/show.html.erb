@@ -67,6 +67,7 @@
   <% if current_user.admin? && (@unification.needs_review? || @unification.processing?) %>
     <div class="alert alert-secondary mt-4">
       Conferência administrativa: etapa <code><%= @unification.step %></code>, código reservado <code><%= @unification.code %></code>.
+      <% if @unification.error_message.present? %><p class="my-2"><%= @unification.error_message %></p><% end %>
       Verifique na Shopify os dois MTZ e este UNF antes de qualquer correção. O código reservado não indica que o cupom foi criado.
     </div>
   <% end %>

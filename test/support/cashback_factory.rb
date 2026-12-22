@@ -70,6 +70,10 @@ module CashbackFactory
     def create(input)
       @writes << [:create, input[:code]]
       @inputs << input
+      # Como a loja real, que não vende assinatura.
+      if input[:customerGets].key?(:appliesOnSubscription) || input[:customerGets].key?(:appliesOnOneTimePurchase)
+        raise Cashback::ShopifyGateway::Error, 'applies_on_subscription field is not permitted without the shop using subscriptions.'
+      end
       data = nodes.values.first.fetch('codeDiscount').deep_dup
       data.merge!(
         'title' => input[:title], 'status' => 'ACTIVE', 'startsAt' => input[:startsAt], 'endsAt' => input[:endsAt],

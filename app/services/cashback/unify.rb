@@ -88,7 +88,9 @@ module Cashback
         usageLimit: 1, appliesOncePerCustomer: true,
         context: { customers: { add: [@unification.customer_gid] } },
         customerGets: {
-          items: { all: true }, appliesOnOneTimePurchase: true, appliesOnSubscription: false,
+          # Sem appliesOnOneTimePurchase/appliesOnSubscription: a Shopify recusa os dois campos em loja que não vende
+          # assinatura. O padrão já é só compra avulsa, e verify_created! confere.
+          items: { all: true },
           value: { discountAmount: { amount: @unification.amount.to_s('F'), appliesOnEachItem: false } }
         },
         minimumRequirement: { subtotal: { greaterThanOrEqualToSubtotal: @unification.minimum_purchase.to_s('F') } },
@@ -123,13 +125,28 @@ module Cashback
                 else
                   error.is_a?(Preview::Error) || error.is_a?(Error) ? error.message : 'Não foi possível conferir os cupons na Shopify. Consulte novamente.'
                 end
+      reason = failure_reason(error)
+      message = "#{message} Motivo: #{reason}" if @mutation_started && reason
       @unification.with_lock do
         @unification.update!(status: @mutation_started ? :needs_review : :rejected, error_message: message)
         CashbackUnificationSource.where(cashback_unification_id: @unification.id).delete_all unless @mutation_started
       end
       # Do not log transport exception text: it can contain request headers/tokens.
-      Rails.logger.error("CashbackUnification #{@unification.id}: #{@unification.step} (#{error.class})")
+      Rails.logger.error("CashbackUnification #{@unification.id}: #{@unification.step} (#{error.class}) #{reason}")
       log_result
+      alert_team!(reason || error.class.name) if @mutation_started
+    end
+
+    # Só mensagens nossas ou da Shopify (userErrors, código HTTP); erro de transporte pode carregar cabeçalhos.
+    def failure_reason(error)
+      error.message.to_s.first(500).presence if [ShopifyGateway::Error, Preview::Error, Error].any? { |type| error.is_a?(type) }
+    end
+
+    # Parou com cupom já mexido: a cliente pode estar sem nenhum. Vai para o sino (AiAlert).
+    def alert_team!(reason)
+      AiFix.log!(kind: 'fila', status: 'falhou', subject: "Unificação de cashback ##{@unification.id}", record: @unification,
+                 summary: "Parou na etapa #{@unification.step}, com #{@unification.source_codes.join(' e ')} possivelmente já desativados. " \
+                          "A cliente pode estar sem cupom válido. Motivo: #{reason}")
     end
 
     def log_result
