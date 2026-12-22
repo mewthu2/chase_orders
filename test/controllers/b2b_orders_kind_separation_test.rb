@@ -254,4 +254,13 @@ class B2bOrdersKindSeparationTest < ActionDispatch::IntegrationTest
     assert_select "a.pg-pn.is-ok[href='#{edit_stock_transfer_path(transfer, tab: 'nota')}']", text: /N\s*1324/
     assert_select "a.pg-pn--remessa[href='#{edit_stock_transfer_path(transfer, tab: 'nota', anchor: 'remessaNote')}']"
   end
+
+  test 'new stock transfer items start at 16% of the retail price, and the wholesale screen does not use it' do
+    get new_stock_transfer_path
+    assert_includes response.body, "if (currentPriceList() === 'transfer') return Math.round((product.retail_price || 0) * 16) / 100;"
+    assert_includes response.body, "var PRICE_LIST = 'transfer'"
+
+    get new_b2b_order_path
+    assert_includes response.body, "var PRICE_LIST = 'standard'"
+  end
 end

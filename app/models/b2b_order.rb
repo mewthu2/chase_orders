@@ -1,4 +1,7 @@
 class B2bOrder < ApplicationRecord
+  # Preço inicial do item no Abastecimento Lojas, em % do varejo: 80% do varejo com mais 80% de desconto.
+  STOCK_TRANSFER_PRICE_PERCENT = 16
+
   belongs_to :client, optional: true
   belongs_to :transfer_location, optional: true
   belongs_to :carrier, optional: true
