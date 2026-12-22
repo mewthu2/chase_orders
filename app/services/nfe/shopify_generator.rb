@@ -132,7 +132,7 @@ module Nfe
         company: @company, recipient: @recipient, items: items, number: number, series: @company.nfe_series,
         operation_nature: @nature.description, issued_at: issued_at, purpose: @nature.purpose,
         final_consumer: @nature.final_consumer?, presence: '2', freight_mode: @freight_mode,
-        tax: @nature.tax_rules(company_state: @company.state, recipient_state: @recipient[:state]),
+        tax: @nature.tax_rules(company_state: @company.state, recipient_state: @recipient[:state], issued_at: issued_at),
         payments: [@payment.to_h.symbolize_keys.merge(amount: total_for(items))],
         additional_info: additional_info,
         fisco_info: @nature.fisco_notes_for(**note_context)

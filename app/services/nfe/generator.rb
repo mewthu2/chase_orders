@@ -279,7 +279,7 @@ module Nfe
         company: @company, recipient: recipient, items: items, number: number, series: @company.nfe_series,
         operation_nature: operation_nature, issued_at: issued_at, purpose: @nature.purpose,
         final_consumer: @nature.final_consumer?,
-        tax: @nature.tax_rules(company_state: @company.state, recipient_state: recipient[:state]),
+        tax: @nature.tax_rules(company_state: @company.state, recipient_state: recipient[:state], issued_at: issued_at),
         additional_info: with_replacement_keys((@order.nf_additional_info.presence unless remessa?) || @nature.notes_for(**note_context(recipient))),
         fisco_info: @nature.fisco_notes_for(**note_context(recipient)), environment: @environment,
         freight_mode: freight_mode, carrier: carrier_data, payments: payments, duplicates: duplicates,

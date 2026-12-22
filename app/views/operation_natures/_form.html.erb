@@ -177,6 +177,19 @@
           <label class="field-label">Alíquota COFINS (%)</label>
           <%= form.number_field :cofins_rate, class: "field-input", step: 0.0001, min: 0 %>
         </div>
+        <div class="form-col-4">
+          <label class="field-label">Trocar as alíquotas a partir de</label>
+          <%= form.date_field :next_pis_cofins_on, class: "field-input" %>
+          <span class="text-muted-custom d-block mt-1">As notas emitidas desse dia em diante usam as alíquotas ao lado, sem ninguém precisar mexer. Em branco: não troca.</span>
+        </div>
+        <div class="form-col-4">
+          <label class="field-label">PIS a partir dessa data (%)</label>
+          <%= form.number_field :next_pis_rate, class: "field-input", step: 0.0001, min: 0 %>
+        </div>
+        <div class="form-col-4">
+          <label class="field-label">COFINS a partir dessa data (%)</label>
+          <%= form.number_field :next_cofins_rate, class: "field-input", step: 0.0001, min: 0 %>
+        </div>
         <div class="form-col-12">
           <div class="form-check form-switch mt-2">
             <%= form.check_box :exclude_icms_from_pis_cofins_base, class: 'form-check-input', role: 'switch' %>

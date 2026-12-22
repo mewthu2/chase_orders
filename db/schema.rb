@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_22_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_150000) do
   create_table "active_storage_attachments", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -1092,6 +1092,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_120000) do
     t.decimal "ibs_uf_rate", precision: 5, scale: 2, default: "0.1", null: false
     t.decimal "ibs_mun_rate", precision: 5, scale: 2, default: "0.0", null: false
     t.decimal "cbs_rate", precision: 5, scale: 2, default: "0.9", null: false
+    t.date "next_pis_cofins_on"
+    t.decimal "next_pis_rate", precision: 6, scale: 4
+    t.decimal "next_cofins_rate", precision: 6, scale: 4
     t.index ["company_id"], name: "index_operation_natures_on_company_id"
   end
 

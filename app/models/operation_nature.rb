@@ -55,11 +55,13 @@ class OperationNature < ApplicationRecord
   validates :pis_cst, :cofins_cst, inclusion: { in: PIS_COFINS_SITUATIONS.keys }
   validates :icms_rate, :pis_rate, :cofins_rate, numericality: { greater_than_or_equal_to: 0, less_than: 100 }
   validates :icms_rate, numericality: { greater_than: 0, message: 'é obrigatória para ICMS tributado' }, if: -> { icms_situation == '00' }
+  validates :next_pis_rate, :next_cofins_rate, numericality: { greater_than_or_equal_to: 0, less_than: 100 }, allow_nil: true
   validates :ibs_cbs_mode, inclusion: { in: IBS_CBS_MODES.keys }
   validates :ibs_cbs_cst, format: { with: /\A\d{3}\z/, message: 'deve ter 3 dígitos' }
   validates :ibs_cbs_class, format: { with: /\A\d{6}\z/, message: 'deve ter 6 dígitos' }
   validates :ibs_uf_rate, :ibs_mun_rate, :cbs_rate, numericality: { greater_than_or_equal_to: 0, less_than: 100 }
   validate :situations_match_company_regime
+  validate :scheduled_pis_cofins_complete
   validate :linked_companies_still_compatible, on: :update
   validate :exceptions_match_company_regime
 
@@ -115,12 +117,21 @@ class OperationNature < ApplicationRecord
     icms_situation == '00'
   end
 
-  # Tributação no formato do Nfe::XmlBuilder. Com as UFs do emitente e do destinatário aplica a exceção do ICMS,
+  # Alíquotas de PIS e COFINS que valem no dia (horário de Brasília): a partir de next_pis_cofins_on entram as
+  # programadas. É assim que a virada de regime (lucro presumido/real) acontece sozinha.
+  def pis_cofins_rates_on(date)
+    return { pis: pis_rate, cofins: cofins_rate } unless next_pis_cofins_on && date >= next_pis_cofins_on
+
+    { pis: next_pis_rate, cofins: next_cofins_rate }
+  end
+
+  # Tributação no formato do Nfe::XmlBuilder. O PIS e a COFINS seguem a data de emissão (issued_at). Com as UFs do emitente e do destinatário aplica a exceção do ICMS,
   # se houver: CST, alíquota (inclusive interestadual: icms_rate_fixed), DIFAL e FCP da exceção.
-  def tax_rules(company_state: nil, recipient_state: nil)
+  def tax_rules(company_state: nil, recipient_state: nil, issued_at: Time.current)
+    pis_cofins = pis_cofins_rates_on(issued_at.in_time_zone.to_date)
     rules = {
       icms_situation: icms_situation, icms_rate: icms_rate, difal: difal?, uf_rates: ->(state) { rates_for(state) },
-      pis_cst: pis_cst, pis_rate: pis_rate, cofins_cst: cofins_cst, cofins_rate: cofins_rate,
+      pis_cst: pis_cst, pis_rate: pis_cofins[:pis], cofins_cst: cofins_cst, cofins_rate: pis_cofins[:cofins],
       exclude_icms_from_pis_cofins_base: exclude_icms_from_pis_cofins_base?,
       ibs_cbs: { mode: ibs_cbs_mode, cst: ibs_cbs_cst, class: ibs_cbs_class, ibs_uf: BigDecimal(ibs_uf_rate.to_s),
                  ibs_mun: BigDecimal(ibs_mun_rate.to_s), cbs: BigDecimal(cbs_rate.to_s) }
@@ -192,6 +203,13 @@ class OperationNature < ApplicationRecord
     elsif !simples && simples_codes.include?(icms_situation)
       errors.add(:icms_situation, 'deve ser um CST (empresa do Regime Normal)')
     end
+  end
+
+  def scheduled_pis_cofins_complete
+    scheduled = [next_pis_cofins_on, next_pis_rate, next_cofins_rate]
+    return if scheduled.all?(&:nil?) || scheduled.none?(&:nil?)
+
+    errors.add(:base, 'Troca de PIS/COFINS programada: preencha a data e as duas alíquotas, ou deixe os três em branco.')
   end
 
   def linked_companies_still_compatible

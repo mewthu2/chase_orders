@@ -114,7 +114,7 @@ module Nfe
       result = XmlBuilder.new(
         company: @company, recipient: recipient, items: items, number: number, series: @company.nfe_series,
         operation_nature: @nature.description, issued_at: issued_at, purpose: @nature.purpose, final_consumer: false,
-        tax: @nature.tax_rules(company_state: @company.state, recipient_state: recipient[:state]),
+        tax: @nature.tax_rules(company_state: @company.state, recipient_state: recipient[:state], issued_at: issued_at),
         additional_info: additional_info(recipient, number), fisco_info: @nature.fisco_notes_for(**note_context(recipient)),
         environment: @environment, freight_mode: '9', ibs_cbs_exempt: XmlBuilder::IBS_CBS_TRANSFER
       ).call

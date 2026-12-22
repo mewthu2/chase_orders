@@ -38,6 +38,29 @@ class OperationNaturesControllerTest < ActionDispatch::IntegrationTest
     assert_select 'td .pg-txt', text: 'Venda Online'
   end
 
+  test 'schedules the PIS and COFINS change and shows the rate in effect with the next one' do
+    travel_to Time.zone.local(2026, 12, 22, 12) do
+      post operation_natures_path, params: { operation_nature: nature_params(
+        pis_rate: '0.65', cofins_rate: '3', next_pis_cofins_on: '2027-01-01', next_pis_rate: '1.65', next_cofins_rate: '7.6'
+      ) }
+      assert_redirected_to operation_natures_path
+      nature = OperationNature.last
+      assert_equal Date.new(2027, 1, 1), nature.next_pis_cofins_on
+
+      get edit_operation_nature_path(nature)
+      assert_select 'input[name="operation_nature[next_pis_cofins_on]"][value="2027-01-01"]'
+
+      get operation_natures_path
+      assert_includes response.body, '0,65% (1,65% a partir de 01/01/2027)'
+    end
+    travel_to Time.zone.local(2027, 1, 2, 12) do
+      sign_in @admin
+      get operation_natures_path
+      assert_includes response.body, '01 · 1,65%'
+      assert_not_includes response.body, 'a partir de 01/01/2027'
+    end
+  end
+
   test 'Simples Nacional codes are refused for a Regime Normal company' do
     post operation_natures_path, params: { operation_nature: nature_params(icms_situation: '102') }
     assert_response :unprocessable_entity
