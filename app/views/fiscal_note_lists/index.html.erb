@@ -27,7 +27,7 @@
 
 <div class="pg-blocks fnl">
   <%= hc_pg_kpis(table) %>
-  <%= render 'finance/note_exports/panel', table: table, exports: @exports, progress: @tiny_progress if wholesale && can_export %>
+  <%= render 'finance/note_exports/panel', table: table, exports: @exports if wholesale && can_export %>
   <% bulk = capture do %>
     <div class="pg-bulk fnl-bulk" data-fnl-bulk data-zip-url="<%= xmls_path %>" data-query="<%= filter_query.to_query %>">
       <span><b data-fnl-count>0</b> <span data-fnl-unit>selecionadas</span></span>
@@ -45,9 +45,7 @@
         meta: wholesale ? 'Do mês ou período escolhido, da mais nova para a mais antiga. No boleto do atacado, clique no quadradinho da parcela (30, 60...) para dar baixa.' : 'Do mês ou período escolhido, da mais nova para a mais antiga. Clique no número para abrir a nota.',
         link: ->(r) {
           note = r[:record]
-          if note.is_a?(TinyNote) then nil
-          elsif note.is_a?(StockEntry) then (stock_entry_path(note) if screen_can?(:stock_entries))
-          elsif screen_can?(:fiscal_notes) then fiscal_note_path(note)
+          if screen_can?(:fiscal_notes) then fiscal_note_path(note)
           elsif wholesale && !can_order then (edit_finance_order_path(r[:sale], return_to: request.fullpath) if r[:sale])
           elsif note.b2b_order_id.nil? && note.stock_placement_id.nil? then nil
           elsif note.b2b_order_id.nil? && note.stock_placement then stock_placements_path(abrir: note.stock_placement.stock_entry_id)
@@ -61,12 +59,12 @@
                   note: ->(r) { r[:erro].presence || (r[:amb] == 'homologacao' ? 'Nota de homologação (teste): não tem valor fiscal.' : nil) } },
         actions: ->(r) {
           note = r[:record]
-          file = wholesale ? r[:file] : note.xml_available?
+          file = note.xml_available?
           safe_join([
             (hc_row_action('fas fa-hand-holding-dollar', can_pay ? 'Parcelas (baixa) e consultor' : 'Parcelas e consultor',
                            edit_finance_order_path(r[:sale], return_to: request.fullpath)) if r[:sale]),
-            (hc_row_action('fas fa-file-code', 'Baixar XML', wholesale ? xml_wholesale_fiscal_note_path(r[:id]) : xml_logistics_fiscal_note_path(note)) if file && can_export),
-            (hc_row_action('fas fa-file-pdf', 'Baixar DANFE', wholesale ? danfe_wholesale_fiscal_note_path(r[:id]) : danfe_logistics_fiscal_note_path(note)) if file && can_export)
+            (hc_row_action('fas fa-file-code', 'Baixar XML', wholesale ? xml_wholesale_fiscal_note_path(note) : xml_logistics_fiscal_note_path(note)) if file && can_export),
+            (hc_row_action('fas fa-file-pdf', 'Baixar DANFE', wholesale ? danfe_wholesale_fiscal_note_path(note) : danfe_logistics_fiscal_note_path(note)) if file && can_export)
           ].compact)
         }) %>
 </div>

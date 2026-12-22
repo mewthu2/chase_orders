@@ -1,11 +1,11 @@
-# Notas fiscais por mês: Financeiro (todas as notas, de qualquer tipo, empresa e origem, via Finance::AllNotes, com o
+# Notas fiscais por mês: Financeiro (todas as notas emitidas pelo Honey, via Finance::AllNotes, com o
 # status do pedido e as parcelas do boleto nas do atacado) e Logística (abastecimento das lojas e transferência B2B ⇄ B2C, com as notas de remessa). Sem o interruptor de homologação/produção da tela de
 # Notas Fiscais do Adm. O ZIP leva o XML das notas autorizadas e canceladas (com o evento de cancelamento)
 # do filtro atual ou só das selecionadas.
 class FiscalNoteListsController < ApplicationController
   LISTS = {
     'atacado' => { screens: [:finance_orders], title: 'Todas as Notas Fiscais',
-                   subtitle: 'Atacado, site, transferências, remessas, devoluções e entradas de todas as empresas, com download por mês ou tudo de uma vez.',
+                   subtitle: 'Atacado, site, transferências, remessas e devoluções de todas as empresas, com download por mês ou tudo de uma vez.',
                    icon: 'fas fa-file-invoice-dollar' },
     'logistica' => { screens: %i[store_supply b2b_transfers], kinds: %w[stock_transfer b2c_transfer], title: 'Notas da Logística',
                      subtitle: 'NF-e do abastecimento das lojas, das transferências B2B ⇄ B2C e as remessas da Colocação de estoque, mês a mês.', icon: 'fas fa-truck-fast' }
@@ -23,9 +23,7 @@ class FiscalNoteListsController < ApplicationController
     @scope = scope
     return unless finance?
 
-    TinyNotesSyncJob.enqueue_if_due
     @exports = current_user.fiscal_exports.with_attached_files.recent.limit(5)
-    @tiny_progress = Finance::TinyNotesSync.progress
   end
 
   def xmls
@@ -70,26 +68,26 @@ class FiscalNoteListsController < ApplicationController
     note = list_note
     return redirect_to(list_path, alert: 'Esta nota ainda não tem XML gerado.') unless note.xml_available?
 
-    danfe = Nfe::Danfe.new(note.xml.download, cancelled: finance? ? note.cancelled? : note.cancelada?)
+    danfe = Nfe::Danfe.new(note.xml.download, cancelled: note.cancelada?)
     send_data danfe.render, filename: danfe.filename, type: 'application/pdf', disposition: 'attachment'
   end
 
   private
 
   def finance? = list_key == 'atacado'
-  def list_note = finance? ? Finance::AllNotes.find(params[:id]) : area_notes.find(params[:id])
+  def list_note = (finance? ? FiscalNote : area_notes).find(params[:id])
 
   def all_notes_xmls
-    uids = Array(params[:ids]).map(&:to_s).grep(/\A[te]?\d+\z/)
+    ids = Array(params[:ids]).map(&:to_i).select(&:positive?)
     notes = helpers.fiscal_note_list_table(list_key, scope).filtered.where(status: ZIP_STATUSES)
-    notes = notes.where('fiscal_notes.uid IN (?)', uids) if uids.any?
+    notes = notes.where(id: ids) if ids.any?
     rows = notes.limit(MAX_DIRECT_ZIP + 1).to_a
     return redirect_back_or_to(list_path, alert: "São mais de #{MAX_DIRECT_ZIP} notas: use o Baixar em lote.") if rows.size > MAX_DIRECT_ZIP
 
-    docs = Finance::AllNotes.documents(rows).values.select(&:xml_available?)
-    return redirect_back_or_to(list_path, alert: 'Nenhuma nota autorizada ou cancelada com XML neste filtro.') if docs.empty?
+    files = Finance::AllNotes.records(rows).values.select(&:xml_available?)
+    return redirect_back_or_to(list_path, alert: 'Nenhuma nota autorizada ou cancelada com XML neste filtro.') if files.empty?
 
-    send_data Nfe::XmlZip.call(docs.sort_by { |d| [d.number, d.uid] }), filename: zip_filename(uids.any?), type: 'application/zip', disposition: 'attachment'
+    send_data Nfe::XmlZip.call(files.sort_by { |n| [n.number, n.id] }), filename: zip_filename(ids.any?), type: 'application/zip', disposition: 'attachment'
   end
 
   # Logística: as notas dos pedidos dos tipos dela e as remessas da Colocação de estoque (sem pedido).

@@ -33,16 +33,4 @@
     </div>
   <% end %>
   <div data-fnx-list data-url="<%= finance_note_exports_path %>"><%= render 'finance/note_exports/list', exports: exports %></div>
-  <% if progress[:months] < progress[:months_total] || progress[:ok] + progress[:failed] < progress[:total] %>
-    <div class="fnx-sync">
-      <i class="fas fa-rotate"></i>
-      <div>
-        <b>Trazendo as notas do Tiny para o Honey</b>
-        <small><%= progress[:months] %> de <%= progress[:months_total] %> meses lidos (contas do site e do atacado) ·
-          <%= number_with_delimiter(progress[:ok], delimiter: '.') %> de <%= number_with_delimiter(progress[:total], delimiter: '.') %> XML guardados.
-          Até terminar, um lote pode sair incompleto.</small>
-        <div class="hc-progress"><span style="width: <%= progress[:total].positive? ? progress[:ok] * 100 / progress[:total] : 0 %>%"></span></div>
-      </div>
-    </div>
-  <% end %>
 </section>

@@ -5,7 +5,7 @@ class FiscalExport < ApplicationRecord
     'pronto' => ['Pronto', 'green'], 'erro' => ['Falhou', 'red']
   }.freeze
   KEEP_FOR = 7.days
-  FILTER_KEYS = %w[mes q tipo status ost rec amb empresa origem].freeze
+  FILTER_KEYS = %w[mes q tipo status ost rec amb empresa].freeze
 
   belongs_to :user
   has_many_attached :files

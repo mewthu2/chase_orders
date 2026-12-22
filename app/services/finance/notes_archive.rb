@@ -9,9 +9,9 @@ module Finance
     COLS = [
       { k: :num, label: 'Número', t: :num }, { k: :serie, label: 'Série', t: :num }, { k: :tipo, label: 'Tipo', t: :status, map: AllNotes::KINDS },
       { k: :st, label: 'Situação', t: :status, map: FiscalNote::STATUS_LABELS.transform_values { |l| [l] } }, { k: :empresa, label: 'Empresa' },
-      { k: :pedido, label: 'Pedido' }, { k: :party, label: 'Cliente ou fornecedor' }, { k: :valor, label: 'Valor da nota', t: :money },
+      { k: :pedido, label: 'Pedido' }, { k: :party, label: 'Cliente' }, { k: :valor, label: 'Valor da nota', t: :money },
       { k: :emissao, label: 'Emitida em', t: :dt }, { k: :natureza, label: 'Natureza da operação' }, { k: :cfop, label: 'CFOP' },
-      { k: :chave, label: 'Chave de acesso' }, { k: :protocolo, label: 'Protocolo' }, { k: :origem, label: 'Origem', t: :status, map: AllNotes::SOURCES },
+      { k: :chave, label: 'Chave de acesso' }, { k: :protocolo, label: 'Protocolo' },
       { k: :arquivo, label: 'XML no ZIP', t: :bool }
     ].freeze
 
@@ -31,9 +31,9 @@ module Finance
     def write
       Zip::OutputStream.open(@path) do |zip|
         @scope.to_a.each_slice(SLICE) do |notes|
-          docs = AllNotes.documents(notes)
-          contents = download(notes.filter_map { |n| docs[n.uid] })
-          notes.each { |note| add(zip, note, docs[note.uid], contents[note.uid]) }
+          records = AllNotes.records(notes)
+          contents = download(records.values)
+          notes.each { |note| add(zip, note, contents[note.id]) }
           yield notes.size if block_given?
         end
         entry(zip, "notas-#{@label}.xlsx", HoneyTableXlsx.call(HoneyTable.new({}, rows: [], cols: COLS), @rows, sheet_name: 'Notas fiscais'))
@@ -44,19 +44,19 @@ module Finance
 
     private
 
-    def add(zip, note, doc, files)
+    def add(zip, note, files)
       xml, cancel = files
       @rows << row(note, xml.present?)
       return @missing << "#{describe(note)}: sem XML guardado" if xml.blank?
 
       folder = folder_for(note)
-      base = note.access_key.presence ? "NFe#{note.access_key}" : "NFe-#{note.number}-serie#{note.series}-#{note.uid}"
+      base = note.access_key.presence ? "NFe#{note.access_key}" : "NFe-#{note.number}-serie#{note.series}-#{note.id}"
       entry(zip, "#{folder}/XML/#{base}.xml", xml)
       entry(zip, "#{folder}/XML/#{base}-cancelamento.xml", cancel) if cancel.present?
       return unless @danfe
 
       begin
-        entry(zip, "#{folder}/DANFE/#{base}.pdf", Nfe::Danfe.new(xml, cancelled: doc.cancelled?).render)
+        entry(zip, "#{folder}/DANFE/#{base}.pdf", Nfe::Danfe.new(xml, cancelled: note.cancelada?).render)
       rescue StandardError => e
         @missing << "#{describe(note)}: DANFE não gerado (#{e.class})"
       end
@@ -78,22 +78,22 @@ module Finance
     def row(note, file)
       { num: note.number, serie: note.series, tipo: note.doc_kind, st: note.status, empresa: @companies[note.company_id]&.selection_label,
         pedido: note.b2b_order_id ? "##{note.b2b_order_id}" : note.order_ref, party: note.party, valor: note.total_value, emissao: note.issued_at,
-        natureza: note.operation_nature, cfop: note.cfop_summary, chave: note.access_key, protocolo: note.protocol, origem: note.source, arquivo: file }
+        natureza: note.operation_nature, cfop: note.cfop_summary, chave: note.access_key, protocolo: note.protocol, arquivo: file }
     end
 
-    # { uid => [xml, cancelamento] }. As threads só baixam do storage; o banco fica na thread do job.
-    def download(docs)
+    # { id => [xml, cancelamento] }. As threads só baixam do storage; o banco fica na thread do job.
+    def download(notes)
       queue = Queue.new
-      docs.select(&:xml_available?).each { |d| queue << [d.uid, d.xml.blob, (d.cancel_xml.blob if d.cancel_xml&.attached?)] }
+      notes.select(&:xml_available?).each { |n| queue << [n.id, n.xml.blob, (n.cancel_xml.blob if n.cancel_xml.attached?)] }
       out = {}
       lock = Mutex.new
       Array.new([THREADS, queue.size].min) do
         Thread.new do
           Rails.application.executor.wrap do
             while (item = (queue.pop(true) rescue nil))
-              uid, xml, cancel = item
+              id, xml, cancel = item
               files = [read(xml), cancel && read(cancel)]
-              lock.synchronize { out[uid] = files }
+              lock.synchronize { out[id] = files }
             end
           end
         end

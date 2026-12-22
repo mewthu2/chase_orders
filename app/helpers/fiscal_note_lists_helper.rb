@@ -22,16 +22,16 @@ module FiscalNoteListsHelper
     list_key == 'logistica' ? logistics_note_table(scope) : finance_note_table(scope)
   end
 
-  # Todas as Notas Fiscais (Finance::AllNotes): Honey, Tiny e entradas. Pedido, recebimento e status do pedido só
+  # Todas as Notas Fiscais (Finance::AllNotes): as emitidas pelo Honey. Pedido, recebimento e status do pedido só
   # existem nas notas ligadas a um pedido B2B.
   def finance_note_table(scope)
     all = Finance::AllNotes
     money = ->(value) { number_to_currency(value, unit: 'R$ ', separator: ',', delimiter: '.') }
     today = Date.current
     can_order = screen_can?(:b2b_orders)
-    documents = {}
+    records = {}
     preload = lambda do |rows|
-      documents = all.documents(rows, honey_includes: [{ b2b_order: [:client, :transfer_location, :user, :consultant, { payments: :paid_by }], stock_placement: :stock_entry }])
+      records = all.records(rows, includes: [{ b2b_order: [:client, :transfer_location, :user, :consultant, { payments: :paid_by }], stock_placement: :stock_entry }])
       ActiveRecord::Associations::Preloader.new(records: rows, associations: :company).call
     end
     order_cell = lambda do |row, note, order|
@@ -40,26 +40,25 @@ module FiscalNoteListsHelper
       elsif order && order.sale?
         link_to("##{order.id}", edit_finance_order_path(order, return_to: request.fullpath), class: 'text-main t mono', data: { tip: 'Parcelas e consultor do pedido' })
       elsif order then content_tag(:span, "##{order.id}", class: 'mono')
-      elsif note.is_a?(FiscalNote) && note.stock_placement then placement_pn_cell(note.stock_placement.stock_entry, label: "Entrada #{note.stock_placement.stock_entry.number}")
+      elsif note.stock_placement then placement_pn_cell(note.stock_placement.stock_entry, label: "Entrada #{note.stock_placement.stock_entry.number}")
       else row.order_ref.present? ? content_tag(:span, "##{row.order_ref.to_s.delete_prefix('#')}", class: 'mono') : content_tag(:span, '—', class: 'pg-dash')
       end
     end
     map = lambda do |row|
-      doc = documents[row.uid]
-      note = doc.record
-      order = note.b2b_order if row.source == 'honey'
+      note = records[row.id]
+      order = note.b2b_order
       sale = order if row.doc_kind == 'sale'
       receipt = finance_receipt(sale, today) if sale
       party = if order then b2b_order_destination(order)
-              elsif row.source == 'honey' && note.stock_placement then "#{note.stock_placement.label} · #{note.stock_placement.stock_entry.supplier_name}"
+              elsif note.stock_placement then "#{note.stock_placement.label} · #{note.stock_placement.stock_entry.supplier_name}"
               else row.party
               end
-      { id: row.uid, record: note, sale: sale, source: row.source, file: doc.xml_available?, num: row.number, serieTxt: "Série #{row.series}", st: row.status,
-        tipo: row.doc_kind, origem: row.source, empresa: row.company&.selection_label || '—', amb: row.environment, pedido: order_cell.call(row, note, order),
+      { id: row.id, record: note, sale: sale, num: row.number, serieTxt: "Série #{row.series}", st: row.status,
+        tipo: row.doc_kind, empresa: row.company&.selection_label || '—', amb: row.environment, pedido: order_cell.call(row, note, order),
         dest: party.presence || '—', valor: row.total_value.to_f, pag: row.payment_method.presence || '—', emissao: row.issued_at,
         natureza: row.operation_nature.presence || '—', cfop: row.cfop_summary.presence || '—',
         chave: row.access_key.to_s.scan(/\d{1,4}/).join(' ').presence || '—', protocolo: row.protocol.presence || '—',
-        erro: note.is_a?(TinyNote) ? note.xml_error : (note.error_message if note.is_a?(FiscalNote)),
+        erro: note.error_message,
         # Nota cancelada não levou a mercadoria: mostra "Não enviado", mesmo que o pedido já tenha outra nota.
         ost: order ? (row.cancelada? ? 'nao_enviado' : order.status) : '—', rec: receipt ? receipt[:status] : '—',
         recHtml: sale ? finance_receipt_cell(sale, receipt, today) : content_tag(:span, '—', class: 'pg-dash'), recTxt: receipt ? receipt[:text] : '—',
@@ -76,7 +75,7 @@ module FiscalNoteListsHelper
 
     HoneyQueryTable.new(params, scope: scope, map: map, preload: preload, search: ->(s, text) { all.search(s, text) }, page_size: 50, unit: 'notas', unit1: 'nota',
       sort: { k: :emissao, dir: -1 }, attrs: { st: :status, pag: :payment_method },
-      filter_sql: { tipo: all.method(:by_kind), origem: all.method(:by_source), empresa: all.method(:by_company), rec: all.method(:by_receipt), ost: all.method(:by_order_status) },
+      filter_sql: { tipo: all.method(:by_kind), empresa: all.method(:by_company), rec: all.method(:by_receipt), ost: all.method(:by_order_status) },
       sort_sql: { num: 'fiscal_notes.number', valor: 'fiscal_notes.total_value', emissao: 'fiscal_notes.issued_at' },
       cols: [
         { k: :num, label: 'Nº', t: :num, plain: true, main: true, sub: :serieTxt, sort: true },
@@ -85,7 +84,7 @@ module FiscalNoteListsHelper
         { k: :tipo, label: 'Tipo', t: :status, map: all::KINDS },
         { k: :empresa, label: 'Empresa' },
         { k: :pedido, label: 'Pedido', t: :html, sub: :dest },
-        { k: :dest, label: 'Cliente, destino ou fornecedor', hide: true },
+        { k: :dest, label: 'Cliente ou destino', hide: true },
         { k: :valor, label: 'Valor da nota', t: :money, sort: true },
         { k: :pag, label: 'Pagamento', t: :status, map: FiscalNote::PAYMENT_LABELS.merge(none.call('Nota sem a forma de pagamento gravada.')), hide: true },
         { k: :recHtml, label: 'Recebimento', t: :html, noexport: true },
@@ -95,7 +94,6 @@ module FiscalNoteListsHelper
         { k: :ost, label: 'Status do pedido', t: :status, map: order_statuses.merge(none.call('Nota sem pedido do Honey.')) },
         { k: :consultor, label: 'Consultor', hide: true },
         { k: :vendedor, label: 'Vendedor', hide: true },
-        { k: :origem, label: 'Origem', t: :status, map: all::SOURCES, hide: true },
         { k: :amb, label: 'Ambiente', t: :status, map: FISCAL_LIST_ENVIRONMENTS, hide: true },
         { k: :emissao, label: 'Emitida em', t: :dt, sort: true },
         { k: :natureza, label: 'Natureza da operação', hide: true },
@@ -105,11 +103,10 @@ module FiscalNoteListsHelper
       ],
       filters: [
         { id: :mes, type: :month, label: 'Mês', tip: 'Mês de emissão da nota. As setas trocam de mês, o calendário escolhe de um dia a outro e no fim da lista dá para ver todos os meses.' },
-        { id: :q, type: :search, label: 'Buscar', ph: 'Número, pedido, cliente, empresa ou chave…', tip: 'Procura no número da nota, no pedido, no cliente ou fornecedor, na empresa e na chave de acesso.' },
-        { id: :tipo, type: :select, label: 'Tipo', col: :tipo, options: label.call(all::KINDS), all: 'Todos os tipos', tip: 'Atacado, site, abastecimento, transferência, remessa, devolução ou entrada de fornecedor.' },
-        { id: :empresa, type: :select, label: 'Empresa', col: :empresa, options: companies, all: 'Todas as empresas', tip: 'Empresa que emitiu a nota (na entrada, a que recebeu).' },
+        { id: :q, type: :search, label: 'Buscar', ph: 'Número, pedido, cliente, empresa ou chave…', tip: 'Procura no número da nota, no pedido, no cliente, na empresa e na chave de acesso.' },
+        { id: :tipo, type: :select, label: 'Tipo', col: :tipo, options: label.call(all::KINDS), all: 'Todos os tipos', tip: 'Atacado, site, abastecimento, transferência, remessa ou devolução.' },
+        { id: :empresa, type: :select, label: 'Empresa', col: :empresa, options: companies, all: 'Todas as empresas', tip: 'Empresa que emitiu a nota.' },
         { id: :status, type: :select, label: 'Situação', col: :st, all: 'Todas as situações', options: label.call(FISCAL_LIST_STATUSES), tip: 'Em que ponto a nota está.' },
-        { id: :origem, type: :select, label: 'Origem', col: :origem, all: 'Todas', options: label.call(all::SOURCES), tip: 'Emitida pelo Honey, pelo Tiny ou recebida de um fornecedor.' },
         { id: :ost, type: :select, label: 'Status do pedido', col: :ost, all: 'Todos os status', options: label.call(order_statuses), tip: 'Em que ponto está o pedido, da aprovação no Log02 até a entrega.' },
         { id: :rec, type: :select, label: 'Recebimento', col: :rec, all: 'Todos', options: label.call(FinanceHelper::FINANCE_RECEIPT_STATUSES), tip: 'Só para as notas de atacado: pago, a receber ou vencido.' },
         { id: :amb, type: :select, label: 'Ambiente', col: :amb, server: true, all: 'Produção',
@@ -120,7 +117,7 @@ module FiscalNoteListsHelper
         { label: 'Autorizadas', icon: 'fas fa-circle-check', tone: 'green', help: 'Valem na SEFAZ.', filtered: true, value: ->(s) { s.where(status: :autorizada).count } },
         { label: 'Canceladas', icon: 'fas fa-ban', tone: 'purple', help: 'Autorizadas e depois canceladas.', filtered: true, value: ->(s) { s.where(status: :cancelada).count } },
         { label: 'Valor das notas ativas', icon: 'fas fa-sack-dollar', tone: 'yellow', filtered: true, value: ->(s) { money.call(s.where(status: FiscalNote::ACTIVE_STATUSES).sum(:total_value)) },
-          help: 'Soma das notas da lista, de todos os tipos (transferência, remessa e entrada também). Para ver só as vendas, filtre o Tipo. Cancelada, rejeitada e com erro não entram.' },
+          help: 'Soma das notas da lista, de todos os tipos (transferência e remessa também). Para ver só as vendas, filtre o Tipo. Cancelada, rejeitada e com erro não entram.' },
         { label: 'A receber', icon: 'fas fa-hourglass-half', tone: 'yellow', filtered: true, value: ->(s) { money.call(open_payments.call(s).sum(:amount)) },
           help: 'Parcelas de boleto ainda sem baixa dos pedidos de atacado da lista (vencidas ou não).' },
         { label: 'Vencido', icon: 'fas fa-triangle-exclamation', tone: 'red', filtered: true, value: ->(s) { money.call(open_payments.call(s).where(due_date: ...today).sum(:amount)) },

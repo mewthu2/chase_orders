@@ -4,12 +4,8 @@
 :queues:
   - ai_chat
   - agents
-# Notas fiscais do Financeiro, uma por vez cada: a busca no Tiny (horas na primeira carga) e os downloads em lote.
+# Downloads em lote das notas fiscais do Financeiro, um por vez.
 :capsules:
-  :fiscal_import:
-    :concurrency: 1
-    :queues:
-      - fiscal_import
   :fiscal_export:
     :concurrency: 1
     :queues:
