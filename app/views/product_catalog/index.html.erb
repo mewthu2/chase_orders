@@ -1,0 +1,125 @@
+<% content_for :title, 'Catálogo de produtos' %>
+<% content_for :styles do %><%= stylesheet_link_tag 'product_catalog' %><% end %>
+<% content_for :scripts do %><%= javascript_include_tag 'product_catalog', defer: true %><% end %>
+
+<section id="product-catalog" data-url="<%= product_catalog_path %>" data-user="<%= current_user.id %>">
+  <%= hc_page_header 'Catálogo de produtos', 'Uma linha por variante. Selecione um alerta para revisar o campo.', icon: 'fas fa-tags', help: false do %>
+    <% if @editable %>
+      <button type="button" class="btn btn-ghost" id="pc-reset" hidden>Descartar</button>
+      <button type="button" class="btn btn-primary" id="pc-save" disabled><i class="fas fa-check"></i> <span>Salvar</span></button>
+    <% else %>
+      <span class="pc-read"><i class="fas fa-lock"></i> Somente leitura</span>
+    <% end %>
+  <% end %>
+
+  <div id="pc-status" role="status" aria-live="polite" hidden></div>
+  <div class="pc-sheet">
+    <div class="pc-tools">
+      <nav class="pc-tabs" aria-label="Situação do cadastro">
+        <%= link_to catalog_path(issue: nil), class: ('current' unless @list.filter) do %>
+          Todos <b><%= number_with_delimiter(@list.total) %></b>
+        <% end %>
+        <%= link_to catalog_path(issue: 'pending'), class: ('current' if @list.filter) do %>
+          <i class="fas fa-circle-exclamation"></i> Pendências <b><%= number_with_delimiter(@list.pending) %></b>
+        <% end %>
+      </nav>
+      <%= form_with url: product_catalog_path, method: :get, local: true, class: 'pc-filters' do |form| %>
+        <label class="pc-search"><i class="fas fa-search"></i>
+          <%= form.search_field :q, value: @list.query, placeholder: 'Buscar SKU, nome ou tag', aria: { label: 'Buscar no catálogo' }, maxlength: 100 %>
+        </label>
+        <%= form.select :issue, options_for_select([['Todos os campos', '']] + ProductCatalog::List::FILTERS.to_a.map(&:reverse), @list.filter), {}, aria: { label: 'Filtrar pendências' } %>
+        <button type="submit" class="btn btn-secondary" aria-label="Aplicar filtros"><i class="fas fa-arrow-right"></i></button>
+        <% if @list.query.present? || @list.filter %>
+          <%= link_to 'Limpar', product_catalog_path, class: 'pc-clear' %>
+        <% end %>
+      <% end %>
+      <details class="pc-columns">
+        <summary class="btn btn-secondary"><i class="fas fa-table-columns"></i> Colunas <i class="fas fa-chevron-down"></i></summary>
+        <div class="pc-chooser">
+          <div><strong>Colunas visíveis</strong><button type="button" id="pc-all">Mostrar todas</button></div>
+          <% @columns.except('sku').each do |key, label| %>
+            <label><input type="checkbox" value="<%= key %>" checked> <%= label %></label>
+          <% end %>
+        </div>
+      </details>
+    </div>
+    <% if @list.rows.any? %>
+      <div class="pc-scroll" tabindex="0" role="region" aria-label="Grade de produtos">
+        <table aria-label="Produtos por SKU">
+          <thead><tr>
+            <% @columns.each do |key, label| %>
+              <th scope="col" data-key="<%= key %>">
+                <% if @editable && key == 'sku' %><input type="checkbox" id="pc-select" aria-label="Selecionar página"><% end %>
+                <%= label %>
+                <% if ProductCatalog::MONEY.include?(key) %><small>R$</small><% end %>
+                <% if ProductCatalog::SHARED.include?(key) %>
+                  <i class="fas fa-layer-group" title="Compartilhado por todas as variantes deste produto"></i>
+                <% elsif @editable && !ProductCatalog::EDITABLE.include?(key) %>
+                  <i class="fas fa-lock" title="Somente leitura"></i>
+                <% end %>
+              </th>
+            <% end %>
+          </tr></thead>
+          <tbody>
+            <% @list.rows.each do |product| %>
+              <% issues = @list.issues(product) %>
+              <% warnings = issues.map { |k| ProductCatalog::List::ISSUES.fetch(k).first }.join(' · ') %>
+              <% flagged = issues.map { |k| { 'duplicate' => 'sku', 'links' => 'shopify_product_id' }.fetch(k, k) } %>
+              <tr data-id="<%= product.id %>" data-group="<%= product.shopify_product_id.presence || "local-#{product.id}" %>"
+                  data-revision="<%= ProductCatalog.revision(product) if @editable %>">
+                <% @columns.each do |key, label| %>
+                  <td data-key="<%= key %>" class="<%= 'has-issue' if flagged.include?(key) %>">
+                    <% if key == 'sku' %>
+                      <div class="pc-sku">
+                        <% if @editable %><input type="checkbox" class="pc-row" aria-label="Selecionar <%= product.sku.presence || product.id %>"><% end %>
+                        <% if product.image_url.to_s.start_with?('https://cdn.shopify.com/') %>
+                          <%= image_tag product.image_url, loading: 'lazy', alt: '', width: 32, height: 36 %>
+                        <% else %>
+                          <span class="pc-photo"><i class="fas fa-shirt"></i></span>
+                        <% end %>
+                        <%= catalog_field(product, key, label) %>
+                        <% if issues.any? %>
+                          <button type="button" class="pc-alert" data-fields="<%= flagged.uniq.join(' ') %>" title="<%= warnings %>" aria-label="<%= warnings %>">
+                            <i class="fas fa-circle-exclamation"></i><%= issues.size %>
+                          </button>
+                        <% else %>
+                          <i class="fas fa-circle-check pc-ok" title="Sem pendências detectadas"></i>
+                        <% end %>
+                      </div>
+                    <% else %>
+                      <%= catalog_field(product, key, label) %>
+                    <% end %>
+                  </td>
+                <% end %>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% else %>
+      <div class="pc-empty"><i class="fas fa-magnifying-glass"></i><strong>Nenhum produto encontrado</strong>
+        <% if @list.query.present? || @list.filter %><%= link_to 'Ver catálogo completo', product_catalog_path %><% end %>
+      </div>
+    <% end %>
+    <footer class="pc-footer">
+      <span id="pc-tip"><%= @editable ? 'Cole células de uma planilha ou selecione linhas e use Ctrl+D para repetir um valor.' : 'Os saldos exibidos seguem as lojas do seu perfil.' %></span>
+      <div>
+        <span><%= number_with_delimiter(@list.count) %> registros · Página <%= @list.page %> de <%= @list.pages %></span>
+        <%= link_to_if @list.page > 1, '‹', catalog_path(page: @list.page - 1), aria: { label: 'Página anterior' } do %><span>‹</span><% end %>
+        <%= link_to_if @list.page < @list.pages, '›', catalog_path(page: @list.page + 1), aria: { label: 'Próxima página' } do %><span>›</span><% end %>
+      </div>
+    </footer>
+  </div>
+  <% if @editable %>
+    <dialog id="pc-confirm" aria-labelledby="pc-confirm-title">
+      <h2 id="pc-confirm-title">Revisar alterações</h2>
+      <p id="pc-summary"></p>
+      <ul id="pc-review"></ul>
+      <p id="pc-shared" hidden>Nome, fornecedor e tags valem para todas as variantes do produto, inclusive em outras páginas.</p>
+      <p id="pc-sku-warning" hidden>Alterar o SKU pode afetar vínculos com o Tiny e a logística. Os códigos nesses sistemas não serão alterados.</p>
+      <p id="pc-cost-warning" hidden>Se a importação periódica de custos do Tiny estiver ativa, o próximo cálculo poderá substituir o custo informado.</p>
+      <div><button type="button" class="btn btn-secondary" id="pc-cancel">Voltar</button>
+        <button type="button" class="btn btn-primary" id="pc-commit">Confirmar e salvar</button></div>
+    </dialog>
+  <% end %>
+</section>

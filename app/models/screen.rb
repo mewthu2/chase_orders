@@ -17,6 +17,7 @@ class Screen
   AREAS = {
     'geral'     => { title: 'Geral',       icon: 'fas fa-compass',      color: '#3aa3ea', desc: 'O que todo mundo usa: chamados, atendimento e os agentes de IA.' },
     'loja'      => { title: 'Loja Física', icon: 'fas fa-store',        color: '#f0883e', desc: 'Estoque e cupons das lojas.' },
+    'produtos'  => { title: 'Produtos',    icon: 'fas fa-tags',         color: '#39c5cf', desc: 'Catálogo e revisão por SKU.' },
     'ecommerce' => { title: 'Ecommerce',   icon: 'fas fa-bag-shopping', color: '#b58cff', desc: 'Loja online: envios, clientes e cupons.' },
     'logistica' => { title: 'Logística',   icon: 'fas fa-truck-fast',   color: '#3fb950', desc: 'Envios do atacado, planejador e abastecimento.' },
     'atacado'   => { title: 'Atacado',     icon: 'fas fa-handshake',    color: '#e3b341', desc: 'Lojistas: clientes, pedidos e catálogos.' },
@@ -35,6 +36,7 @@ class Screen
     stock_withdrawals:      { label: 'Retirada de Estoque',                   area: 'loja',      acts: 'VCEXD', loc: true },
     internal_transfers:     { label: 'Transferência de Estoque',              area: 'loja',      acts: 'VCEAXD', loc: true },
     cashback_unifications:  { label: 'Cupons de cashback',                    area: 'loja',      acts: 'VCX' },
+    product_catalog:        { label: 'Catálogo de produtos',                  area: 'produtos',  acts: 'VE', loc: true },
     dashboard_correios:     { label: 'Log03 · Etapas, funil e consultas',     area: 'ecommerce', acts: 'VEXDP' },
     stock_reservations_b2c: { label: 'Log03 · Reservas de Estoque',           area: 'ecommerce', acts: 'VX' },
     customers:              { label: 'Clientes',                              area: 'ecommerce', acts: 'V' },

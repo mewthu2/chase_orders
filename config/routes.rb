@@ -138,6 +138,9 @@ Rails.application.routes.draw do
     end
   end
 
+  get 'produtos', to: 'product_catalog#index', as: :product_catalog
+  patch 'produtos', to: 'product_catalog#update'
+
   resources :products, only: [:index] do
     collection do
       get :inventory
