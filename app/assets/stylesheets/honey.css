@@ -1679,6 +1679,38 @@ a.pg-kpi:hover .go, .pg-kpi.is-active .go { opacity: 1; transform: none; }
 .fnl-bulk .btn.is-disabled { opacity: .45; pointer-events: none; }
 @keyframes fnl-pop { 0% { transform: scale(.92); } 60% { transform: scale(1.06); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .fnl-bulk.is-on .fnl-sum, .pg-month-nav { animation: none; transition: none; } }
+/* Baixar em lote (Todas as Notas Fiscais) */
+.fnx { padding: 18px 20px; }
+.fnx-head { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; }
+.fnx-head h3 { margin: 0; font-size: 15px; } .fnx-head p { margin: 2px 0 0; font-size: 12.5px; color: var(--text-3); }
+.fnx-ic { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; color: #fff; background: linear-gradient(135deg, var(--green), var(--brand-400)); box-shadow: 0 8px 22px -10px var(--green); animation: fnx-float 3.6s ease-in-out infinite; }
+.fnx-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.fnx-opt { position: relative; display: flex; gap: 11px; align-items: center; margin: 0; padding: 12px 14px; border: 1px solid var(--border-2); border-radius: 12px; background: rgba(255,255,255,.02); cursor: pointer; transition: border-color var(--t), background-color var(--t), transform var(--t); animation: fnl-pop .4s var(--spring, ease) calc(var(--i) * 70ms) both; }
+.fnx-opt:hover { transform: translateY(-2px); border-color: rgba(58,163,234,.45); }
+.fnx-opt input { position: absolute; opacity: 0; }
+.fnx-opt > i { color: var(--text-4); font-size: 16px; transition: color var(--t), transform var(--t); }
+.fnx-opt b, .fnx-opt small { display: block; } .fnx-opt b { font-size: 13.5px; color: var(--text); } .fnx-opt small { font-size: 12px; color: var(--text-3); }
+.fnx-opt:has(input:checked) { border-color: var(--green); background: var(--green-bg, rgba(63,185,80,.1)); }
+.fnx-opt:has(input:checked) > i { color: var(--green); transform: scale(1.18); }
+.fnx-opt:has(input:focus-visible) { outline: 2px solid var(--brand-400); outline-offset: 2px; }
+.fnx-go { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-top: 12px; }
+.fnx-danfe { display: inline-flex; gap: 8px; align-items: center; margin: 0; font-size: 13px; color: var(--text-2, var(--text)); cursor: pointer; }
+.fnx-list { list-style: none; margin: 16px 0 0; padding: 14px 0 0; border-top: 1px solid var(--border); display: grid; gap: 10px; }
+.fnx-item { padding: 11px 13px; border: 1px solid var(--border); border-radius: 11px; background: rgba(255,255,255,.02); }
+.fnx-item small { font-size: 12px; color: var(--text-3); } .fnx-item .hc-progress { margin: 9px 0 6px; }
+.fnx-top { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 13.5px; } .fnx-del { margin: 0 0 0 auto; }
+.fnx-item .fnx-warn { display: block; margin-top: 6px; color: var(--yellow); }
+.fnx-files { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; }
+.fnx .fnx-file, .fnx .fnx-file:hover { text-decoration: none; }
+.fnx-file { display: inline-flex; gap: 7px; align-items: center; padding: 5px 11px; border-radius: 999px; font-size: 12.5px; color: var(--text); border: 1px solid rgba(63,185,80,.35); background: rgba(63,185,80,.08); transition: transform var(--t), background-color var(--t); }
+.fnx-file:hover { transform: translateY(-2px); color: var(--text); background: rgba(63,185,80,.18); } .fnx-file i { color: var(--green); }
+.fnx-note { margin: 8px 0 0; font-size: 12px; color: var(--text-4); }
+.fnx-sync { display: flex; gap: 12px; margin-top: 14px; padding: 12px 14px; border-radius: 11px; border: 1px dashed rgba(58,163,234,.4); background: rgba(58,163,234,.06); }
+.fnx-sync > div { flex: 1; min-width: 0; } .fnx-sync b, .fnx-sync small { display: block; } .fnx-sync b { font-size: 13px; } .fnx-sync small { font-size: 12px; color: var(--text-3); margin: 2px 0 8px; }
+.fnx-sync > i { align-self: flex-start; color: var(--brand-400); margin-top: 3px; animation: fnx-spin 2.4s linear infinite; }
+@keyframes fnx-spin { to { transform: rotate(360deg); } }
+@keyframes fnx-float { 50% { transform: translateY(-3px) rotate(-3deg); } }
+@media (prefers-reduced-motion: reduce) { .fnx-ic, .fnx-opt, .fnx-sync > i { animation: none; } .fnx-opt, .fnx-file { transition: none; } }
 .pg-bulk.is-on .pg-bulk-hint { display: none; }
 .pg-mono { font-size: 12.5px; color: var(--text); }
 .pg-copy { margin-left: 6px; width: 22px; height: 22px; border-radius: 6px; font-size: 11px; color: var(--text-4); opacity: 0; transition: opacity var(--t-fast), color var(--t-fast), background-color var(--t-fast); }

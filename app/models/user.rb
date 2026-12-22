@@ -5,6 +5,7 @@ class User < ApplicationRecord
          :recoverable, :rememberable, :validatable, :trackable
   include TwoFactorLogin
 
+  has_many :fiscal_exports, dependent: :destroy
   has_many :user_profiles, dependent: :destroy
   has_many :table_column_preferences, dependent: :delete_all
   has_many :ai_chat_messages, dependent: :delete_all

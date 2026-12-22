@@ -1,0 +1,48 @@
+<%# Baixar em lote: o que levar, com ou sem DANFE, e os lotes pedidos. Um ZIP por mês, com pasta por empresa. %>
+<% filters = request.query_parameters.slice(*FiscalExport::FILTER_KEYS) %>
+<% month = params[:mes] == 'todos' ? nil : HoneyTable.month_label(params[:mes].presence || Date.current.strftime('%Y-%m')) %>
+<section class="panel pg-card fnx" id="lotes">
+  <div class="fnx-head">
+    <span class="fnx-ic"><i class="fas fa-box-archive"></i></span>
+    <div>
+      <h3>Baixar em lote</h3>
+      <p>Um ZIP por mês, com uma pasta por empresa, o XML de cada nota autorizada ou cancelada e a planilha do mês.</p>
+    </div>
+  </div>
+  <%= form_with url: finance_note_exports_path, method: :post, local: true, class: 'fnx-form' do %>
+    <% filters.each do |key, value| %><%= hidden_field_tag "filters[#{key}]", value, id: nil %><% end %>
+    <%= hidden_field_tag :return_to, request.fullpath, id: nil %>
+    <div class="fnx-opts" role="radiogroup" aria-label="O que baixar">
+      <% options = [
+           (['mes', 'fa-calendar-days', month, 'Todas as notas do período'] if month),
+           ['filtro', 'fa-filter', 'O que está na lista', "#{number_with_delimiter(table.total, delimiter: '.')} #{table.total == 1 ? 'nota' : 'notas'} com os filtros de agora"],
+           ['tudo', 'fa-infinity', 'Tudo', 'Todas as notas, de todos os meses']
+         ].compact %>
+      <% options.each_with_index do |(value, icon, title, sub), i| %>
+        <label class="fnx-opt" style="--i: <%= i %>">
+          <%= radio_button_tag :what, value, i.zero? %>
+          <i class="fas <%= icon %>"></i><span><b><%= title %></b><small><%= sub %></small></span>
+        </label>
+      <% end %>
+    </div>
+    <div class="fnx-go">
+      <label class="fnx-danfe" data-tip="Junta o PDF de cada nota. O lote fica maior e demora mais.">
+        <%= check_box_tag :danfe, '1', false %> Incluir o DANFE (PDF)
+      </label>
+      <button type="submit" class="btn btn-primary"><i class="fas fa-file-zipper"></i>Montar lote</button>
+    </div>
+  <% end %>
+  <div data-fnx-list data-url="<%= finance_note_exports_path %>"><%= render 'finance/note_exports/list', exports: exports %></div>
+  <% if progress[:months] < progress[:months_total] || progress[:ok] + progress[:failed] < progress[:total] %>
+    <div class="fnx-sync">
+      <i class="fas fa-rotate"></i>
+      <div>
+        <b>Trazendo as notas do Tiny para o Honey</b>
+        <small><%= progress[:months] %> de <%= progress[:months_total] %> meses lidos (contas do site e do atacado) ·
+          <%= number_with_delimiter(progress[:ok], delimiter: '.') %> de <%= number_with_delimiter(progress[:total], delimiter: '.') %> XML guardados.
+          Até terminar, um lote pode sair incompleto.</small>
+        <div class="hc-progress"><span style="width: <%= progress[:total].positive? ? progress[:ok] * 100 / progress[:total] : 0 %>%"></span></div>
+      </div>
+    </div>
+  <% end %>
+</section>

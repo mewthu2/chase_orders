@@ -29,7 +29,7 @@ module Nfe
       jobs = @notes.flat_map do |note|
         base = note.access_key.presence ? "NFe#{note.access_key}" : "NFe-#{note.number}-serie#{note.series}"
         list = [["#{base}.xml", note.xml]]
-        list << ["#{base}-cancelamento.xml", note.cancel_xml] if note.cancel_xml.attached?
+        list << ["#{base}-cancelamento.xml", note.cancel_xml] if note.cancel_xml&.attached?
         list
       end
       queue = Queue.new

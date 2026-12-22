@@ -20,7 +20,7 @@ class Screen
     'ecommerce' => { title: 'Ecommerce',   icon: 'fas fa-bag-shopping', color: '#b58cff', desc: 'Loja online: envios, clientes e cupons.' },
     'logistica' => { title: 'Logística',   icon: 'fas fa-truck-fast',   color: '#3fb950', desc: 'Envios do atacado, planejador e abastecimento.' },
     'atacado'   => { title: 'Atacado',     icon: 'fas fa-handshake',    color: '#e3b341', desc: 'Lojistas: clientes, pedidos e catálogos.' },
-    'financeiro' => { title: 'Financeiro', icon: 'fas fa-sack-dollar',  color: '#2ea043', desc: 'Notas do atacado com a baixa das parcelas, consultores e comissões.' },
+    'financeiro' => { title: 'Financeiro', icon: 'fas fa-sack-dollar',  color: '#2ea043', desc: 'Todas as notas fiscais, baixa das parcelas do atacado, consultores e comissões.' },
     'rh'        => { title: 'Recursos Humanos', icon: 'fas fa-people-group', color: '#db61a2', desc: 'Funcionários, ponto com foto pelo link e alertas de jornada.' },
     'adm'       => { title: 'Adm',         icon: 'fas fa-gear',         color: '#8b949e', desc: 'Acessos, equipe, marketing e cadastros fiscais.' }
   }.freeze

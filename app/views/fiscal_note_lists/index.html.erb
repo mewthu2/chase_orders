@@ -14,15 +14,20 @@
                 data: { tip: 'Baixa uma planilha (Excel) com todas as notas que a lista mostra, de todas as páginas, com todas as colunas. Sem filtro, vai tudo do mês escolhido.' } do %>
       <i class="fas fa-file-excel"></i>Baixar planilha
     <% end %>
-    <%= link_to xmls_path + (filter_query.any? ? "?#{filter_query.to_query}" : ''), class: 'btn btn-export', id: 'fnlZipAll',
-                data: { tip: 'Baixa um ZIP com o XML de cada nota autorizada ou cancelada que a lista mostra (todas as páginas). As canceladas levam o evento de cancelamento junto.' } do %>
-      <i class="fas fa-file-zipper"></i>Baixar XML do filtro (ZIP)
+    <% if wholesale %>
+      <a class="btn btn-export" id="fnlBatch" href="#lotes" data-tip="Baixe as notas de um mês, do filtro ou todas de uma vez: XML, DANFE e planilha."><i class="fas fa-box-archive"></i>Baixar em lote</a>
+    <% else %>
+      <%= link_to xmls_path + (filter_query.any? ? "?#{filter_query.to_query}" : ''), class: 'btn btn-export', id: 'fnlZipAll',
+                  data: { tip: 'Baixa um ZIP com o XML de cada nota autorizada ou cancelada que a lista mostra (todas as páginas). As canceladas levam o evento de cancelamento junto.' } do %>
+        <i class="fas fa-file-zipper"></i>Baixar XML do filtro (ZIP)
+      <% end %>
     <% end %>
   <% end %>
 <% end %>
 
 <div class="pg-blocks fnl">
   <%= hc_pg_kpis(table) %>
+  <%= render 'finance/note_exports/panel', table: table, exports: @exports, progress: @tiny_progress if wholesale && can_export %>
   <% bulk = capture do %>
     <div class="pg-bulk fnl-bulk" data-fnl-bulk data-zip-url="<%= xmls_path %>" data-query="<%= filter_query.to_query %>">
       <span><b data-fnl-count>0</b> <span data-fnl-unit>selecionadas</span></span>
@@ -37,12 +42,15 @@
     </div>
   <% end %>
   <%= hc_pg_table(table, title: 'Notas fiscais', icon: 'fas fa-file-invoice',
-        meta: wholesale ? 'Do mês ou período escolhido, da mais nova para a mais antiga. No boleto, clique no quadradinho da parcela (30, 60...) para dar baixa.' : 'Do mês ou período escolhido, da mais nova para a mais antiga. Clique no número para abrir a nota.',
+        meta: wholesale ? 'Do mês ou período escolhido, da mais nova para a mais antiga. No boleto do atacado, clique no quadradinho da parcela (30, 60...) para dar baixa.' : 'Do mês ou período escolhido, da mais nova para a mais antiga. Clique no número para abrir a nota.',
         link: ->(r) {
           note = r[:record]
-          if screen_can?(:fiscal_notes) then fiscal_note_path(note)
+          if note.is_a?(TinyNote) then nil
+          elsif note.is_a?(StockEntry) then (stock_entry_path(note) if screen_can?(:stock_entries))
+          elsif screen_can?(:fiscal_notes) then fiscal_note_path(note)
+          elsif wholesale && !can_order then (edit_finance_order_path(r[:sale], return_to: request.fullpath) if r[:sale])
+          elsif note.b2b_order_id.nil? && note.stock_placement_id.nil? then nil
           elsif note.b2b_order_id.nil? && note.stock_placement then stock_placements_path(abrir: note.stock_placement.stock_entry_id)
-          elsif wholesale && !can_order then edit_finance_order_path(note.b2b_order_id, return_to: request.fullpath)
           else b2b_order_edit_path(note.b2b_order, tab: 'nota', anchor: ('remessaNote' if note.remessa?))
           end
         },
@@ -53,11 +61,12 @@
                   note: ->(r) { r[:erro].presence || (r[:amb] == 'homologacao' ? 'Nota de homologação (teste): não tem valor fiscal.' : nil) } },
         actions: ->(r) {
           note = r[:record]
+          file = wholesale ? r[:file] : note.xml_available?
           safe_join([
             (hc_row_action('fas fa-hand-holding-dollar', can_pay ? 'Parcelas (baixa) e consultor' : 'Parcelas e consultor',
-                           edit_finance_order_path(note.b2b_order_id, return_to: request.fullpath)) if wholesale),
-            (hc_row_action('fas fa-file-code', 'Baixar XML', wholesale ? xml_wholesale_fiscal_note_path(note) : xml_logistics_fiscal_note_path(note)) if note.xml_available? && can_export),
-            (hc_row_action('fas fa-file-pdf', 'Baixar DANFE', wholesale ? danfe_wholesale_fiscal_note_path(note) : danfe_logistics_fiscal_note_path(note)) if note.xml_available? && can_export)
+                           edit_finance_order_path(r[:sale], return_to: request.fullpath)) if r[:sale]),
+            (hc_row_action('fas fa-file-code', 'Baixar XML', wholesale ? xml_wholesale_fiscal_note_path(r[:id]) : xml_logistics_fiscal_note_path(note)) if file && can_export),
+            (hc_row_action('fas fa-file-pdf', 'Baixar DANFE', wholesale ? danfe_wholesale_fiscal_note_path(r[:id]) : danfe_logistics_fiscal_note_path(note)) if file && can_export)
           ].compact)
         }) %>
 </div>
@@ -105,6 +114,23 @@
 </script>
 
 <% if wholesale %>
+<%# Enquanto um lote está sendo montado, a lista dele se atualiza a cada 4 segundos. %>
+<script>
+  (function () {
+    var box = document.querySelector('[data-fnx-list]');
+    if (!box) return;
+    (function tick() {
+      if (!box.isConnected || !box.querySelector('[data-fnx-running="true"]')) return;
+      setTimeout(function () {
+        fetch(box.dataset.url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+          .then(function (r) { return r.ok && !r.redirected ? r.text() : null; })
+          .then(function (html) { if (html !== null) box.innerHTML = html; })
+          .catch(function () {})
+          .then(tick);
+      }, 4000);
+    })();
+  })();
+</script>
 <%# Modal da parcela do boleto: abre no clique do quadradinho (30, 60...) da coluna Recebimento. %>
 <script>
   (function () {

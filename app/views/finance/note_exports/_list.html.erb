@@ -1,0 +1,36 @@
+<% if exports.any? %>
+  <ul class="fnx-list" data-fnx-running="<%= exports.any?(&:running?) %>">
+    <% exports.each do |export| %>
+      <% label, tone = FiscalExport::STATUSES.fetch(export.status) %>
+      <li class="fnx-item is-<%= export.status %>">
+        <div class="fnx-top">
+          <b><%= export.title %></b>
+          <%= hc_status(label, tone) %>
+          <small><%= l(export.created_at, format: '%d/%m %H:%M') %> · <%= number_with_delimiter(export.total, delimiter: '.') %> <%= export.total == 1 ? 'nota' : 'notas' %></small>
+          <% unless export.running? && export.updated_at > 1.hour.ago %>
+            <%= button_to finance_note_export_path(export), method: :delete, class: 'action-btn', 'aria-label': 'Apagar lote', data: { tip: 'Apagar lote' }, form_class: 'fnx-del' do %><i class="fas fa-trash"></i><% end %>
+          <% end %>
+        </div>
+        <% if export.running? %>
+          <div class="hc-progress"><span style="width: <%= export.percent %>%"></span></div>
+          <small><%= number_with_delimiter(export.done, delimiter: '.') %> de <%= number_with_delimiter(export.total, delimiter: '.') %>. Pode sair da tela: o lote continua sendo montado.</small>
+        <% elsif export.status == 'erro' %>
+          <small>O lote parou no meio. Peça de novo; se repetir, avise o suporte.</small>
+        <% end %>
+        <% if export.missing.positive? %>
+          <small class="fnx-warn"><i class="fas fa-triangle-exclamation"></i> <%= export.missing %> <%= export.missing == 1 ? 'arquivo faltou' : 'arquivos faltaram' %>: veja o FALTARAM.txt dentro do ZIP.</small>
+        <% end %>
+        <% if export.files.any? %>
+          <div class="fnx-files">
+            <% export.files.sort_by { |f| f.filename.to_s }.reverse_each do |file| %>
+              <%= link_to rails_blob_path(file, disposition: 'attachment'), class: 'fnx-file' do %>
+                <i class="fas fa-file-zipper"></i><%= file.filename.to_s[/\d{4}-\d{2}/].to_s.split('-').reverse.join('/') %> <small><%= number_to_human_size(file.byte_size) %></small>
+              <% end %>
+            <% end %>
+          </div>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+  <p class="fnx-note">Os lotes ficam aqui por 7 dias.</p>
+<% end %>

@@ -7,18 +7,18 @@
    "title": "Todos os chamados"
   },
   "fin-notas": {
-   "title": "Notas do Atacado",
-   "subtitle": "NF-e dos pedidos de atacado, mês a mês, com o recebimento",
-   "purpose": "Ver as notas dos pedidos de atacado de um mês com o status do pedido e o recebimento (PIX/cartão pagos na criação, boleto parcela a parcela), dar baixa nas parcelas, somar o valor e baixar o XML num ZIP para a contabilidade.",
+   "title": "Todas as Notas Fiscais",
+   "subtitle": "Notas de todos os tipos e empresas, com download em lote",
+   "purpose": "Ver todas as notas (atacado, site, abastecimento, transferência, remessa, devolução e entrada de fornecedor), inclusive as emitidas pelo Tiny, e baixar XML, DANFE e planilha por mês ou tudo de uma vez. Nas de atacado, mostra o status do pedido e o recebimento, e é onde se dá baixa nas parcelas do boleto.",
    "when": "Quando um boleto for pago, para ver o que está a receber e o que venceu, e no fechamento do mês.",
    "actions": [
     "Trocar o mês pelas setas",
-    "Filtrar por status do pedido e recebimento",
+    "Filtrar por tipo, empresa, origem, situação, status do pedido e recebimento",
+    "Baixar em lote: o mês, o que está na lista ou tudo, com ou sem DANFE (um ZIP por mês, com pasta por empresa)",
     "Clicar no quadradinho da parcela (30, 60...) para dar ou desfazer a baixa, com confirmação",
     "Abrir as parcelas e o consultor de um pedido",
     "Arrumar as colunas (botão Colunas, fica salvo para você)",
     "Baixar planilha (tudo o que o filtro mostra)",
-    "Baixar XML do filtro (ZIP)",
     "Baixar XML das selecionadas",
     "Baixar XML e DANFE de uma nota"
    ],
@@ -1817,7 +1817,7 @@
   }
  ],
  "keywords": {
-  "fin-notas": "financeiro boleto baixa pagamento parcela receber vencido pix cartao planilha excel xml zip status nota nf nfe xml zip contabilidade mes atacado fiscal",
+  "fin-notas": "todas notas lote site tiny transferencia remessa devolucao entrada fornecedor danfe pdf financeiro boleto baixa pagamento parcela receber vencido pix cartao planilha excel xml zip status nota nf nfe xml zip contabilidade mes atacado fiscal",
   "log03-rastreio": "rastreio codigo entrega correios b2c",
   "log02-rastreio": "rastreio codigo entrega atacado correios b2b",
   "log03-api": "rastreio estoque armazem consulta",

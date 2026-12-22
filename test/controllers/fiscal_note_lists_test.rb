@@ -38,7 +38,7 @@ class FiscalNoteListsTest < ActionDispatch::IntegrationTest
     names
   end
 
-  test 'Atacado shows only the sale notes of the current month, in production, with the active value of the filter' do
+  test 'Financeiro shows every kind of note of the current month, in production, and the type filter narrows it' do
     sale = note(order(:sale), value: 150)
     note(order(:sale), status: :cancelada, value: 999)
     note(order(:sale), value: 70, at: 2.months.ago)
@@ -46,8 +46,12 @@ class FiscalNoteListsTest < ActionDispatch::IntegrationTest
     transfer = note(order(:stock_transfer), value: 300)
 
     get wholesale_fiscal_notes_path
-
     assert_response :success
+    assert_select "tr[data-pg-row='#{sale.id}']"
+    assert_select "tr[data-pg-row='#{transfer.id}']"
+    assert_select '.pg-kpi', text: /Valor das notas ativas\s*R\$\s*450,00/
+
+    get wholesale_fiscal_notes_path(tipo: 'sale')
     assert_select "tr[data-pg-row='#{sale.id}']"
     assert_select "tr[data-pg-row='#{transfer.id}']", count: 0
     assert_select '.pg-kpi', text: /Notas no filtro\s*2/

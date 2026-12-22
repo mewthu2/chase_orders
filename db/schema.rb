@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_120000) do
   create_table "active_storage_attachments", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -689,6 +689,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_200000) do
     t.index ["starts_at"], name: "index_discounts_on_starts_at"
   end
 
+  create_table "fiscal_exports", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "status", limit: 12, default: "na_fila", null: false
+    t.string "title", null: false
+    t.json "filters"
+    t.boolean "danfe", default: false, null: false
+    t.integer "total", default: 0, null: false
+    t.integer "done", default: 0, null: false
+    t.integer "missing", default: 0, null: false
+    t.string "error", limit: 500
+    t.datetime "finished_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id"], name: "index_fiscal_exports_on_user_id"
+  end
+
   create_table "fiscal_note_corrections", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.bigint "fiscal_note_id", null: false
     t.integer "sequence", null: false
@@ -735,6 +751,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_200000) do
     t.string "role"
     t.string "payment_method", limit: 2
     t.bigint "stock_placement_id"
+    t.index ["access_key"], name: "index_fiscal_notes_on_access_key"
     t.index ["b2b_order_id", "role"], name: "index_fiscal_notes_on_b2b_order_id_and_role"
     t.index ["b2b_order_id"], name: "index_fiscal_notes_on_b2b_order_id"
     t.index ["company_id", "environment", "series", "number"], name: "index_fiscal_notes_on_company_env_series_number", unique: true
@@ -1669,6 +1686,45 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_200000) do
     t.index ["tiny_order_id"], name: "index_tiny2_order_reviews_on_tiny_order_id", unique: true
   end
 
+  create_table "tiny_note_months", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.string "account", limit: 4, null: false
+    t.date "month", null: false
+    t.integer "notes_count", default: 0, null: false
+    t.datetime "listed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account", "month"], name: "index_tiny_note_months_on_account_and_month", unique: true
+  end
+
+  create_table "tiny_notes", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
+    t.string "account", limit: 4, null: false
+    t.bigint "tiny_id", null: false
+    t.bigint "company_id"
+    t.integer "number", null: false
+    t.integer "series", default: 1, null: false
+    t.integer "status", null: false
+    t.string "kind", limit: 20, null: false
+    t.string "access_key", limit: 44
+    t.string "order_number"
+    t.string "customer_name"
+    t.decimal "total_value", precision: 14, scale: 2, default: "0.0", null: false
+    t.datetime "issued_at", null: false
+    t.string "operation_nature"
+    t.string "cfop_summary"
+    t.string "protocol"
+    t.string "payment_method", limit: 2
+    t.string "xml_state", limit: 10, default: "pendente", null: false
+    t.integer "xml_attempts", default: 0, null: false
+    t.string "xml_error"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["access_key"], name: "index_tiny_notes_on_access_key"
+    t.index ["account", "tiny_id"], name: "index_tiny_notes_on_account_and_tiny_id", unique: true
+    t.index ["company_id"], name: "index_tiny_notes_on_company_id"
+    t.index ["issued_at"], name: "index_tiny_notes_on_issued_at"
+    t.index ["xml_state", "issued_at"], name: "index_tiny_notes_on_xml_state_and_issued_at"
+  end
+
   create_table "transfer_locations", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.string "name", null: false
     t.string "registration", null: false
@@ -2001,6 +2057,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_200000) do
   add_foreign_key "companies", "operation_natures", column: "internal_transfer_nature_id", on_delete: :nullify
   add_foreign_key "company_operation_natures", "companies"
   add_foreign_key "company_operation_natures", "operation_natures"
+  add_foreign_key "fiscal_exports", "users"
   add_foreign_key "fiscal_note_corrections", "fiscal_notes"
   add_foreign_key "fiscal_notes", "b2b_orders"
   add_foreign_key "fiscal_notes", "companies"
@@ -2088,6 +2145,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_200000) do
   add_foreign_key "ticket_responsability_users", "users"
   add_foreign_key "tickets", "ticket_responsabilities"
   add_foreign_key "tickets", "users", column: "requester_id"
+  add_foreign_key "tiny_notes", "companies"
   add_foreign_key "user_profiles", "profiles"
   add_foreign_key "user_profiles", "users"
   add_foreign_key "whatsapp_activities", "users"

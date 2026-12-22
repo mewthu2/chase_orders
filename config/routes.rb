@@ -205,6 +205,8 @@ Rails.application.routes.draw do
       end
       collection { patch :pay_many }
     end
+    # Downloads em lote de Todas as Notas Fiscais (um ZIP por mês, montado em segundo plano).
+    resources :note_exports, only: %i[index create destroy], path: 'notas_fiscais/lotes'
     resources :consultants, path: 'consultores', except: :show do
       collection { post :link_name }
     end

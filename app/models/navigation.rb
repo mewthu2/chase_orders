@@ -140,7 +140,7 @@ module Navigation
       ]),
 
       area('financeiro', [
-        link('fin-notas', 'Notas do Atacado', 'fas fa-file-invoice-dollar', 'Notas do atacado mês a mês, com o status do pedido, a baixa das parcelas do boleto e o ZIP dos XML.',
+        link('fin-notas', 'Todas as Notas Fiscais', 'fas fa-file-invoice-dollar', 'Notas de todos os tipos e empresas, com download em lote por mês ou tudo, e a baixa das parcelas do atacado.',
              path: ->(v) { v.wholesale_fiscal_notes_path }, perm: 'finance_orders',
              active: ->(v) { note_list('atacado').call(v) || v.controller_path == 'finance/orders' }),
         link('fin-comissoes', 'Comissões', 'fas fa-percent', 'Comissão do mês dos vendedores (quem digitou o pedido) e dos consultores (quem recomendou).',
