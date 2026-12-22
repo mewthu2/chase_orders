@@ -1,0 +1,167 @@
+<% content_for :title, 'Nova nota avulsa' %>
+<% f = @form %>
+<% recipient = f[:recipient].to_h %>
+<% mode = f[:recipient_mode].presence || 'empresa' %>
+<% company_name = ->(c) { "#{c.selection_label}#{' (homologação)' if c.homologacao?}" } %>
+
+<%= hc_page_header(@replaces ? "Corrigir nota avulsa nº #{@replaces.number}" : 'Nova nota avulsa', 'Preencha, gere e confira o DANFE. Nada vai à SEFAZ sem você clicar em emitir.', icon: 'fas fa-file-pen') do %>
+  <%= link_to standalone_notes_path, class: 'btn btn-secondary' do %><i class="fas fa-arrow-left"></i>Voltar<% end %>
+<% end %>
+
+<% if @issuers.empty? %>
+  <div class="pg-fnote is-warn"><i class="fas fa-triangle-exclamation"></i><span>Nenhuma empresa está ativa com certificado digital válido. Acerte em Empresas para emitir.</span></div>
+<% else %>
+<%= form_with url: standalone_notes_path, method: :post, local: true, class: 'sn-form', autocomplete: 'off',
+              data: { controller: 'standalone-note', action: 'submit->standalone-note#submit keydown->standalone-note#blockEnter pageshow@window->standalone-note#ready',
+                      standalone_note_natures_value: @natures.to_json, standalone_note_items_value: f[:items].to_a.to_json,
+                      standalone_note_nature_value: f[:operation_nature_id].to_s, standalone_note_replaces_value: @replaces&.id.to_s,
+                      standalone_note_entry_url_value: entry_standalone_notes_path, standalone_note_products_url_value: products_standalone_notes_path,
+                      standalone_note_recipients_url_value: recipients_standalone_notes_path, standalone_note_zip_url_value: zip_standalone_notes_path,
+                      standalone_note_return_nature_url_value: (new_operation_nature_path(modelo: 'devolucao') if screen_can?(:companies, :create)).to_s } do %>
+  <%= hidden_field_tag :replaces_id, @replaces.id if @replaces %>
+
+  <section class="form-section sn-step" style="--i: 0">
+    <div class="form-section-header"><h5 class="form-section-title"><span class="sn-n">1</span>Quem emite e por quê</h5></div>
+    <div class="form-section-body">
+      <div class="form-grid">
+        <div class="form-col-6">
+          <label class="field-label" for="snCompany">Empresa que emite <span class="required">*</span></label>
+          <%= select_tag :company_id, options_for_select(@issuers.map { |c| [company_name.(c), c.id] }, f[:company_id].to_i), include_blank: 'Escolha a empresa…', required: true,
+                         id: 'snCompany', class: 'field-input', data: { standalone_note_target: 'company', action: 'standalone-note#companyChanged' } %>
+        </div>
+        <div class="form-col-6">
+          <label class="field-label" for="snNature">Natureza de operação <span class="required">*</span></label>
+          <select name="operation_nature_id" id="snNature" class="field-input" required data-standalone-note-target="nature" data-action="standalone-note#natureChanged"></select>
+          <small class="field-hint" data-standalone-note-target="natureHint"></small>
+        </div>
+      </div>
+      <div class="sn-return" data-standalone-note-target="returnBox" hidden>
+        <label class="field-label" for="snKey"><i class="fas fa-rotate-left"></i>Chave de acesso da nota de entrada <span class="required">*</span></label>
+        <div class="sn-key">
+          <%= text_field_tag :reference_key, f[:reference_key], id: 'snKey', class: 'field-input', inputmode: 'numeric', maxlength: 60, placeholder: '44 números da nota do fornecedor',
+                             data: { standalone_note_target: 'key', action: 'input->standalone-note#keyChanged' } %>
+          <span class="sn-key-count" data-standalone-note-target="keyCount">0/44</span>
+        </div>
+        <div class="sn-key-msg" data-standalone-note-target="keyMessage" role="status">Com a nota em Notas Fiscais de Entrada, o fornecedor, os produtos e os valores vêm sozinhos.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="form-section sn-step" style="--i: 1">
+    <div class="form-section-header"><h5 class="form-section-title"><span class="sn-n">2</span>Destino</h5></div>
+    <div class="form-section-body">
+      <div class="pg-pickedc sn-supplier" data-standalone-note-target="supplier" hidden></div>
+      <div data-standalone-note-target="recipientBox">
+        <div class="pg-radios od-choices">
+          <% [['empresa', 'fas fa-store', 'Empresa interna', 'Uma das empresas da Chase. Os dados já vêm do cadastro.'],
+              ['outro', 'fas fa-address-card', 'Outro destino', 'Fornecedor, cliente ou prestador. Busque ou digite.']].each do |value, icon, title, help| %>
+            <label class="pg-radio od-choice">
+              <%= radio_button_tag :recipient_mode, value, mode == value, id: "snMode_#{value}", data: { standalone_note_target: 'mode', action: 'standalone-note#modeChanged' } %>
+              <b><i class="<%= icon %>"></i><%= title %></b><small><%= help %></small>
+            </label>
+          <% end %>
+        </div>
+
+        <div class="od-block" data-standalone-note-target="internalBox">
+          <label class="field-label" for="snDestination">Empresa de destino <span class="required">*</span></label>
+          <%= select_tag :recipient_company_id, options_for_select(@destinations.map { |c| [c.selection_label, c.id] }, f[:recipient_company_id].to_i), include_blank: 'Escolha a empresa…',
+                         id: 'snDestination', class: 'field-input', data: { standalone_note_target: 'destination' } %>
+        </div>
+
+        <div class="od-block" data-standalone-note-target="externalBox" hidden>
+          <div class="pg-pick sn-find">
+            <label class="field-label" for="snFind">Buscar um destino já usado</label>
+            <input type="text" id="snFind" class="field-input" placeholder="Nome ou CNPJ de cliente ou de nota avulsa anterior" data-standalone-note-target="recipientSearch" data-action="input->standalone-note#searchRecipients">
+            <div class="pg-pop sn-pop" data-standalone-note-target="recipientResults" hidden></div>
+          </div>
+          <div class="form-grid">
+            <% [['name', 'Nome ou razão social', 6, true], ['document', 'CNPJ ou CPF', 3, true]].each do |field, label, cols, required| %>
+              <div class="form-col-<%= cols %>">
+                <label class="field-label" for="sn_<%= field %>"><%= label %><% if required %> <span class="required">*</span><% end %></label>
+                <%= text_field_tag "recipient[#{field}]", recipient[field.to_sym], class: 'field-input', id: "sn_#{field}", data: { field: field } %>
+              </div>
+            <% end %>
+            <div class="form-col-3">
+              <label class="field-label" for="sn_zip">CEP <span class="required">*</span></label>
+              <%= text_field_tag 'recipient[zip]', recipient[:zip], class: 'field-input', id: 'sn_zip', inputmode: 'numeric', maxlength: 9, data: { field: 'zip', action: 'change->standalone-note#zipChanged' } %>
+            </div>
+            <div class="form-col-6">
+              <label class="field-label" for="sn_ie_indicator">Contribuinte do ICMS?</label>
+              <%= select_tag 'recipient[ie_indicator]', options_for_select([['Sim, tem inscrição estadual', 1], ['Contribuinte isento de inscrição', 2], ['Não é contribuinte', 9]], (recipient[:ie_indicator].presence || 9).to_i),
+                             class: 'field-input', id: 'sn_ie_indicator', data: { field: 'ie_indicator' } %>
+              <small class="field-hint">Se o CNPJ tem inscrição estadual ativa e a nota sai sem ela, a SEFAZ rejeita (232).</small>
+            </div>
+            <% [['state_registration', 'Inscrição estadual', 6, false], ['street', 'Rua', 6, true], ['number', 'Número', 2, false], ['complement', 'Complemento', 4, false],
+                ['neighbourhood', 'Bairro', 4, true], ['city', 'Cidade', 4, true], ['state', 'UF', 2, true], ['phone', 'Telefone', 2, false]].each do |field, label, cols, required| %>
+              <div class="form-col-<%= cols %>">
+                <label class="field-label" for="sn_<%= field %>"><%= label %><% if required %> <span class="required">*</span><% end %></label>
+                <%= text_field_tag "recipient[#{field}]", recipient[field.to_sym], class: 'field-input', id: "sn_#{field}", maxlength: (2 if field == 'state'), data: { field: field } %>
+              </div>
+            <% end %>
+            <%= hidden_field_tag 'recipient[city_ibge_code]', recipient[:city_ibge_code], id: 'sn_city_ibge_code', data: { field: 'city_ibge_code' } %>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="form-section sn-step" style="--i: 2">
+    <div class="form-section-header"><h5 class="form-section-title"><span class="sn-n">3</span>Produtos</h5></div>
+    <div class="form-section-body">
+      <div data-standalone-note-target="productTools">
+        <div class="sn-add">
+          <div class="pg-pick">
+            <input type="text" class="field-input" aria-label="Buscar produto" placeholder="Buscar produto por SKU ou nome" data-standalone-note-target="productSearch" data-action="input->standalone-note#searchProducts">
+            <div class="pg-pop sn-pop" data-standalone-note-target="productResults" hidden></div>
+          </div>
+          <button type="button" class="btn btn-secondary" data-action="standalone-note#addBlank"><i class="fas fa-plus"></i>Item fora do cadastro</button>
+          <button type="button" class="btn btn-secondary" data-action="standalone-note#togglePaste"><i class="fas fa-paste"></i>Colar lista</button>
+        </div>
+        <div class="sn-paste" data-standalone-note-target="pasteBox" hidden>
+          <label class="field-label" for="snPaste">Uma linha por produto: SKU, quantidade e, se quiser, valor unitário</label>
+          <textarea id="snPaste" class="field-input" rows="5" placeholder="LEG-1791-P;10;89,90&#10;LEG-1791-M;5" data-standalone-note-target="paste"></textarea>
+          <div class="pg-inline-foot"><button type="button" class="btn btn-primary" data-action="standalone-note#applyPaste">Colocar na nota</button></div>
+        </div>
+      </div>
+      <div class="sn-returnall" data-standalone-note-target="returnTools" hidden>
+        <span>Digite quanto vai voltar de cada produto.</span>
+        <button type="button" class="btn btn-secondary btn-sm" data-action="standalone-note#returnAll"><i class="fas fa-check-double"></i>Devolver tudo</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-action="standalone-note#returnNone">Zerar</button>
+      </div>
+      <div class="sn-msg" data-standalone-note-target="productMessage" role="status"></div>
+      <div class="table-responsive">
+        <table class="orders-table sn-items" data-standalone-note-target="table" hidden>
+          <thead><tr><th>Produto</th><th>NCM</th><th class="text-end">Quantidade</th><th class="text-end">Valor unitário</th><th class="text-end">Total</th><th></th></tr></thead>
+          <tbody data-standalone-note-target="items"></tbody>
+        </table>
+      </div>
+      <div class="pg-lines-empty" data-standalone-note-target="empty"><i class="fas fa-box-open"></i><span>Nenhum produto ainda.</span></div>
+    </div>
+  </section>
+
+  <section class="form-section sn-step" style="--i: 3">
+    <div class="form-section-header"><h5 class="form-section-title"><span class="sn-n">4</span>Frete, pagamento e observações</h5></div>
+    <div class="form-section-body">
+      <div class="form-grid">
+        <div class="form-col-6">
+          <label class="field-label" for="snFreight">Frete</label>
+          <%= select_tag :freight_mode, options_for_select(Nfe::StandaloneGenerator::FREIGHT_MODES.map { |k, v| [v, k] }, f[:freight_mode].presence || '9'), id: 'snFreight', class: 'field-input' %>
+        </div>
+        <div class="form-col-6" data-standalone-note-target="paymentBox">
+          <label class="field-label" for="snPayment">Pagamento</label>
+          <%= select_tag :payment_method, options_for_select(Nfe::StandaloneGenerator::PAYMENTS.map { |k| [FiscalNote::PAYMENT_LABELS[k][0], k] }, f[:payment_method].presence || '90'), id: 'snPayment', class: 'field-input' %>
+        </div>
+        <div class="form-col-12">
+          <label class="field-label" for="snInfo">Observações da nota</label>
+          <%= text_area_tag :additional_info, f[:additional_info], id: 'snInfo', class: 'field-input', rows: 3, maxlength: 2000, placeholder: 'Opcional. O texto da natureza e a chave da nota de entrada já entram sozinhos.' %>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="sn-bar">
+    <div class="sn-sum"><small>Total dos produtos</small><b data-standalone-note-target="total">R$ 0,00</b><span data-standalone-note-target="pieces">0 peças</span></div>
+    <button type="submit" class="btn btn-export" data-standalone-note-target="submit"><i class="fas fa-file-circle-check"></i>Gerar nota para conferir</button>
+  </div>
+<% end %>
+<% end %>

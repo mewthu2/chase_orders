@@ -129,6 +129,11 @@ class FiscalNote < ApplicationRecord
     rascunho? && xml_available?
   end
 
+  # Nota avulsa que ainda não vale na SEFAZ: abre de novo na tela para corrigir e gerar outra vez.
+  def standalone_editable?
+    standalone? && (rascunho? || assinada? || (rejeitada? && !denied?))
+  end
+
   # Gerar uma nota nova no lugar desta: depois do cancelamento, para o mesmo pedido ou remessa.
   def regenerable?
     cancelada? && (b2b_order_id.present? || internal_transfer_shipment_id.present? || order_id.present?)

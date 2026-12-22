@@ -207,7 +207,9 @@ module Nfe
 
     # Mesma UF: alíquota da natureza. Outra UF: tabela 12%/7%, ou a alíquota da exceção do ICMS (icms_rate_fixed),
     # menos para mercadoria importada, que fica sempre nos 4% da Resolução do Senado 13/2012.
+    # A devolução leva a alíquota da nota de entrada em cada item (:icms_rate).
     def item_icms_rate(item)
+      return BigDecimal(item[:icms_rate].to_s) if item[:icms_rate].present?
       return rate(:icms_rate) if id_dest != '2'
 
       interstate = IcmsRates.interstate(@company.state, @recipient[:state], item[:origin])

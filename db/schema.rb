@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_22_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_180000) do
   create_table "active_storage_attachments", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.string "name", null: false
     t.string "record_type", null: false
@@ -751,6 +751,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_150000) do
     t.string "role"
     t.string "payment_method", limit: 2
     t.bigint "stock_placement_id"
+    t.boolean "standalone", default: false, null: false
+    t.json "standalone_data"
+    t.string "recipient_name"
+    t.string "reference_key", limit: 44
     t.index ["access_key"], name: "index_fiscal_notes_on_access_key"
     t.index ["b2b_order_id", "role"], name: "index_fiscal_notes_on_b2b_order_id_and_role"
     t.index ["b2b_order_id"], name: "index_fiscal_notes_on_b2b_order_id"
@@ -759,6 +763,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_150000) do
     t.index ["internal_transfer_shipment_id"], name: "index_fiscal_notes_on_internal_transfer_shipment_id"
     t.index ["operation_nature_id"], name: "index_fiscal_notes_on_operation_nature_id"
     t.index ["order_id"], name: "index_fiscal_notes_on_order_id"
+    t.index ["reference_key"], name: "index_fiscal_notes_on_reference_key"
     t.index ["status"], name: "index_fiscal_notes_on_status"
     t.index ["stock_placement_id"], name: "index_fiscal_notes_on_stock_placement_id"
   end

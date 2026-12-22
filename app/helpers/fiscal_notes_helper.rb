@@ -20,6 +20,8 @@ module FiscalNotesHelper
     return note.shopify_order_name if note.shopify_order_name.present?
     return "Transferência ##{note.internal_transfer_shipment.internal_transfer_id}" if note.internal_transfer_shipment
 
+    return 'Avulsa' if note.standalone?
+
     note.b2b_order_id ? "##{note.b2b_order_id}" : '-'
   end
 
@@ -29,6 +31,7 @@ module FiscalNotesHelper
     elsif note.internal_transfer_shipment
       shipment = note.internal_transfer_shipment
       "#{shipment.origin_location.name} → #{shipment.internal_transfer.destination_location.name}"
+    elsif note.standalone? then note.recipient_name
     else note.order&.customer&.full_name
     end
   end

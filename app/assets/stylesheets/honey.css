@@ -3518,3 +3518,54 @@ tr.is-row-link { cursor: pointer; }
   .pd-mini-id { min-width: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .pd-agent::after, .pd-bot, .pd-bot-ring, .pd-stat.is-alert, .pd-mini-dot, .pd-card { animation: none !important; } }
+
+/* ---- Notas Fiscais avulsas: passos numerados, chave da nota de entrada, produtos e barra do total ---- */
+.sn-form { padding-bottom: 12px; }
+.sn-form [hidden] { display: none !important; }
+.sn-step { animation: scaleIn 320ms var(--ease-out) both; animation-delay: calc(var(--i) * 70ms); }
+/* A lista da busca abre por cima do passo seguinte. */
+.sn-step:focus-within { position: relative; z-index: 5; overflow: visible; }
+.sn-n { display: inline-grid; place-items: center; width: 24px; height: 24px; margin-right: 10px; border-radius: 50%; font: 700 12px/1 var(--mono); color: #fff; background: linear-gradient(135deg, var(--brand-400), var(--brand-600)); box-shadow: 0 4px 14px -4px var(--brand-glow); }
+.sn-step:focus-within .sn-n { animation: sn-pulse 1.6s var(--ease-out) infinite; }
+.sn-return { margin-top: 18px; padding: 16px; border-radius: var(--r); border: 1px solid rgba(240,136,62,.35); background: linear-gradient(180deg, rgba(240,136,62,.09), transparent 75%), var(--surface-2); animation: odIn 260ms var(--ease-out) both; }
+.sn-return .field-label i { color: #f0883e; }
+.sn-key { position: relative; }
+.sn-key .field-input { padding-right: 70px; font-family: var(--mono); letter-spacing: .03em; }
+.sn-key-count { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font: 600 12px/1 var(--mono); color: var(--text-3); }
+.sn-key-count.is-ok { color: var(--green); }
+.sn-key-msg { margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--text-3); }
+.sn-key-msg.is-wait { color: var(--brand-300); }
+.sn-key-msg.is-ok { color: var(--green); }
+.sn-key-msg.is-warn { color: var(--yellow); }
+.sn-key-msg.is-err { color: #ff8a82; }
+.sn-supplier { animation: popIn 260ms var(--ease-out) both; }
+.sn-find { margin-bottom: 16px; }
+.sn-pop { top: 100%; margin-top: 4px; }
+.sn-pop .pg-opt { background: none; border: 0; }
+.sn-pop button.pg-opt:hover, .sn-pop button.pg-opt:focus-visible { background: rgba(18,135,214,.16); }
+.sn-step > .form-section-header { border-radius: var(--r-lg) var(--r-lg) 0 0; }
+.sn-add { display: flex; gap: 10px; flex-wrap: wrap; }
+.sn-add .pg-pick { flex: 1 1 280px; }
+.sn-paste { margin-top: 12px; animation: odIn 220ms var(--ease-out) both; }
+.sn-returnall { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--text-2); }
+.sn-returnall span { margin-right: auto; }
+.sn-msg:not(:empty) { margin-top: 10px; font-size: 13px; color: var(--yellow); }
+.sn-items { margin-top: 14px; }
+.sn-items .field-input { min-height: 36px; padding: 0 10px; }
+.sn-items .sn-ncm { width: 130px; }
+.sn-items .sn-qty { width: 120px; text-align: right; }
+.sn-items .sn-price { width: 140px; }
+.sn-items .sn-qty .field-input, .sn-items .sn-price .field-input { text-align: right; font-family: var(--mono); }
+.sn-items .sn-bad { border-color: var(--red); box-shadow: 0 0 0 4px rgba(248,81,73,.14); }
+.sn-max { display: block; margin-top: 4px; font-size: 11.5px; color: var(--text-3); }
+.sn-custom { display: grid; grid-template-columns: minmax(180px, 1fr) 150px; gap: 8px; }
+.sn-bar { position: sticky; bottom: 14px; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 18px; border-radius: var(--r-lg); border: 1px solid var(--border-2); background: color-mix(in srgb, var(--surface-2) 92%, transparent); backdrop-filter: blur(10px); box-shadow: var(--shadow-3); }
+.sn-sum { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.sn-sum small, .sn-sum span { font-size: 12.5px; color: var(--text-3); }
+.sn-sum b { font: 700 20px/1.2 var(--mono); color: var(--text); }
+@keyframes sn-pulse { 0% { box-shadow: 0 0 0 0 var(--brand-glow); } 100% { box-shadow: 0 0 0 10px transparent; } }
+@media (max-width: 640px) {
+  .sn-bar { flex-direction: column; align-items: stretch; }
+  .sn-custom { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { .sn-step, .sn-step:focus-within .sn-n, .sn-return, .sn-supplier, .sn-paste { animation: none !important; } }

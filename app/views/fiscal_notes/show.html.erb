@@ -41,6 +41,18 @@
       <% if note.rejeitada? && note.shopify_order_name.present? %>
         <%= link_to shopify_fiscal_notes_path(order: note.shopify_order_name), class: "btn-export" do %><i class="fas fa-redo me-2"></i>Corrigir e emitir de novo<% end %>
       <% end %>
+      <% if note.standalone? && screen_can?(:fiscal_notes, :create) %>
+        <% if note.standalone_editable? %>
+          <%= link_to new_standalone_note_path(de: note.id), class: "btn-export" do %><i class="fas fa-pen me-2"></i>Corrigir<% end %>
+          <% if note.deletable? %>
+            <%= button_to standalone_note_path(note), method: :delete, class: "btn-back",
+                          form: { class: 'd-inline', data: { hc_confirm: { title: "Excluir a NF-e nº #{note.number}?", text: 'Ela não chegou a valer na SEFAZ. O número volta para a próxima nota, se for a última.',
+                                                                          ok: 'Excluir', no: 'Voltar', danger: true, icon: 'fas fa-trash' }.to_json } } do %><i class="fas fa-trash me-1"></i>Excluir<% end %>
+          <% end %>
+        <% elsif note.cancelada? %>
+          <%= link_to new_standalone_note_path(de: note.id), class: "btn-export" do %><i class="fas fa-file-circle-plus me-2"></i>Gerar nova nota<% end %>
+        <% end %>
+      <% end %>
       <% if note.correctable? && screen_can?(:fiscal_notes, :edit) %>
         <a href="#correcao" class="btn-export nf-cce-open"><i class="fas fa-file-pen me-2"></i>Carta de correção</a>
       <% end %>
@@ -230,6 +242,12 @@
             <% if fiscal_note_order_path(note) %><%= link_to fiscal_note_order_label(note), fiscal_note_order_path(note), target: (note.order ? '_blank' : nil) %><% else %><%= fiscal_note_order_label(note) %><% end %>
           </div>
         </div>
+        <% if note.standalone? %>
+          <div class="form-col-12"><label class="field-label">Destino</label><div class="text-main"><%= note.recipient_name %></div></div>
+          <% if note.reference_key.present? %>
+            <div class="form-col-12"><label class="field-label">Chave da nota de entrada</label><div class="text-main"><%= note.reference_key %></div></div>
+          <% end %>
+        <% end %>
         <div class="form-col-12"><label class="field-label">Chave de acesso</label><div class="text-main"><%= note.access_key.presence || '-' %></div></div>
         <div class="form-col-4"><label class="field-label">Finalidade</label><div class="text-main"><% fin = FiscalNote::PURPOSES[note.purpose] %><span class="ticket-status" style="--c: <%= hc_tone(fin[1]) %>" data-tip="<%= fin[0] %>: <%= fin[2] %>"><%= fin[0] %></span></div></div>
         <div class="form-col-4"><label class="field-label">Natureza da operação</label><div class="text-main"><%= note.operation_nature.presence || '-' %></div></div>

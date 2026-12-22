@@ -474,6 +474,16 @@ Rails.application.routes.draw do
     collection { post :import_all_from_tiny }
   end
 
+  # Notas Fiscais avulsas: NF-e sem pedido de origem, inclusive a devolução a fornecedor.
+  resources :standalone_notes, path: 'notas_avulsas', only: [:index, :new, :create, :destroy] do
+    collection do
+      get 'nota-de-entrada', action: :entry, as: :entry
+      get 'produtos', action: :products, as: :products
+      get 'destinatarios', action: :recipients, as: :recipients
+      get 'cep', action: :zip, as: :zip
+    end
+  end
+
   resources :fiscal_notes, only: [:index, :show, :new, :create] do
     collection do
       patch 'empresas/:company_id/proximo-numero', action: :update_next_number, as: :update_next_number

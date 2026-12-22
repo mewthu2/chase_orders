@@ -12,6 +12,7 @@ module Finance
       'remessa' => ['Remessa', 'gray', 'Nota de remessa (depósito, armazém, conserto).'],
       'colocacao' => ['Colocação', 'blue', 'Nota de remessa da Colocação de estoque.'],
       'devolucao' => ['Devolução', 'orange', 'Nota de devolução de mercadoria.'],
+      'avulsa' => ['Avulsa', 'yellow', 'Nota feita na tela Notas Fiscais avulsas, sem pedido de origem.'],
       'outras' => ['Outras', 'gray', 'Nota que não se encaixa nos outros tipos.']
     }.freeze
     ZIP_STATUSES = %w[autorizada cancelada].freeze
@@ -111,6 +112,7 @@ module Finance
                WHEN fiscal_notes.internal_transfer_shipment_id IS NOT NULL THEN 'transferencia'
                WHEN fiscal_notes.order_id IS NOT NULL OR COALESCE(fiscal_notes.shopify_order_name, '') <> '' THEN 'site'
                WHEN operation_natures.kind = 1 THEN 'transferencia'
+               WHEN fiscal_notes.standalone = 1 THEN 'avulsa'
                ELSE 'outras' END
         SQL
         out = FiscalNote.unscoped.left_joins(:b2b_order, :nature).joins('LEFT JOIN clients ON clients.id = b2b_orders.client_id').select(
@@ -120,7 +122,7 @@ module Finance
           'COALESCE(fiscal_notes.issued_at, fiscal_notes.created_at) AS issued_at', 'fiscal_notes.access_key AS access_key',
           'fiscal_notes.b2b_order_id AS b2b_order_id', 'fiscal_notes.payment_method AS payment_method',
           'fiscal_notes.operation_nature AS operation_nature', 'fiscal_notes.cfop_summary AS cfop_summary', 'fiscal_notes.protocol AS protocol',
-          'clients.responsible_name AS party', 'fiscal_notes.shopify_order_name AS order_ref'
+          'COALESCE(clients.responsible_name, fiscal_notes.recipient_name) AS party', 'fiscal_notes.shopify_order_name AS order_ref'
         )
         range ? out.where('COALESCE(fiscal_notes.issued_at, fiscal_notes.created_at) BETWEEN ? AND ?', range.begin, range.end) : out
       end

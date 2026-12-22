@@ -186,6 +186,8 @@ module Navigation
         group('fiscal', 'Fiscal e cadastros', 'fas fa-receipt', 'Notas fiscais, empresas emissoras e transportadoras.', children: [
           link('adm-notas', 'Emissão de NF-e', 'fas fa-file-invoice', 'Todas as NF-e do Honey: emita, transmita à SEFAZ e consulte.',
                path: ->(v) { v.fiscal_notes_path }, perm: 'fiscal_notes', active: ctrl('fiscal_notes')),
+          link('adm-notas-avulsas', 'Notas Fiscais avulsas', 'fas fa-file-pen', 'Nota sem pedido: escolha quem emite, o destino e a natureza. Também a devolução a fornecedor.',
+               path: ->(v) { v.standalone_notes_path }, perm: 'fiscal_notes', active: ctrl('standalone_notes')),
           link('fiscal-produtos', 'Dados fiscais dos produtos', 'fas fa-receipt', 'NCM, CEST, origem e unidade usados na nota.',
                path: ->(v) { v.fiscal_products_path }, perm: 'fiscal_notes', active: ctrl('fiscal_products')),
           link('adm-empresas', 'Empresas', 'fas fa-building', 'CNPJs que emitem nota, com certificado digital.',
@@ -217,6 +219,8 @@ module Navigation
            keys: 'pedir peca outra loja interna', perm: 'internal_transfers', act: 'C', path: ->(v) { v.new_internal_transfer_path }),
       link('novo-catalogo', 'Novo catálogo', 'fas fa-book-open', 'Monte um catálogo para lojistas.', section: 'Ações',
            keys: 'colecao link lojista', perm: 'b2b_catalogs', act: 'C', path: ->(v) { v.new_b2b_catalog_path }),
+      link('nova-nota-avulsa', 'Nova nota avulsa', 'fas fa-file-pen', 'Emita uma NF-e sem pedido: transferência, remessa, venda ou devolução a fornecedor.', section: 'Ações',
+           keys: 'nota nfe avulsa devolucao fornecedor remessa conserto emitir', perm: 'fiscal_notes', act: 'C', path: ->(v) { v.new_standalone_note_path }),
       link('nova-nota-shopify', 'Nota de pedido Shopify', 'fas fa-file-invoice', 'Emita a NF-e de um pedido da loja online.', section: 'Ações',
            keys: 'nota nfe shopify consumidor emitir', perm: 'fiscal_notes', act: 'C', path: ->(v) { v.shopify_fiscal_notes_path })
     ].freeze

@@ -1,0 +1,75 @@
+<% content_for :title, 'Notas Fiscais avulsas' %>
+<% statuses = FiscalNoteListsHelper::FISCAL_LIST_STATUSES %>
+<% map = ->(note) {
+     { id: note.id, record: note, num: note.number, serieTxt: "Série #{note.series}", st: note.status, fin: note.purpose,
+       empresa: note.company.selection_label, dest: note.recipient_name.presence || '—', natureza: note.operation_nature.presence || '—',
+       cfop: note.cfop_summary.presence || '—', valor: note.total_value.to_f, emissao: note.issued_at || note.created_at,
+       amb: note.environment, por: note.standalone_data.to_h['created_by'].presence || '—',
+       ref: note.reference_key.to_s.scan(/\d{1,4}/).join(' ').presence || '—',
+       chave: note.access_key.to_s.scan(/\d{1,4}/).join(' ').presence || '—', erro: note.error_message }
+   } %>
+<% search = ->(scope, text) {
+     term = "%#{ActiveRecord::Base.sanitize_sql_like(text.strip)}%"
+     digits = text.gsub(/\D/, '')
+     sql = 'fiscal_notes.number LIKE :t OR fiscal_notes.recipient_name LIKE :t OR fiscal_notes.operation_nature LIKE :t'
+     sql += ' OR fiscal_notes.access_key LIKE :k OR fiscal_notes.reference_key LIKE :k' if digits.length >= 4
+     scope.where(sql, t: term, k: "%#{digits}%")
+   } %>
+<% table = HoneyQueryTable.new(params, scope: @scope, map: map, search: search, page_size: 20, unit: 'notas', unit1: 'nota', sort: { k: :emissao, dir: -1 },
+     attrs: { st: :status, empresa: :company_id, emissao: :created_at },
+     filter_sql: { fin: ->(scope, v) { scope.merge(FiscalNote.with_purpose(v)) } },
+     sort_sql: { valor: 'fiscal_notes.total_value', emissao: 'COALESCE(fiscal_notes.issued_at, fiscal_notes.created_at)' },
+     cols: [
+       { k: :num, label: 'Nº', t: :num, plain: true, main: true, sub: :serieTxt },
+       { k: :serieTxt, label: 'Série', hide: true, nodetail: true },
+       { k: :st, label: 'Situação', t: :status, map: statuses },
+       { k: :fin, label: 'Finalidade', t: :status, map: FiscalNote::PURPOSES },
+       { k: :empresa, label: 'Quem emite' },
+       { k: :dest, label: 'Destino' },
+       { k: :natureza, label: 'Natureza da operação' },
+       { k: :cfop, label: 'CFOP', hide: true },
+       { k: :valor, label: 'Valor', t: :money, sort: true },
+       { k: :emissao, label: 'Gerada em', t: :dt, sort: true },
+       { k: :por, label: 'Feita por', hide: true },
+       { k: :amb, label: 'Ambiente', t: :status, map: FiscalNoteListsHelper::FISCAL_LIST_ENVIRONMENTS, hide: true },
+       { k: :ref, label: 'Chave da nota de entrada', hide: true },
+       { k: :chave, label: 'Chave de acesso', hide: true }
+     ],
+     filters: [
+       { id: :q, type: :search, label: 'Buscar', ph: 'Número, destino, natureza ou chave…', tip: 'Procura no número, no destino, na natureza, na chave da nota e na chave da nota de entrada.' },
+       { id: :fin, type: :select, label: 'Finalidade', col: :fin, options: FiscalNote::PURPOSES.slice('avulsa', 'transferencia', 'devolucao').map { |k, v| [k, v[0]] }, all: 'Todas as finalidades', tip: 'Avulsa, transferência ou devolução a fornecedor.' },
+       { id: :status, type: :select, label: 'Situação', col: :st, all: 'Todas as situações', tip: 'Em que ponto a nota está.' },
+       { id: :company_id, type: :select, label: 'Quem emite', col: :empresa, options: @companies.map { |c| [c.id.to_s, c.selection_label] }, all: 'Todas as empresas', tip: 'A empresa (CNPJ) que emitiu a nota.' },
+       { id: :per, type: :period, label: 'Período', col: :emissao }
+     ],
+     kpis: [
+       { label: 'Notas avulsas', icon: 'fas fa-file-pen', tone: 'gray', help: 'Todas as notas feitas nesta tela.' },
+       { label: 'Falta emitir', icon: 'fas fa-hourglass-half', tone: 'yellow', help: 'Geradas para conferir. Só vão à SEFAZ pelo botão Emitir na SEFAZ.', col: :st, val: 'rascunho' },
+       { label: 'Com erro ou rejeitadas', icon: 'fas fa-triangle-exclamation', tone: 'red', help: 'Precisam de correção.', col: :st, vals: %w[erro rejeitada] },
+       { label: 'Autorizadas', icon: 'fas fa-circle-check', tone: 'green', help: 'Valem na SEFAZ.', col: :st, val: 'autorizada' }
+     ]) %>
+
+<%= hc_page_header 'Notas Fiscais avulsas', 'NF-e sem pedido de origem: você escolhe quem emite, o destino e a natureza.', icon: 'fas fa-file-pen' do %>
+  <% if screen_can?(:fiscal_notes, :create) %>
+    <%= link_to new_standalone_note_path, class: 'btn btn-export' do %><i class="fas fa-plus"></i>Nova nota avulsa<% end %>
+  <% end %>
+<% end %>
+
+<div class="pg-blocks">
+  <%= hc_pg_kpis(table) %>
+  <%= hc_pg_table(table, title: 'Notas avulsas', icon: 'fas fa-file-pen', meta: 'Clique no número para emitir, baixar o DANFE, corrigir ou cancelar.',
+        link: ->(r) { fiscal_note_path(r[:record]) },
+        empty: { title: 'Nenhuma nota avulsa encontrada', text: 'Transferência, remessa, venda ou devolução a fornecedor: comece por Nova nota avulsa.',
+                 cta: (link_to(safe_join([content_tag(:i, '', class: 'fas fa-plus'), 'Nova nota avulsa']), new_standalone_note_path, class: 'btn btn-export') if screen_can?(:fiscal_notes, :create)) },
+        detail: { title: ->(r) { "Nota #{r[:num]}" }, fields: [['Número da nota', :num]],
+                  note: ->(r) { r[:erro].presence || (r[:amb] == 'homologacao' ? 'Nota de homologação (teste): não tem valor fiscal.' : nil) } },
+        actions: ->(r) {
+          note = r[:record]
+          safe_join([
+            (hc_row_action('fas fa-file-code', 'Baixar XML', xml_fiscal_note_path(note)) if note.xml_available? && screen_can?(:fiscal_notes, :export)),
+            (hc_row_action('fas fa-file-pdf', 'Baixar DANFE', danfe_fiscal_note_path(note)) if note.xml_available? && screen_can?(:fiscal_notes, :export)),
+            (hc_row_action('fas fa-pen', 'Corrigir', new_standalone_note_path(de: note.id)) if note.standalone_editable? && screen_can?(:fiscal_notes, :create)),
+            (hc_row_action('fas fa-copy', 'Usar como modelo', new_standalone_note_path(de: note.id)) if !note.standalone_editable? && screen_can?(:fiscal_notes, :create))
+          ].compact)
+        }) %>
+</div>

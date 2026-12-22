@@ -14,6 +14,7 @@ class OperationNaturesController < ApplicationController
                                   icms_situation: company&.tax_regime == 3 ? '00' : '102',
                                   pis_cst: company&.tax_regime == 3 ? '01' : '49',
                                   cofins_cst: company&.tax_regime == 3 ? '01' : '49')
+    apply_supplier_return_template if params[:modelo] == 'devolucao'
   end
 
   def create
@@ -44,6 +45,16 @@ class OperationNaturesController < ApplicationController
   end
 
   private
+
+  # Partida para a devolução a fornecedor (Notas Fiscais avulsas): nada é salvo sem alguém conferir e gravar. O ICMS
+  # dos itens vem da nota de entrada.
+  def apply_supplier_return_template
+    company = Company.active.find_by(id: params[:empresa]) || @nature.company
+    normal = company&.tax_regime == 3
+    @nature.assign_attributes(company: company, description: 'Devolução de compra', kind: :other, purpose: 4, cfop: '?202',
+                              final_consumer: false, difal: false, icms_situation: normal ? '00' : '102', icms_rate: normal ? 18 : 0,
+                              pis_cst: '49', cofins_cst: '49')
+  end
 
   def set_nature
     @nature = OperationNature.find(params[:id])
