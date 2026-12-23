@@ -56,8 +56,6 @@ module Navigation
           sub('Visão geral'),
           link('log03-funil', 'Funil de Pedidos', 'fas fa-stream', 'Quantos pedidos estão em cada etapa e quais travaram.',
                path: ->(v) { v.correios_pipeline_dashboard_index_path }, perm: 'dashboard_correios', active: page('dashboard', 'correios_pipeline')),
-          link('log03-pend', 'Pendências', 'fas fa-triangle-exclamation', 'Só os pedidos travados, com o erro e o que o agente já fez.',
-               path: ->(v) { v.pendencies_dashboard_index_path }, perm: 'dashboard_correios', active: page('dashboard', 'pendencies')),
           sub('Etapas do envio', steps: true),
           link('log03-criacao', 'Criação de Pedidos', 'fas fa-plus-circle', 'Cria no Correios os pedidos "preparando envio" do Tiny.', step: 1,
                path: ->(v) { v.order_correios_create_dashboard_index_path }, perm: 'dashboard_correios', active: page('dashboard', 'order_correios_create')),
@@ -88,20 +86,12 @@ module Navigation
       ]),
 
       area('logistica', [
-        group('log02', 'Envios Log02', 'fas fa-truck', 'Envios do atacado pelo Correios: da aprovação ao rastreio (etapas 1 a 4).', aka: 'Correios B2B', children: [
-          sub('Visão geral'),
-          link('log02-pend', 'Pendências', 'fas fa-triangle-exclamation', 'Só os pedidos do atacado travados, com o erro e o que o agente já fez.',
-               path: ->(v) { v.pendencies_b2b_dashboard_index_path }, perm: 'dashboard_correios_b2b', active: page('dashboard', 'pendencies_b2b')),
-          sub('Etapas do envio', steps: true),
-          link('log02-aprovar', 'Pedidos p/ Aprovar', 'fas fa-clipboard-check', 'Decida quais pedidos do atacado seguem para o Correios.', step: 1,
-               path: ->(v) { v.order_correios_create_b2b_dashboard_index_path }, perm: 'dashboard_correios_b2b', active: page('dashboard', 'order_correios_create_b2b')),
-          link('log02-criacao', 'Criação de Pedidos', 'fas fa-plus-circle', 'Cria no Correios os pedidos aprovados.', step: 2,
-               path: ->(v) { v.order_correios_create_queue_b2b_dashboard_index_path }, perm: 'dashboard_correios_b2b', active: page('dashboard', 'order_correios_create_queue_b2b')),
-          link('log02-xml', 'NF-e e XML', 'fas fa-file-code', 'Emite a NF-e no Honey e envia o XML ao Correios.', step: 3,
-               path: ->(v) { v.send_xml_b2b_dashboard_index_path }, perm: 'dashboard_correios_b2b', active: page('dashboard', 'send_xml_b2b')),
-          link('log02-rastreio', 'Rastreamento', 'fas fa-shipping-fast', 'Busca o código de rastreio no Correios e grava no Honey.', step: 4,
-               path: ->(v) { v.push_tracking_b2b_dashboard_index_path }, perm: 'dashboard_correios_b2b', active: page('dashboard', 'push_tracking_b2b')),
-          sub('Consultas e ajustes'),
+        # As etapas do envio do Log02 saíram do menu: o dia a dia é pelas Pendências. As telas continuam na busca (extras).
+        link('log02-pend', 'Pendências B2B', 'fas fa-triangle-exclamation', 'Só os pedidos do atacado travados, com o erro e o que o agente já fez.',
+             path: ->(v) { v.pendencies_b2b_dashboard_index_path }, perm: 'dashboard_correios_b2b', active: page('dashboard', 'pendencies_b2b')),
+        link('log03-pend', 'Pendências B2C', 'fas fa-triangle-exclamation', 'Só os pedidos da loja online travados, com o erro e o que o agente já fez.',
+             path: ->(v) { v.pendencies_dashboard_index_path }, perm: 'dashboard_correios', active: page('dashboard', 'pendencies')),
+        group('log02', 'Envios Log02', 'fas fa-truck', 'Consultas do envio do atacado: estoque, reservas, tentativas e API do Correios.', aka: 'Correios B2B', children: [
           link('log02-sem-estoque', 'Produtos Sem Estoque', 'fas fa-box-open', 'O que falta no armazém do atacado e os pedidos presos.',
                path: ->(v) { v.order_correios_stock_errors_b2b_dashboard_index_path }, perm: 'dashboard_correios_b2b', active: page('dashboard', 'order_correios_stock_errors_b2b')),
           link('log02-estoque', 'Estoque Log02', 'fas fa-warehouse', 'Saldo de cada produto no armazém do atacado, com a planilha .csv.',
@@ -222,7 +212,19 @@ module Navigation
       link('nova-nota-avulsa', 'Nova nota avulsa', 'fas fa-file-pen', 'Emita uma NF-e sem pedido: transferência, remessa, venda ou devolução a fornecedor.', section: 'Ações',
            keys: 'nota nfe avulsa devolucao fornecedor remessa conserto emitir', perm: 'fiscal_notes', act: 'C', path: ->(v) { v.new_standalone_note_path }),
       link('nova-nota-shopify', 'Nota de pedido Shopify', 'fas fa-file-invoice', 'Emita a NF-e de um pedido da loja online.', section: 'Ações',
-           keys: 'nota nfe shopify consumidor emitir', perm: 'fiscal_notes', act: 'C', path: ->(v) { v.shopify_fiscal_notes_path })
+           keys: 'nota nfe shopify consumidor emitir', perm: 'fiscal_notes', act: 'C', path: ->(v) { v.shopify_fiscal_notes_path }),
+      link('log02-aprovar', 'Pedidos p/ Aprovar (Log02)', 'fas fa-clipboard-check', 'Decida quais pedidos do atacado seguem para o Correios.', section: 'Envios Log02',
+           keys: 'aprovar liberar atacado correios b2b', perm: 'dashboard_correios_b2b',
+           path: ->(v) { v.order_correios_create_b2b_dashboard_index_path }, active: page('dashboard', 'order_correios_create_b2b')),
+      link('log02-criacao', 'Criação de Pedidos (Log02)', 'fas fa-plus-circle', 'Cria no Correios os pedidos aprovados.', section: 'Envios Log02',
+           keys: 'criar pedido atacado correios b2b', perm: 'dashboard_correios_b2b',
+           path: ->(v) { v.order_correios_create_queue_b2b_dashboard_index_path }, active: page('dashboard', 'order_correios_create_queue_b2b')),
+      link('log02-xml', 'NF-e e XML (Log02)', 'fas fa-file-code', 'Emite a NF-e no Honey e envia o XML ao Correios.', section: 'Envios Log02',
+           keys: 'nota nf nfe emissao fiscal sefaz atacado b2b', perm: 'dashboard_correios_b2b',
+           path: ->(v) { v.send_xml_b2b_dashboard_index_path }, active: page('dashboard', 'send_xml_b2b')),
+      link('log02-rastreio', 'Rastreamento (Log02)', 'fas fa-shipping-fast', 'Busca o código de rastreio no Correios e grava no Honey.', section: 'Envios Log02',
+           keys: 'rastreio codigo entrega atacado correios b2b', perm: 'dashboard_correios_b2b',
+           path: ->(v) { v.push_tracking_b2b_dashboard_index_path }, active: page('dashboard', 'push_tracking_b2b'))
     ].freeze
   end
 

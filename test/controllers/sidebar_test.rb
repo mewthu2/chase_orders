@@ -49,12 +49,26 @@ class SidebarTest < ActionDispatch::IntegrationTest
     assert_select '.crumbs .current', text: 'Locais de Transferência'
   end
 
-  test 'Log02 keeps its approval and creation steps numbered' do
+  test 'Logística mostra as Pendências B2B e B2C no lugar das etapas do envio' do
     sign_in @admin
     get root_path
 
-    assert_select ".sb-group[data-group='log02'] .sb-steps .sb-step", text: '1'
+    assert_select ".sb-section[data-area='logistica'] .sb-link[href='#{pendencies_b2b_dashboard_index_path}']", text: /Pendências B2B/
+    assert_select ".sb-section[data-area='logistica'] .sb-link[href='#{pendencies_dashboard_index_path}']", text: /Pendências B2C/
+    assert_select ".sb-section[data-area='logistica'] .sb-steps", count: 0
+    assert_select ".sb-link[href='#{order_correios_create_b2b_dashboard_index_path}']", count: 0
     assert_select ".sb-group[data-group='log02'] .sb-aka", text: 'Correios B2B'
+    assert_select ".sb-group[data-group='log03'] .sb-steps .sb-step", count: 4
+  end
+
+  test 'as etapas do Log02 continuam na busca rápida e com a própria ajuda' do
+    sign_in @admin
+    get order_correios_create_b2b_dashboard_index_path
+
+    assert_response :success
+    ids = JSON.parse(css_select('#honeyData').first.text)['search']['extras'].map { |s| s['id'] }
+    assert_empty %w[log02-aprovar log02-criacao log02-xml log02-rastreio] - ids
+    assert_includes response.body, 'Ajuda: Pedidos p/ Aprovar (Log02)'
   end
 
   test 'chamados ficam fora do menu, para todos' do

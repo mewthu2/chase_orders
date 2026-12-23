@@ -22,13 +22,9 @@ class FixAddressDataJob < ActiveJob::Base
     # CEP que não existe nos Correios: a IA escolhe o CEP certo da rua (Ai::AddressFixer).
     return unless tiny_order_id.nil?
 
-    Ai::AddressFixer.run_pending
-    # Conversas do agente com os clientes: mensagem que não saiu, pedido com a nota emitida (conclui o caso),
-    # etapa travada. Sem isso só rodariam no botão "Rodar agora".
-    Ai::CustomerContact.sweep! if AiAgentSetting.current.enabled
+    # Junto vão as conversas do agente com os clientes e os pedidos parados na criação, na nota ou no XML (site e B2B).
+    Ai::Doctor.sweep_orders!
     AiRun.sweep! # tarefas de agente paradas no meio voltam a rodar
-    # Pedidos parados na criação, na emissão da nota ou no envio do XML (site e B2B).
-    Ai::QueueDoctor.run_pending
     # Sessão do robô do Tiny: acessa o Tiny de tempos em tempos para não expirar (e avisa se caiu).
     TinyWebRobot.keep_alive!
   end

@@ -44,7 +44,7 @@
     <div class="pd-agent-main">
       <div class="pd-agent-top">
         <h3>Agente de Completude · <%= b2b ? 'Atacado (Log02)' : 'Site (Log03)' %></h3>
-        <%= hc_status(enabled ? 'Ligado' : 'Desligado', enabled ? 'green' : 'gray', tip: enabled ? 'Ele vigia as filas e corrige sozinho o que for seguro.' : 'Ligue em Agentes › Configuração.') %>
+        <%= hc_status(enabled ? 'Ligado' : 'Desligado', enabled ? 'green' : 'gray', tip: enabled ? 'Ele roda sozinho a cada 10 minutos e corrige o que for seguro.' : 'Ligue em Agentes › Configuração.') %>
       </div>
       <p class="pd-agent-line">
         <% if today[:last] %>

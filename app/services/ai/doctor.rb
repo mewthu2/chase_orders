@@ -7,10 +7,13 @@ module Ai
   #
   # Os corretores também rodam sozinhos onde o erro aparece: o de NCM dentro dos geradores de nota, o de
   # endereço no fim da rodada da criação no Correios (FixAddressDataJob) e o de nota quando a SEFAZ rejeita
-  # (AiFiscalNoteDoctorJob). Esta varredura pega o que ficou para trás e é o botão "Rodar agora" da tela.
+  # (AiFiscalNoteDoctorJob). Esta varredura pega o que ficou para trás: roda sozinha
+  # a cada 10 minutos (AiDoctorJob) e no botão "Rodar agora" da tela.
   # Liga/desliga e regras: tela ADM › Agentes. Desligar tudo à força: AI_DOCTOR=off no Heroku.
   module Doctor
     LOOKBACK = 3.days
+    ORDERS_LOCK = 'ai_doctor:pedidos'.freeze
+    ORDERS_LOCK_TTL = 30.minutes.to_i
     MISSING_NCM = /NCM do SKU ([^,.\s]+)/
 
     module_function
@@ -19,10 +22,37 @@ module Ai
       return unless AiAgentSetting.current.enabled
 
       fix_missing_ncm! if AiAgentSetting.on?(:ncm)
-      AddressFixer.run_pending
-      CustomerContact.sweep!
       rejected_notes.each { |note| FiscalNoteDoctor.call(note) } if AiAgentSetting.on?(:nota_fiscal)
-      QueueDoctor.run_pending
+      sweep_orders!
+    end
+
+    # Endereços, conversas com clientes e filas: a varredura e o fim da criação no Correios (FixAddressDataJob) passam
+    # por aqui, em filas diferentes. Um de cada vez, senão o mesmo caso seria tratado (e a cliente avisada) duas vezes.
+    def sweep_orders!
+      owner = SecureRandom.hex(8)
+      return false unless lock_orders(owner)
+
+      begin
+        AddressFixer.run_pending
+        CustomerContact.sweep! if AiAgentSetting.current.enabled
+        QueueDoctor.run_pending
+        true
+      ensure
+        unlock_orders(owner)
+      end
+    end
+
+    # Redis fora do ar: roda mesmo assim (melhor repetir do que parar), como no SingleRun.
+    def lock_orders(owner)
+      $redis.set(ORDERS_LOCK, owner, nx: true, ex: ORDERS_LOCK_TTL)
+    rescue Redis::BaseError
+      true
+    end
+
+    def unlock_orders(owner)
+      $redis.del(ORDERS_LOCK) if $redis.get(ORDERS_LOCK) == owner
+    rescue Redis::BaseError
+      nil
     end
 
     # SKUs citados em erros recentes de nota; depois de corrigir, os pedidos de atacado do Honey tentam de novo na hora.
