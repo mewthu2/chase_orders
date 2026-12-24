@@ -12,7 +12,7 @@ class ShippingRestocksController < ApplicationController
   def create
     restock = Shipping::Restock.new(channel, needs)
     order = restock.create!(current_user)
-    next_step = order.b2c_to_b2b? ? 'Ela não vai ao Correios: emita a nota de transferência e a de remessa na aba Nota fiscal.' : 'Confira e aprove em Log02 › Pedidos p/ Aprovar para ela seguir.'
+    next_step = order.b2c_to_b2b? ? 'Ela não vai ao Correios: emita a nota de transferência e a de remessa na aba Nota fiscal.' : 'Confira e aprove na lista de transferências para ela seguir.'
     redirect_to edit_b2c_transfer_path(order), notice: "Transferência #{restock.direction_label} ##{order.id} gerada com #{order.b2b_order_items.sum(&:quantity)} peça(s). #{next_step}"
   rescue Shipping::Restock::Error => e
     redirect_to pendencies_path_for_channel, alert: "A transferência não foi gerada. #{e.message}"

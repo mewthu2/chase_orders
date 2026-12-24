@@ -128,7 +128,7 @@ class B2bOrder < ApplicationRecord
   RESERVATION_PREFIX = 'H'.freeze
 
   LOG_STAGES = {
-    'review' => ['Para aprovar', 'Esperando alguém aprovar em Log02 › Pedidos p/ Aprovar.'],
+    'review' => ['Para aprovar', 'Esperando alguém aprovar pelo botão Aprovar da lista.'],
     'ignored' => ['Ignorado', 'Não segue para o Correios. Dá para aprovar depois.'],
     'creation' => ['Criação no Correios', 'Aprovado: entra no Correios na próxima rodada da criação.'],
     'invoice' => ['NF-e e XML', 'Criado no Correios: falta emitir a NF-e no Honey e enviar o XML.'],

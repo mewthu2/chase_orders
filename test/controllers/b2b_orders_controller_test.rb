@@ -81,7 +81,7 @@ class B2bOrdersControllerTest < ActionDispatch::IntegrationTest
     assert_equal 1, order.b2b_order_items.count
     assert_redirected_to b2b_orders_path
     follow_redirect!
-    assert_select '.flash-messages-container .alert-success', text: /salvo.*Pedidos p\/ Aprovar/
+    assert_select '.flash-messages-container .alert-success', text: /salvo.*precisa ser aprovado aqui na lista/
   end
 
   test 'admin can create a sale order with the new form fields; a per-item discount sent anyway is ignored' do

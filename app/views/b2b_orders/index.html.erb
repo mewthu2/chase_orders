@@ -4,15 +4,15 @@
 <% supply = kind == 'stock_transfer' %>
 <% statuses = b2b_order_statuses %>
 <% if kind == 'b2c_transfer'
-     statuses['aberto'] = ['Aberto', 'gray', 'B2B → B2C: esperando a aprovação em Envios Log02 › Pedidos p/ Aprovar. B2C → B2B: esperando as duas notas.']
+     statuses['aberto'] = ['Aberto', 'gray', 'B2B → B2C: esperando a aprovação pelo botão Aprovar da lista. B2C → B2B: esperando as duas notas.']
      statuses['faturado'] = ['Faturado', 'yellow', 'B2B → B2C: XML enviado ao Correios, esperando o rastreio. B2C → B2B: as duas notas de produção autorizadas.']
      statuses['enviado'] = ['Concluída', 'green', 'B2B → B2C: saiu para a filial B2C ou foi concluída à mão pelo Concluir da lista.']
    end %>
 <% screen = { 'sale' => { title: 'Pedidos de Atacado', subtitle: 'Vendas para lojistas, do Honey até o Correios.', icon: 'fas fa-handshake', perm: :b2b_orders,
                           unit: %w[pedidos pedido], list: 'Lista de pedidos de atacado', list_icon: 'fas fa-file-invoice-dollar', new_label: 'Novo pedido',
                           meta: 'Vendas para lojistas, do mais novo para o mais antigo. Use as abas para ver uma situação de cada vez.',
-                          empty: ['Nenhum pedido de atacado ainda', 'Cadastre a primeira venda para um lojista. Ela fica como Aberto até ser aprovada no Log02.'],
-                          banner: ['Tudo pelo Honey', 'O pedido salvo reserva o estoque do Log02 e espera a aprovação em Envios Log02 › Pedidos p/ Aprovar. Depois o Honey cria no Correios, emite a NF-e, manda o XML e acompanha o rastreio.'] },
+                          empty: ['Nenhum pedido de atacado ainda', 'Cadastre a primeira venda para um lojista. Ela fica como Aberto até ser aprovada aqui na lista.'],
+                          banner: ['Tudo pelo Honey', 'O pedido salvo reserva o estoque do Log02 e espera a aprovação, pelo botão Aprovar aqui na lista. Depois o Honey cria no Correios, emite a NF-e, manda o XML e acompanha o rastreio.'] },
               'stock_transfer' => { title: 'Abastecimento Lojas', subtitle: 'Reposição das lojas com o estoque do Log02.', icon: 'fas fa-dolly', perm: :store_supply,
                                     unit: %w[abastecimentos abastecimento], list: 'Lista de abastecimentos', list_icon: 'fas fa-dolly', new_label: 'Novo abastecimento',
                                     meta: 'Embaixo de cada loja aparece quem recebe a mercadoria. Com mão própria, só essa pessoa pode receber; por SEDEX normal, qualquer pessoa no endereço; com transportadora, aparece o nome dela.',
@@ -83,7 +83,7 @@
        ],
        filters: [{ id: :q, type: :search, label: 'Buscar pedido', ph: 'Pesquise por cliente ou número...', tip: 'Procura pelo nome do cliente, pelo número do pedido, pelo consultor ou pelo rastreio. Pode digitar só um pedaço.' }],
        kpis: [
-         { label: 'Abertos', icon: 'fas fa-pen-to-square', tone: 'yellow', help: 'Salvos, esperando a aprovação no Log02.', col: :st, vals: ['aberto'] },
+         { label: 'Abertos', icon: 'fas fa-pen-to-square', tone: 'yellow', help: 'Salvos, esperando a aprovação para ir ao Correios.', col: :st, vals: ['aberto'] },
          { label: 'Em andamento', icon: 'fas fa-box-open', tone: 'blue', help: 'Aprovados, a caminho da expedição.', col: :st, vals: %w[aprovado preparando_envio faturado pronto_para_envio] },
          { label: 'Enviados', icon: 'fas fa-truck-fast', tone: 'green', help: 'Já saíram para entrega.', col: :st, vals: ['enviado'] },
          { label: 'Com problema', icon: 'fas fa-triangle-exclamation', tone: 'red', help: 'Dados incompletos ou não entregues.', col: :st, vals: %w[nao_entregue dados_incompletos] }
@@ -205,6 +205,8 @@
         actions: ->(r) {
           order = r[:record]
           safe_join([
+            (hc_row_action('fas fa-check', 'Aprovar para o Correios', approve_honey_order_b2b_dashboard_index_path(id: order.id), method: :post,
+                           confirm: { title: "Aprovar #{sale ? 'o pedido' : (supply ? 'o abastecimento' : 'a transferência')} ##{order.id}?", text: "#{r[:cliente]}, #{number_to_currency(order.grand_total, unit: 'R$ ', separator: ',', delimiter: '.')}. O Honey cria o pedido no Correios na próxima rodada da criação.", ok: 'Aprovar' }) if order.honey_flow? && %w[review ignored].include?(order.log_stage) && screen_can?(:dashboard_correios_b2b, :approve)),
             (hc_row_action('fas fa-pencil-alt', sale ? 'Editar' : 'Corrigir itens', edit_order_path_for(order)) if screen_can?(perm, :edit) && !order.b2c_transfer?),
             (hc_row_action('fas fa-flag-checkered', 'Concluir', complete_b2c_transfer_path(order), method: :post,
                            confirm: { title: "Concluir a transferência ##{order.id}?", text: 'Ela fica como Concluída e sai das filas do Log02 (XML e rastreio). Use quando a mercadoria já chegou à filial B2C.', ok: 'Concluir' }) if order.completable? && screen_can?(perm, :edit)),

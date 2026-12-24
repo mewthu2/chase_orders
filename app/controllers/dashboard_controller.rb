@@ -423,18 +423,19 @@ class DashboardController < ApplicationController
   end
 
   # Pedidos feitos no Honey (sem Tiny): aprovar manda para a criação no Correios; ignorar tira do Log02
-  # (e libera a reserva), e dá para aprovar depois.
+  # (e libera a reserva), e dá para aprovar depois. Aprovar também fica nas listas de atacado, abastecimento e transferência: volta para a tela de onde veio.
   def approve_honey_order_b2b
     order = B2bOrder.honey_flow.find(params[:id])
+    fallback = order_correios_create_b2b_dashboard_index_path(review: params[:review])
     if order.correios_order_id.present? || order.cancelado?
-      redirect_to order_correios_create_b2b_dashboard_index_path(review: params[:review]), alert: "O pedido ##{order.id} já seguiu no Log02."
+      redirect_back_or_to fallback, allow_other_host: false, alert: "O pedido ##{order.id} já seguiu no Log02."
       return
     end
 
     order.update_columns(status: B2bOrder.statuses[:aprovado], log_ignored: false, updated_at: Time.current)
     HoneyB2bLog.sync_reservations!
-    redirect_to order_correios_create_b2b_dashboard_index_path(review: params[:review]),
-                notice: "Pedido ##{order.id} aprovado: entra no Correios na próxima rodada da criação."
+    redirect_back_or_to fallback, allow_other_host: false,
+                        notice: "Pedido ##{order.id} aprovado: entra no Correios na próxima rodada da criação."
   end
 
   def ignore_honey_order_b2b

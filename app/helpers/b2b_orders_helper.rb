@@ -11,7 +11,7 @@ module B2bOrdersHelper
   # transferências troca alguns textos.
   def b2b_order_statuses
     {
-      'aberto' => ['Aberto', 'gray', 'Salvo no Honey, esperando a aprovação em Log02 › Pedidos p/ Aprovar.'],
+      'aberto' => ['Aberto', 'gray', 'Salvo no Honey, esperando a aprovação pelo botão Aprovar da lista.'],
       'aprovado' => ['Aprovado', 'blue', 'Aprovado no Log02: entra no Correios na próxima rodada da criação.'],
       'preparando_envio' => ['Preparando envio', 'purple', 'Já está no Correios, aguardando a NF-e e o despacho.'],
       'faturado' => ['Faturado', 'yellow', 'NF-e emitida e XML enviado ao Correios; esperando o rastreio.'],

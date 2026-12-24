@@ -41,9 +41,13 @@ class B2bOrdersController < ApplicationController
 
     if @b2b_order.valid? && stock_available?(@b2b_order) && @b2b_order.save
       link_catalog_order(@b2b_order)
-      # Não vai mais ao Tiny: o pedido espera a aprovação em Log02 › Pedidos p/ Aprovar e segue pelo Honey.
+      # Não vai mais ao Tiny: o pedido espera a aprovação (na própria lista ou em Log02 › Pedidos p/ Aprovar) e segue pelo Honey.
       HoneyB2bLog.sync_reservations!
-      next_step = @b2b_order.b2c_to_b2b? ? 'Ele não vai ao Correios: emita a nota de transferência e a de remessa na aba Nota fiscal.' : 'Ele segue no Log02 depois de aprovado em Pedidos p/ Aprovar.'
+      next_step = if @b2b_order.b2c_to_b2b?
+                    'Ele não vai ao Correios: emita a nota de transferência e a de remessa na aba Nota fiscal.'
+                  else
+                    'Para ir ao Correios, ele precisa ser aprovado aqui na lista.'
+                  end
       redirect_to orders_path_for(order_kind), notice: "#{KIND_LABELS[order_kind]} ##{@b2b_order.id} salvo. #{next_step}"
     else
       render :new, status: :unprocessable_entity

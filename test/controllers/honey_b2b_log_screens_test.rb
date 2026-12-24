@@ -42,6 +42,64 @@ class HoneyB2bLogScreensTest < ActionDispatch::IntegrationTest
     assert_equal 'ignored', o.log_stage
   end
 
+  test 'Pedidos de Atacado aprova o pedido ali mesmo e volta para a lista' do
+    open_order = sale
+    ignored = sale(log_ignored: true)
+    approved = sale(status: :aprovado)
+    in_correios = sale(correios_order_id: '100000001', status: :preparando_envio)
+    from_tiny = sale(tiny_reference_id: '900000001')
+
+    get b2b_orders_path
+    [open_order, ignored].each { |o| assert_select 'form[action=?]', approve_honey_order_b2b_dashboard_index_path(id: o.id), 1 }
+    [approved, in_correios, from_tiny].each { |o| assert_select 'form[action=?]', approve_honey_order_b2b_dashboard_index_path(id: o.id), 0 }
+
+    list = b2b_orders_url(st: 'aberto')
+    post approve_honey_order_b2b_dashboard_index_path(id: open_order.id), headers: { 'Referer' => list }
+    assert_redirected_to list
+    assert open_order.reload.aprovado?
+
+    post approve_honey_order_b2b_dashboard_index_path(id: in_correios.id), headers: { 'Referer' => list }
+    assert_redirected_to list
+    assert in_correios.reload.preparando_envio?
+
+    post approve_honey_order_b2b_dashboard_index_path(id: ignored.id)
+    assert_redirected_to order_correios_create_b2b_dashboard_index_path
+  end
+
+  test 'Abastecimento e Transferência B2B → B2C também aprovam na própria lista; B2C → B2B não' do
+    build = ->(**attrs) do
+      o = B2bOrder.new(user: @admin, **attrs)
+      o.b2b_order_items.build(sku: 'SKU1', name: 'Legging', quantity: 1, price: 10)
+      o.tap { o.save!(validate: false) }
+    end
+    supply = build.call(kind: :stock_transfer, transfer_location: @location, price_list: :transfer, receiver_name: 'Maria')
+    to_b2c = build.call(kind: :b2c_transfer, transfer_direction: :b2b_to_b2c)
+    to_b2b = build.call(kind: :b2c_transfer, transfer_direction: :b2c_to_b2b)
+
+    { supply => stock_transfers_url, to_b2c => b2c_transfers_url }.each do |o, list|
+      get list
+      assert_response :success
+      assert_select 'form[action=?]', approve_honey_order_b2b_dashboard_index_path(id: o.id), 1
+      assert_select 'form[action=?]', approve_honey_order_b2b_dashboard_index_path(id: to_b2b.id), 0
+      post approve_honey_order_b2b_dashboard_index_path(id: o.id), headers: { 'Referer' => list }
+      assert_redirected_to list
+      assert o.reload.aprovado?
+    end
+  end
+
+  test 'quem não tem a permissão de aprovar no Log02 não vê o botão em Pedidos de Atacado' do
+    o = sale
+    profile = Profile.create!(name: 'Só atacado')
+    profile.screen_permissions.create!(screen_key: 'b2b_orders', actions: 'VCE')
+    user = User.create!(name: 'Vendas', email: 'so_atacado@example.com', password: 'password123')
+    user.profiles << profile
+    sign_in user
+
+    get b2b_orders_path
+    assert_response :success
+    assert_select 'form[action=?]', approve_honey_order_b2b_dashboard_index_path(id: o.id), 0
+  end
+
   test 'o acompanhamento do Log02 filtra por tipo de pedido: B2B (atacado e abastecimento) ou B2C' do
     atacado = sale
     supply = B2bOrder.new(kind: :stock_transfer, user: @admin, transfer_location: @location, price_list: :transfer, receiver_name: 'Maria')
