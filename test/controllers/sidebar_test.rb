@@ -58,7 +58,11 @@ class SidebarTest < ActionDispatch::IntegrationTest
     assert_select ".sb-section[data-area='logistica'] .sb-steps", count: 0
     assert_select ".sb-link[href='#{order_correios_create_b2b_dashboard_index_path}']", count: 0
     assert_select ".sb-group[data-group='log02'] .sb-aka", text: 'Correios B2B'
-    assert_select ".sb-group[data-group='log03'] .sb-steps .sb-step", count: 4
+    assert_select ".sb-group[data-group='log03'] .sb-link[href='#{correios_pipeline_dashboard_index_path}']", count: 1
+    assert_select ".sb-group[data-group='log03'] .sb-step", count: 0
+    [order_correios_create_dashboard_index_path, invoice_emition_dashboard_index_path, send_xml_dashboard_index_path, push_tracking_dashboard_index_path].each do |path|
+      assert_select ".sb-link[href='#{path}']", count: 0
+    end
   end
 
   test 'as etapas do Log02 continuam na busca rápida e com a própria ajuda' do
@@ -69,6 +73,16 @@ class SidebarTest < ActionDispatch::IntegrationTest
     ids = JSON.parse(css_select('#honeyData').first.text)['search']['extras'].map { |s| s['id'] }
     assert_empty %w[log02-aprovar log02-criacao log02-xml log02-rastreio] - ids
     assert_includes response.body, 'Ajuda: Pedidos p/ Aprovar (Log02)'
+  end
+
+  test 'as etapas do Log03 continuam na busca rápida e com a própria ajuda' do
+    sign_in @admin
+    get send_xml_dashboard_index_path
+
+    assert_response :success
+    ids = JSON.parse(css_select('#honeyData').first.text)['search']['extras'].map { |s| s['id'] }
+    assert_empty %w[log03-criacao log03-notas log03-xml log03-rastreio] - ids
+    assert_includes response.body, 'Ajuda: Envio de XML para os Correios (Log03)'
   end
 
   test 'chamados ficam fora do menu, para todos' do
