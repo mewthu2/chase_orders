@@ -1,6 +1,10 @@
-<%# Baixar em lote: o que levar, com ou sem DANFE, e os lotes pedidos. Um ZIP por mês, com pasta por empresa. %>
+<%# Baixar em lote: o que levar, de quais empresas e tipos, com ou sem DANFE, e os lotes pedidos. Um ZIP por mês, com pasta por empresa. %>
 <% filters = request.query_parameters.slice(*FiscalExport::FILTER_KEYS) %>
 <% month = params[:mes] == 'todos' ? nil : HoneyTable.month_label(params[:mes].presence || Date.current.strftime('%Y-%m')) %>
+<% picks = [
+     [:empresas, 'Empresas', 'Todas as empresas', params[:empresa], Company.order(:trade_name).map { |c| [c.id.to_s, c.trade_name.presence || c.legal_name, c.cnpj_formatted] }],
+     [:tipos, 'Tipos de nota', 'Todos os tipos', params[:tipo], Finance::AllNotes::KINDS.map { |key, (label, _)| [key, label, nil] }]
+   ] %>
 <section class="panel pg-card fnx" id="lotes">
   <div class="fnx-head">
     <span class="fnx-ic"><i class="fas fa-box-archive"></i></span>
@@ -25,6 +29,18 @@
         </label>
       <% end %>
     </div>
+    <% picks.each do |name, legend, all, current, items| %>
+      <% chosen = current.to_s.split(',') %>
+      <fieldset class="fnx-pick">
+        <legend><%= legend %> <small>Nenhum item marcado: <%= all.downcase %>.</small></legend>
+        <%= hidden_field_tag "#{name}[]", '', id: nil %>
+        <div class="fnx-chips">
+          <% items.each do |value, label, sub| %>
+            <label class="fnx-chip"><%= check_box_tag "#{name}[]", value, chosen.include?(value), id: nil %><span><%= label %><% if sub %> <small><%= sub %></small><% end %></span></label>
+          <% end %>
+        </div>
+      </fieldset>
+    <% end %>
     <div class="fnx-go">
       <label class="fnx-danfe" data-tip="Junta o PDF de cada nota. O lote fica maior e demora mais.">
         <%= check_box_tag :danfe, '1', false %> Incluir o DANFE (PDF)

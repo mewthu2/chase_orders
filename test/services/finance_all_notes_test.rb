@@ -79,6 +79,41 @@ class FinanceAllNotesTest < ActionDispatch::IntegrationTest
     assert_equal 0, @user.fiscal_exports.count
   end
 
+  test 'lote por empresa e por tipo, em qualquer periodo' do
+    other = company('25405327000255', 'Chase 02')
+    third = company('25405327000417', 'Chase 04')
+    honey_note(1)
+    theirs = honey_note(2, company: other)
+    honey_note(3, company: other, issued_at: 2.months.ago)
+    honey_note(4, company: other, shopify_order_name: nil)
+    honey_note(5, company: third)
+    sign_in @user
+    get wholesale_fiscal_notes_path(empresa: other.id)
+    assert_select "input[name='empresas[]'][checked][value='#{other.id}']", count: 1
+    assert_select "input[name='empresas[]'][checked]", count: 1
+    assert_select '.fnx-chip small', text: other.cnpj_formatted
+
+    ask = lambda do |**params|
+      @user.fiscal_exports.update_all(status: 'pronto')
+      post finance_note_exports_path, params: params
+      @user.fiscal_exports.last
+    end
+    assert_equal 2, ask.call(what: 'mes', empresas: ['', other.id]).total
+    assert_equal 3, ask.call(what: 'tudo', empresas: ['', other.id]).total
+    assert_equal 4, ask.call(what: 'tudo', empresas: ['', other.id, third.id]).total
+    both = ask.call(what: 'tudo', empresas: ['', other.id], tipos: ['', 'site'])
+    assert_equal 2, both.total
+    assert_match(/Todas as notas · Chase 02 · Site · XML/, both.title)
+    # O painel manda mais que o filtro da tela: desmarcar tudo leva todas as empresas.
+    assert_equal 4, ask.call(what: 'filtro', filters: { empresa: other.id }, empresas: [''], tipos: ['']).total
+    assert_no_difference('FiscalExport.count') { ask.call(what: 'mes', empresas: ['', third.id], tipos: ['', 'devolucao']) }
+
+    @user.fiscal_exports.update_all(status: 'pronto')
+    perform_enqueued_jobs(only: FiscalExportJob) { post finance_note_exports_path, params: { what: 'mes', empresas: ['', other.id], tipos: ['', 'site'] } }
+    names = zip_of(@user.fiscal_exports.last.files.first.download).keys
+    assert_equal ["Chase 02 25405327000255/XML/NFe#{theirs.access_key}.xml"], names.grep(/xml\z/)
+  end
+
   test 'lote do mes e do filtro, um por vez, so para quem exporta e so os proprios' do
     first = honey_note(1)
     honey_note(2, shopify_order_name: nil)
